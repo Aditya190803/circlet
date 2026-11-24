@@ -120,12 +120,16 @@ fun HomeScreen(
             ScreenColumn {
                 val summary = state.day.valueOrNull
                 val loading = state.day is Loadable.Loading
+                if (state.isToday) HomeSyncStatus(state.strap, refreshing, onRefresh)
                 if (live != null) LiveWorkoutCard(live, onOpenLive)
                 Dials(summary, loading, onOpen)
-                if (summary != null) HomeSleepDebt(state, summary) { onOpen(DayScreen.SLEEP) }
+                if (summary != null) {
+                    HomeScoreContext(state, summary, onOpen)
+                    HomeSleepDebt(state, summary) { onOpen(DayScreen.SLEEP) }
+                }
                 when (val day = state.day) {
                     is Loadable.Failed -> ErrorState(day.message, onRetry)
-                    else -> state.notice?.let { DayNotice(it) { onNotice(it) } }
+                    else -> state.notice?.takeUnless { it is Notice.CatchingUp }?.let { DayNotice(it) { onNotice(it) } }
                 }
                 HeartCard(state, summary, loading)
                 PlanCard(state, summary, loading)

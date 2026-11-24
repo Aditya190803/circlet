@@ -374,7 +374,7 @@ private fun Gen4Note() {
     )
 }
 
-private fun RecoveryDriverKind.label() = when (this) {
+internal fun RecoveryDriverKind.label() = when (this) {
     RecoveryDriverKind.HRV -> "HRV"
     RecoveryDriverKind.RESTING_HEART_RATE -> "Resting heart rate"
     RecoveryDriverKind.SLEEP -> "Sleep"
