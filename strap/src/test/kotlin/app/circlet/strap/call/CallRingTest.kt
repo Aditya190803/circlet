@@ -37,10 +37,21 @@ class CallRingTest {
     }
 
     @Test
-    fun dialerCallRingsWhileTheRingerSoundsWhateverItsShape() {
+    fun dialerCallCanRingBasedOnPhoneStateAlone() {
         assertTrue(ringing(notice(callType = 2, phoneRinging = true)))
         assertTrue(ringing(notice(category = null, fullScreen = true, phoneRinging = true)))
         assertFalse(ringing(notice(callType = 2)))
+    }
+
+    @Test
+    fun whatsappCallDoesNotNeedPhoneRingingState() {
+        for (packageName in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            val incoming = notice(callType = CALL_TYPE_INCOMING).copy(packageName = packageName)
+            assertEquals(CallSource.WHATSAPP, sourceOf(packageName, null))
+            assertTrue(ringing(incoming))
+            assertTrue(ringing(incoming.copy(callType = null, fullScreen = true)))
+            assertFalse(ringing(incoming.copy(callType = 2, fullScreen = true)))
+        }
     }
 
     @Test

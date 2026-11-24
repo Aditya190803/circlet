@@ -1,10 +1,17 @@
 package app.circlet.strap.bg
 
+import android.Manifest
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import app.circlet.core.CallSource
 import app.circlet.strap.StrapModule
 import app.circlet.strap.call.CallNotice
@@ -14,27 +21,44 @@ import app.circlet.strap.call.sourceOf
 /**
  * Reads incoming-call notifications so the strap can buzz while a call rings.
  * Only call notifications from the phone and WhatsApp are looked at; nothing is stored or forwarded.
- * Calls that Do Not Disturb would hold back do not buzz either.
- * The ringer can start or stop after the dialer posts, so every audio-mode change re-reads the active notifications.
+ * Phone state can change after the dialer posts, so state changes recheck the active notifications.
  */
 class CallListener : NotificationListenerService() {
     private val modeChanged = AudioManager.OnModeChangedListener { recheck() }
+    private val phoneStateChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == TelephonyManager.ACTION_PHONE_STATE_CHANGED) recheck()
+        }
+    }
+    private var watchingPhoneState = false
 
     override fun onListenerConnected() {
         audio()?.addOnModeChangedListener(mainExecutor, modeChanged)
+        if (!watchingPhoneState) {
+            // PHONE_STATE is a protected system broadcast and is exempt from receiver export flags.
+            registerReceiver(phoneStateChanged, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
+            watchingPhoneState = true
+        }
         recheck()
     }
 
     override fun onListenerDisconnected() {
         audio()?.removeOnModeChangedListener(modeChanged)
+        if (watchingPhoneState) {
+            unregisterReceiver(phoneStateChanged)
+            watchingPhoneState = false
+        }
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
+    override fun onDestroy() {
+        onListenerDisconnected()
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
         val calls = StrapModule.calls ?: return
         val source = sourceOf(sbn.packageName, defaultDialer()) ?: return
-        val ranking = Ranking()
-        val allowed = rankingMap?.getRanking(sbn.key, ranking) != true || ranking.matchesInterruptionFilter()
-        calls.posted(sbn.key, source, allowed && ringing(notice(sbn, source)))
+        calls.posted(sbn.key, source, ringing(notice(sbn, source)))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -43,13 +67,28 @@ class CallListener : NotificationListenerService() {
 
     private fun recheck() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
-        val ranking = runCatching { currentRanking }.getOrNull()
-        active.forEach { onNotificationPosted(it, ranking) }
+        active.forEach(::onNotificationPosted)
     }
 
     private fun audio(): AudioManager? = getSystemService(AudioManager::class.java)
 
     private fun defaultDialer(): String? = getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+
+    @Suppress("DEPRECATION") // This query covers the entire device, including calls on a second SIM.
+    private fun phoneRinging(): Boolean {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return audio()?.mode == AudioManager.MODE_RINGTONE
+        }
+        val state = try {
+            getSystemService(TelephonyManager::class.java)?.callState
+        } catch (_: SecurityException) {
+            null
+        }
+        return when (state) {
+            null -> audio()?.mode == AudioManager.MODE_RINGTONE
+            else -> state == TelephonyManager.CALL_STATE_RINGING
+        }
+    }
 
     private fun notice(sbn: StatusBarNotification, source: CallSource): CallNotice {
         val notification = sbn.notification
@@ -60,7 +99,7 @@ class CallListener : NotificationListenerService() {
             callType = extras.getInt(Notification.EXTRA_CALL_TYPE, 0).takeIf { it != 0 },
             fullScreen = notification.fullScreenIntent != null,
             chronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER),
-            phoneRinging = source == CallSource.PHONE && audio()?.mode == AudioManager.MODE_RINGTONE,
+            phoneRinging = source == CallSource.PHONE && phoneRinging(),
         )
     }
 }

@@ -23,7 +23,7 @@ private val DIALERS = setOf(
  * What a posted notification says about a call.
  * [callType] is the call-style type when the app used one, else null.
  * [fullScreen] is true when the notification carries a full-screen intent; [chronometer] when it shows a running timer.
- * [phoneRinging] is true when the notification comes from the dialer while the system ringer is sounding.
+ * [phoneRinging] is true when the dialer posts while Android reports a ringing phone call.
  */
 internal data class CallNotice(
     val packageName: String,
@@ -44,8 +44,8 @@ internal fun sourceOf(packageName: String, defaultDialer: String?): CallSource? 
 /**
  * True while the call is ringing. An incoming call style answers directly; without one, an
  * incoming call is the full-screen alert, and an answered call shows a running timer instead.
- * Some dialers (Samsung's among them) post neither shape, so a dialer call notice also rings
- * while the system ringer sounds.
+ * Some dialers (Samsung's among them) post neither shape, so use Android's phone state
+ * to recognize their incoming calls even when the phone is silent.
  */
 internal fun ringing(notice: CallNotice): Boolean {
     if (notice.chronometer) return false

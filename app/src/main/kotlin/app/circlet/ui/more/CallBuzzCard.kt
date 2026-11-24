@@ -1,9 +1,13 @@
 package app.circlet.ui.more
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +42,10 @@ fun CallBuzzCard(settings: UserSettings, onChange: (UserSettings) -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
     val granted = remember(refresh) { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
+    val phoneGranted = remember(refresh) {
+        context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+    }
+    val requestPhone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
     fun set(source: CallSource, on: Boolean) {
         onChange(settings.copy(callBuzz = if (on) settings.callBuzz + source else settings.callBuzz - source))
@@ -58,6 +66,11 @@ fun CallBuzzCard(settings: UserSettings, onChange: (UserSettings) -> Unit) {
         }
         ListRow("Phone calls", subtitle = "Calls to your number") {
             Toggle(CallSource.PHONE in settings.callBuzz, "Buzz the strap for phone calls") { set(CallSource.PHONE, it) }
+        }
+        if (CallSource.PHONE in settings.callBuzz && !phoneGranted) {
+            ListRow("Phone permission", subtitle = "Detect incoming calls when the phone is silent") {
+                SmallButton("Allow") { requestPhone.launch(Manifest.permission.READ_PHONE_STATE) }
+            }
         }
         Divider()
         ListRow("WhatsApp calls", subtitle = "Voice and video calls") {
