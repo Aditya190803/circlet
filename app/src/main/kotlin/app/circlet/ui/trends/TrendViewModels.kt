@@ -3,6 +3,8 @@ package app.circlet.ui.trends
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.circlet.core.DaySummary
+import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
+import app.circlet.core.sleepDebtForRange
 import app.circlet.core.MetricKind
 import app.circlet.core.MetricsRepository
 import app.circlet.core.Outcome
@@ -82,8 +84,9 @@ class TrendsViewModel(private val metrics: MetricsRepository, time: TimeSource) 
                 .loadable(READ_FAILED)
         }
 
+    private val overviewFrom = currentWindow(TrendRange.MONTH, today).from
     private val overview: Flow<Loadable<List<KindRow>>> = metrics
-        .observeRange(currentWindow(TrendRange.MONTH, today).from, today)
+        .observeRange(overviewFrom.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L), today)
         .map { days -> overviewRows(days) }
         .loadable(READ_FAILED)
 
@@ -109,9 +112,9 @@ class TrendsViewModel(private val metrics: MetricsRepository, time: TimeSource) 
     }
 
     private fun overviewRows(days: List<DaySummary>): List<KindRow> {
-        val ordered = days.sortedBy { it.date }
+        val ordered = days.filter { it.date >= overviewFrom }.sortedBy { it.date }
         return MetricKind.values().map { kind ->
-            val values = ordered.map { it.metricValue(kind).value }
+            val values = ordered.map { trendReading(kind, it, days) }
             KindRow(
                 kind = kind,
                 latest = values.lastOrNull { it != null },
@@ -158,9 +161,10 @@ class MetricTrendViewModel(private val metrics: MetricsRepository, time: TimeSou
 
     private fun trend(metric: MetricKind, selected: TrendRange): Flow<Loadable<MetricTrend>> {
         val previous = previousWindow(selected, today)
-        return metrics.observeRange(previous.from, today)
+        val from = if (metric == MetricKind.SLEEP_DEBT) previous.from.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L) else previous.from
+        return metrics.observeRange(from, today)
             .map { days ->
-                val byDate = days.associate { it.date to it.metricValue(metric).value }
+                val byDate = days.filter { it.date >= previous.from }.associate { it.date to trendReading(metric, it, days) }
                 metricTrend(metric, selected, today) { byDate[it] }
             }
             .loadable(READ_FAILED)
@@ -230,3 +234,10 @@ class RecordsViewModel(private val metrics: MetricsRepository) : ViewModel() {
             }
         }
 }
+
+
+private fun trendReading(metric: MetricKind, day: DaySummary, days: List<DaySummary>): Double? =
+    if (metric == MetricKind.SLEEP_DEBT) {
+        sleepDebtForRange(days, day.date.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L), day.date)
+            .shortfall.value?.let { it.seconds / 60.0 }
+    } else day.metricValue(metric).value

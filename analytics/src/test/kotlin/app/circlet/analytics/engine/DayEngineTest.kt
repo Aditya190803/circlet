@@ -59,9 +59,10 @@ class DayEngineTest {
         assertTrue(sleep.timeAsleep.seconds in 5 * 3600..9 * 3600)
         assertTrue(summary.naps.isEmpty())
         // No history yet: the consensus adult need stands in, at low confidence.
-        assertEquals(java.time.Duration.ofHours(8), summary.sleepNeed.duration.value)
+        assertEquals(java.time.Duration.ofHours(8), summary.sleepNeed.breakdown?.baseline?.value)
         assertEquals(app.circlet.core.Confidence.LOW, summary.sleepNeed.duration.confidence)
-        assertEquals(AbsentReason.NOT_ENOUGH_DATA, summary.sleepDebt.shortfall.absentReason)
+        assertEquals(1, summary.sleepDebt.trackedNights)
+        assertEquals(maxOf(java.time.Duration.ZERO, java.time.Duration.ofHours(8).minus(sleep.timeAsleep)), summary.sleepDebt.shortfall.value)
         assertTrue(summary.sleepPerformance.percent.value!! in 60..100)
         assertEquals(app.circlet.core.Confidence.LOW, summary.sleepPerformance.percent.confidence)
         assertEquals(AbsentReason.NOT_ENOUGH_DATA, summary.sleepConsistency.index.absentReason)
@@ -241,7 +242,7 @@ class DayEngineTest {
             importedNight(date.minusDays(ago.toLong()), 50 + ago, 40.0 + ago, 48 + (ago % 5), 14.0 + ago * 0.1, 70 + ago)
         }
         val now = date.plusDays(1).atStartOfDay(zone).toInstant()
-        assertEquals(12, engine.algorithmVersion)
+        assertEquals(13, engine.algorithmVersion)
         val summary = engine.computeDay(input(date, daySamples(date, 0, includeRun = false), now, history))
         assertEquals(CalibrationStatus.READY, summary.recovery.calibration)
         assertNotNull(summary.recovery.score.value)

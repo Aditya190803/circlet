@@ -8,6 +8,8 @@ import app.circlet.core.JournalTag
 import app.circlet.core.MetricKind
 import app.circlet.core.PersonalRecord
 import app.circlet.core.TagCorrelation
+import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
+import app.circlet.core.sleepDebtForRange
 import app.circlet.core.TrendPoint
 import app.circlet.core.WeeklyRecap
 import java.time.Instant
@@ -26,7 +28,12 @@ import kotlin.math.roundToInt
 
 class CircletInsight : InsightEngine {
     override fun trend(days: List<DaySummary>, metric: MetricKind): List<TrendPoint> =
-        days.sortedBy { it.date }.map { TrendPoint(it.date, metricValue(it, metric)) }
+        days.sortedBy { it.date }.map { day ->
+            val summary = if (metric == MetricKind.SLEEP_DEBT) {
+                day.copy(sleepDebt = sleepDebtForRange(days, day.date.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L), day.date))
+            } else day
+            TrendPoint(day.date, metricValue(summary, metric))
+        }
 
     override fun records(days: List<DaySummary>): List<PersonalRecord> =
         app.circlet.analytics.insight.records(days)

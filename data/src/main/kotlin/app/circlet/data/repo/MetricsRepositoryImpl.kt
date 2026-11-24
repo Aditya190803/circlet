@@ -8,6 +8,7 @@ import app.circlet.core.MetricKind
 import app.circlet.core.MetricsRepository
 import app.circlet.core.Outcome
 import app.circlet.core.PersonalRecord
+import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
 import app.circlet.core.SleepEdit
 import app.circlet.core.TrendPoint
 import app.circlet.core.TrendRange
@@ -63,7 +64,8 @@ internal class MetricsRepositoryImpl(
             TrendRange.MONTH -> today.minusDays(29)
         }
         settle()
-        Outcome.Ok(store.insightEngine.trend(loadRange(from, today), metric))
+        val historyFrom = if (metric == MetricKind.SLEEP_DEBT) from.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L) else from
+        Outcome.Ok(store.insightEngine.trend(loadRange(historyFrom, today), metric).filter { it.date >= from })
     }
 
     override suspend fun records(): Outcome<List<PersonalRecord>> = storage {
@@ -101,14 +103,17 @@ internal class MetricsRepositoryImpl(
             val iso = date.toString()
             store.lock.withLock {
                 store.io {
-                    val dao = store.database.sleepEdits()
-                    if (edit == null || edit.isEmpty) dao.delete(iso) else dao.upsert(edit.toEntity(iso))
-                    store.database.dirty().mark(iso)
-                    if (window != null) {
-                        for (instant in window.toList()) {
-                            val touched = instant.atZone(zone).toLocalDate().toString()
-                            if (touched != iso) store.database.dirty().mark(touched)
-                        }
+                    store.database.runInTransaction {
+                        val dao = store.database.sleepEdits()
+                        val previous = dao.get(iso)?.toEdit()?.window
+                        if (edit == null || edit.isEmpty) dao.delete(iso) else dao.upsert(edit.toEntity(iso))
+                        val touchedDates = (previous?.toList().orEmpty() + window?.toList().orEmpty())
+                            .map { it.atZone(zone).toLocalDate().toString() }.toSet() + iso
+                        val earliest = touchedDates.min()
+                        val laterDates = store.database.days().range(earliest, "9999-12-31")
+                            .filter { it.algorithmVersion != IMPORTED_ALGORITHM_VERSION }
+                            .map { it.date }
+                        (touchedDates + laterDates).forEach { store.database.dirty().mark(it) }
                     }
                 }
             }

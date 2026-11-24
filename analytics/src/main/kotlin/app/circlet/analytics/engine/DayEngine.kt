@@ -49,9 +49,9 @@ import kotlin.math.roundToInt
 /**
  * Bump when stored days need recomputing. Version 9 repairs phone-step timestamp reversals.
  * Version 11 scores skin temperature from the warm half of every night, on both strap families.
- * Version 12 rebuilds the recovery baseline from each night's inputs and re-centres the score scale.
+ * Version 13 records the sleep target breakdown and calculates the rolling sleep debt.
  */
-const val CIRCLET_ALGORITHM_VERSION: Int = 12
+const val CIRCLET_ALGORITHM_VERSION: Int = 13
 
 /** The [InsightEngine] the app passes to storage. The maths live in [CircletInsight]. */
 fun circletInsightEngine(): InsightEngine = CircletInsight()
@@ -74,12 +74,10 @@ class CircletDayEngine : DayEngine {
         val quiet = personal.value?.hrr
         val quietSettled = personal.value?.settled == true
 
-        // One alignment and one night staging per day. The strain-fed sleep
-        // need is rescored below; the sessions are not staged twice.
+        // Stage sleep before computing heart metrics and strain for the evening target.
         val series = alignSamples(input.samples, input.now)
         val segments = segmentDay(series, input.zone, input.date, input.profile, history, input.sleepEdit)
-        var sleep = finishSleep(segments, history, input.zone, input.date, null)
-        val session = sleep.main.value
+        val session = segments.main.value
         val heart = computeHeart(
             samples = input.samples,
             series = series,
@@ -107,11 +105,7 @@ class CircletDayEngine : DayEngine {
         )
         // Until three prior days give a personal quiet level, workouts are scored against today's own.
         val activityQuiet = quiet ?: load.quietWakingHrr
-        val strainValue = load.strain.score.value
-        if (strainValue != null) {
-            sleep = finishSleep(segments, history, input.zone, input.date, strainValue)
-        }
-        sleep = provisionalSleep(sleep, input)
+        val sleep = finishSleep(segments, history, input.zone, input.date, input.profile, load.strain.score.value)
         // The tail sections only read what is already computed, so a full day
         // runs them concurrently and assembles the results in order. Small
         // inputs stay sequential, with the same failure order as before.

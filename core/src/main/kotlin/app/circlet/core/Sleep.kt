@@ -70,12 +70,19 @@ data class SleepSession(
 
 /**
  * How much sleep tonight's strain and debt call for.
- * [duration] is the need. [recommendedBedtime] is when to be in bed to meet it
- * for a 07:00 wake, or null when the need itself is absent.
+ * [recommendedBedtime] uses the user's observed wake time when available.
  */
 data class SleepNeed(
     val duration: Metric<Duration>,
     val recommendedBedtime: Instant?,
+    val breakdown: SleepNeedBreakdown? = null,
+)
+
+data class SleepNeedBreakdown(
+    val baseline: Metric<Duration>,
+    val debt: Duration,
+    val strain: Duration,
+    val napCredit: Duration,
 )
 
 /**
@@ -83,6 +90,7 @@ data class SleepNeed(
  */
 data class SleepDebt(
     val shortfall: Metric<Duration>,
+    val trackedNights: Int = 0,
 )
 
 /**

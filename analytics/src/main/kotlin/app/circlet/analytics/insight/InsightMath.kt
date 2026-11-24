@@ -16,6 +16,7 @@ import app.circlet.core.TrendPoint
 import app.circlet.core.TrendRange
 import app.circlet.core.reading
 import app.circlet.core.WeeklyRecap
+import app.circlet.core.sleepDebtForRange
 import java.time.Duration
 import java.time.LocalDate
 
@@ -93,14 +94,8 @@ fun weeklyRecap(days: List<DaySummary>, weekStart: LocalDate): WeeklyRecap {
         averageStrain = average(present.map { it.strain.score }),
         averageSleepPerformance = average(present.map { it.sleepPerformance.percent.map { v -> v.toDouble() } }),
         averageHrvMs = average(present.map { it.heart.hrv.rmssdMs }),
-        sleepDebt = sumDebt(present),
+        sleepDebt = sleepDebtForRange(present, weekStart, weekStart.plusDays(6)).shortfall,
     )
-}
-
-private fun sumDebt(days: List<DaySummary>): Metric<Duration> {
-    val present = days.mapNotNull { it.sleepDebt.shortfall.value }
-    if (present.isEmpty()) return Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
-    return Metric.of(present.reduce(Duration::plus), app.circlet.analytics.support.confidenceTier(0.6))
 }
 
 private fun average(values: List<Metric<Double>>): Metric<Double> {

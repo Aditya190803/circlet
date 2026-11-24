@@ -136,7 +136,6 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             if (day.sleep.value != null) IconButton(Glyph.Edit, "Edit sleep", Palette.Dim) { editor.editing = true }
         },
     ) { day ->
-        val format = LocalTimeFormat.current
         val sleep = day.sleep.value
         val performance = day.sleepPerformance.percent
         val percent = performance.value
@@ -147,11 +146,12 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                     "No sleep found for this day. Wear the strap overnight and it shows here after the morning sync."
                 percent == null ->
                     "${(performance.absentReason ?: AbsentReason.NOT_ENOUGH_DATA).words()}. Sleep shows here after the morning sync."
-                percent >= 85 -> "You met your sleep need."
+                percent >= 100 -> "You met your sleep need."
                 percent >= 70 -> "You got most of the sleep you needed."
                 else -> "You fell well short of your sleep need."
             },
         )
+        SleepDebtCard(state, day)
         if (sleep != null) {
             NightCard(sleep)
         } else {
@@ -162,14 +162,14 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 RestoreSleepButton(state.date)
             }
         }
-        Card("Hours vs. needed") {
+        Card("Sleep duration and target") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Figure(
                     sleep?.timeAsleep?.hoursMinutes(), "Asleep",
                     absent = day.sleep.absentReason, modifier = Modifier.weight(1f),
                 )
                 Figure(
-                    day.sleepNeed.duration.value?.hoursMinutes(), if (sleep != null) "Needed" else "Needed tonight", Palette.Sleep,
+                    day.sleepNeed.duration.value?.hoursMinutes(), "Tonight’s target", Palette.Sleep,
                     absent = day.sleepNeed.duration.absentReason, alignEnd = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -177,14 +177,8 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.toMinutes()?.toDouble(), Palette.Sleep) {
                 hoursMinutes(it.toInt())
             }
-            val debt = day.sleepDebt.shortfall.value?.takeIf { !it.isZero }
-            val bedtime = day.sleepNeed.recommendedBedtime?.takeIf { state.isToday }
-            if (debt != null || bedtime != null) {
-                Divider()
-                if (bedtime != null) StatRow("Bed by", format.time(bedtime), note = "To meet tonight's need")
-                if (debt != null) StatRow("Sleep debt", debt.hoursMinutes())
-            }
         }
+        SleepTargetCard(day.sleepNeed, state.isToday)
         if (sleep != null) {
             Card("Sleep statistics") {
                 Row(Modifier.fillMaxWidth()) {

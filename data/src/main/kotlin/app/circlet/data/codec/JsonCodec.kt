@@ -34,6 +34,7 @@ import app.circlet.core.SleepDebt
 import app.circlet.core.SleepEpoch
 import app.circlet.core.SleepKind
 import app.circlet.core.SleepNeed
+import app.circlet.core.SleepNeedBreakdown
 import app.circlet.core.SleepPerformance
 import app.circlet.core.SleepSession
 import app.circlet.core.SleepStage
@@ -72,8 +73,17 @@ internal object DayCodec {
         put("sleepNeed", JSONObject().apply {
             put("duration", metricJson(day.sleepNeed.duration) { put("value", it.toMillis()) })
             day.sleepNeed.recommendedBedtime?.let { put("bedtime", it.toEpochMilli()) }
+            day.sleepNeed.breakdown?.let { breakdown ->
+                put("breakdown", JSONObject().apply {
+                    put("baseline", metricJson(breakdown.baseline) { put("value", it.toMillis()) })
+                    put("debt", breakdown.debt.toMillis())
+                    put("strain", breakdown.strain.toMillis())
+                    put("napCredit", breakdown.napCredit.toMillis())
+                })
+            }
         })
         put("sleepDebt", metricJson(day.sleepDebt.shortfall) { put("value", it.toMillis()) })
+        put("sleepDebtTrackedNights", day.sleepDebt.trackedNights)
         put("sleepPerformance", metricJson(day.sleepPerformance.percent) { put("value", it) })
         put("sleepConsistency", metricJson(day.sleepConsistency.index) { put("value", it) })
         put("targetStrain", metricJson(day.targetStrain.score) { put("value", it) })
@@ -108,9 +118,21 @@ internal object DayCodec {
                     } else {
                         null
                     },
+                    breakdown = need.optJSONObject("breakdown")?.let {
+                        SleepNeedBreakdown(
+                            it.readMetric("baseline") { Duration.ofMillis(getLong("value")) },
+                            Duration.ofMillis(it.getLong("debt")),
+                            Duration.ofMillis(it.getLong("strain")),
+                            Duration.ofMillis(it.getLong("napCredit")),
+                        )
+                    },
                 )
             },
-            sleepDebt = SleepDebt(json.readMetric("sleepDebt") { Duration.ofMillis(getLong("value")) }),
+            sleepDebt = SleepDebt(
+                if (json.has("sleepDebtTrackedNights")) json.readMetric("sleepDebt") { Duration.ofMillis(getLong("value")) }
+                else Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                json.optInt("sleepDebtTrackedNights"),
+            ),
             sleepPerformance = SleepPerformance(json.readMetric("sleepPerformance") { getInt("value") }),
             sleepConsistency = SleepConsistency(json.readMetric("sleepConsistency") { getDouble("value") }),
             targetStrain = TargetStrain(json.readMetric("targetStrain") { getDouble("value") }),

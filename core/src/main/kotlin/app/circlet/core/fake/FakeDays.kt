@@ -27,7 +27,8 @@ import app.circlet.core.SkinTempFlag
 import app.circlet.core.SkinTemperature
 import app.circlet.core.SleepConsistency
 import app.circlet.core.SleepCycle
-import app.circlet.core.SleepDebt
+import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
+import app.circlet.core.sleepDebtForRange
 import app.circlet.core.SleepEpoch
 import app.circlet.core.SleepKind
 import app.circlet.core.SleepNeed
@@ -69,7 +70,6 @@ internal fun generateHistory(today: LocalDate, zone: ZoneId, scenario: FakeScena
     val days = LinkedHashMap<LocalDate, DaySummary>()
     val spots = LinkedHashMap<LocalDate, List<HrvSpotCheck>>()
     val bedMinutes = ArrayList<Int>()
-    val debtWindow = ArrayList<Pair<Int, Int>>()
     for ((index, date) in dates.withIndex()) {
         val night = byMorning[date]
         if (night == null) {
@@ -82,17 +82,17 @@ internal fun generateHistory(today: LocalDate, zone: ZoneId, scenario: FakeScena
             continue
         }
         bedMinutes += night.bedMinute
-        debtWindow += night.needMin to night.asleepMin
         val next = byMorning[date.plusDays(1)]
-        val day = assemble(date, zone, night, next, index, scenario, bedMinutes.toList(), debtWindow.toList())
+        val day = assemble(date, zone, night, next, index, scenario, bedMinutes.toList())
         days[date] = day
         spots[date] = if (index % 5 == 0) listOf(spotCheck(date, zone, night.hrv)) else emptyList()
     }
     for (date in dates) {
         val day = days.getValue(date)
-        if (day.sleep.value == null) continue
+        val debt = sleepDebtForRange(days.values.toList(), date.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L), date)
         val prior = dates.filter { it < date }.mapNotNull { days[it] }.filter { it.sleep.value != null }
-        days[date] = day.copy(references = fakeReferences(prior, day))
+        val references = if (day.sleep.present) fakeReferences(prior, day) else day.references
+        days[date] = day.copy(sleepDebt = debt, references = references)
     }
     return GeneratedHistory(
         days = days,
@@ -171,7 +171,6 @@ private fun assemble(
     index: Int,
     scenario: FakeScenario,
     bedMinutes: List<Int>,
-    debtWindow: List<Pair<Int, Int>>,
 ): DaySummary {
     val series = paint(date, zone, night, next)
     val present = series.filterNotNull()
@@ -221,7 +220,6 @@ private fun assemble(
             ((slice.average() - rest) / 50.0 * 100.0).coerceIn(0.0, 100.0),
         )
     }
-    val recentDebt = debtWindow.takeLast(3).sumOf { (need, slept) -> (need - slept).coerceAtLeast(0) }
     val consistency = consistency(bedMinutes)
     val bedtime = date.plusDays(1).atTime(7, 0).atZone(zone).toInstant()
         .minus(Duration.ofMinutes(night.needMin.toLong()))
@@ -258,7 +256,7 @@ private fun assemble(
         activities = activities,
         heartRateByMinute = series,
         sleepNeed = SleepNeed(Metric.of(Duration.ofMinutes(night.needMin.toLong()), Confidence.MEDIUM), bedtime),
-        sleepDebt = SleepDebt(Metric.of(Duration.ofMinutes(recentDebt.toLong()), Confidence.MEDIUM)),
+        sleepDebt = app.circlet.core.SleepDebt(Metric.absent(AbsentReason.NOT_ENOUGH_DATA)),
         sleepPerformance = SleepPerformance(Metric.of(performance, if (asleep >= 240) Confidence.HIGH else Confidence.MEDIUM)),
         sleepConsistency = consistency,
         targetStrain = if (recoveryScore == null) {

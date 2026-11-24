@@ -1,5 +1,7 @@
 package app.circlet.data.importer
 
+import app.circlet.core.Confidence
+import app.circlet.core.sleepDebtChange
 import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.time.LocalDate
@@ -42,6 +44,9 @@ class WhoopExportTest {
         assertEquals("2026-09-30T17:40:00Z", sleep.start.toString())
         assertEquals(88, day.sleepPerformance.percent.value)
         assertEquals(Duration.ofMinutes(478), day.sleepNeed.duration.value)
+        val change = day.sleepDebtChange()
+        assertEquals(Duration.ofMinutes(59), change.value)
+        assertEquals(Confidence.LOW, change.confidence)
         assertEquals(82.0, day.sleepConsistency.index.value!!, 0.0)
     }
 

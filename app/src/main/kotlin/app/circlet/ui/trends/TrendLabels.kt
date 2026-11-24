@@ -14,7 +14,7 @@ fun MetricKind.label(): String = when (this) {
     MetricKind.SLEEP_DURATION -> "Sleep duration"
     MetricKind.SLEEP_EFFICIENCY -> "Sleep efficiency"
     MetricKind.SLEEP_NEED -> "Sleep need"
-    MetricKind.SLEEP_DEBT -> "Sleep debt"
+    MetricKind.SLEEP_DEBT -> "Sleep debt (7 days)"
     MetricKind.SLEEP_CONSISTENCY -> "Sleep consistency"
     MetricKind.RECOVERY -> "Recovery"
     MetricKind.STRAIN -> "Strain"

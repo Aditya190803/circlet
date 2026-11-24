@@ -7,6 +7,11 @@ package app.circlet.analytics.sleep
 import app.circlet.analytics.foundations.roundHalfAwayFromZero
 import app.circlet.core.AbsentReason
 import app.circlet.core.DaySummary
+import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
+import app.circlet.core.ageOn
+import app.circlet.core.estimatedSleepBaseline
+import app.circlet.core.sleepDebtBalance
+import app.circlet.core.sleepDebtChange
 import app.circlet.core.Metric
 import app.circlet.core.Profile
 import app.circlet.core.Sample
@@ -16,6 +21,7 @@ import app.circlet.core.SleepEdit
 import app.circlet.core.SleepEpoch
 import app.circlet.core.SleepKind
 import app.circlet.core.SleepNeed
+import app.circlet.core.SleepNeedBreakdown
 import app.circlet.core.SleepPerformance
 import app.circlet.core.SleepSession as CoreSession
 import app.circlet.core.SleepStage
@@ -25,7 +31,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.max
 
 /**
  * Sleep for one local day: the main session, naps, and the need / debt /
@@ -60,14 +65,11 @@ fun computeSleep(
     dayStrain: Double? = null,
 ): SleepDay {
     val segments = segmentDay(alignSamples(samples, now), zone, date, profile, history)
-    return finishSleep(segments, history, zone, date, dayStrain)
+    return finishSleep(segments, history, zone, date, profile, dayStrain)
 }
 
 /**
- * The expensive half of [computeSleep]: alignment is the caller's, and the
- * output stops at the staged sessions. The day engine runs this once, then
- * [finishSleep] with the strain once the load is known, instead of staging
- * the night twice. Only the strain-fed need changes between the two calls.
+ * Stage sleep before the day engine calculates strain for the evening target. Only the strain-fed need changes between the two calls.
  */
 internal data class SleepSegments(
     val series: AlignedSeries,
@@ -130,11 +132,22 @@ internal fun finishSleep(
     history: List<DaySummary>,
     zone: ZoneId,
     date: LocalDate,
+    profile: Profile,
     dayStrain: Double? = null,
 ): SleepDay {
-    val debt = debtOf(history)
-    val need = needOf(debt, segments.naps, dayStrain, history, zone, date)
-    val performance = performanceOf(segments.main, need)
+    val earlier = history.filter { it.date < date }.distinctBy { it.date }.sortedBy { it.date }
+    val baseline = baselineOf(earlier, profile, date)
+    val recentChanges = earlier.filter { it.date >= date.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L) }
+        .map { it.sleepDebtChange() }
+    val todayChange = sleepDebtChange(segments.main, segments.naps, baseline)
+    val debt = sleepDebtBalance(recentChanges + todayChange)
+    // Today's naps appear as their own credit in tonight's target.
+    val overnightChange = sleepDebtChange(segments.main, emptyList(), baseline)
+    val overnightDebt = sleepDebtBalance(recentChanges + overnightChange)
+    val need = needOf(baseline, overnightDebt, segments.naps, dayStrain, earlier, zone, date)
+    val precedingTarget = earlier.lastOrNull { it.date == date.minusDays(1) }
+        ?.sleepNeed?.takeIf { it.breakdown != null }?.duration
+    val performance = performanceOf(segments.main, precedingTarget ?: baseline)
     val consistency = consistencyOf(history, date, zone, segments.main, segments.naps, segments.series.worn)
     return SleepDay(segments.main, segments.naps, need, debt, performance, consistency)
 }
@@ -307,33 +320,18 @@ private fun offWristSpans(series: AlignedSeries): List<List<Int>> {
     return spans
 }
 
-private fun debtOf(history: List<DaySummary>): SleepDebt {
-    val recent = history.takeLast(7).mapNotNull { hoursOf(it) }
-    val free = history.filter { isFreeDay(it.date) }.mapNotNull { hoursOf(it) }
-    val metric = sleepDebt(recent, free)
-    val value = metric.value
-    if (value == null) {
-        return SleepDebt(Metric.absent(reasonFromNote(metric.note)))
-    }
-    val hours = value.debtHours
-    if (hours == null) {
-        return SleepDebt(Metric.absent(AbsentReason.CALIBRATING))
-    }
-    val shortfall = Duration.ofSeconds(roundHalfAwayFromZero(max(0.0, hours) * 3600.0).toLong())
-    return SleepDebt(coreValue(shortfall, metric.confidence))
+private fun baselineOf(history: List<DaySummary>, profile: Profile, date: LocalDate): Metric<Duration> {
+    val recent = history.filter { it.date >= date.minusDays(7) }.mapNotNull { hoursOf(it) }
+    val free = history.filter { it.date.dayOfWeek.value >= 6 }.mapNotNull { hoursOf(it) }
+    val estimate = sleepDebt(recent, free)
+    val hours = estimate.value?.osdHours ?: return estimatedSleepBaseline(profile.ageOn(date))
+    return coreValue(Duration.ofSeconds(roundHalfAwayFromZero(hours.coerceIn(7.0, 9.5) * 3600).toLong()), estimate.confidence)
 }
 
-private fun hoursOf(day: DaySummary): Double? {
-    val asleep = day.sleep.value?.timeAsleep ?: return null
-    return asleep.seconds / 3600.0
-}
-
-private fun isFreeDay(date: LocalDate): Boolean {
-    val dow = date.dayOfWeek.value
-    return dow == 6 || dow == 7
-}
+private fun hoursOf(day: DaySummary): Double? = day.sleep.value?.timeAsleep?.let { it.seconds / 3600.0 }
 
 private fun needOf(
+    baseline: Metric<Duration>,
     debt: SleepDebt,
     naps: List<CoreSession>,
     dayStrain: Double?,
@@ -341,27 +339,21 @@ private fun needOf(
     zone: ZoneId,
     date: LocalDate,
 ): SleepNeed {
-    val recent = history.takeLast(7).mapNotNull { hoursOf(it) }
-    val free = history.filter { isFreeDay(it.date) }.mapNotNull { hoursOf(it) }
-    val os = sleepDebt(recent, free)
-    val osd = os.value?.osdHours
-    if (os.value == null || osd == null) {
-        val reason = if (os.value == null) reasonFromNote(os.note) else AbsentReason.CALIBRATING
-        return SleepNeed(Metric.absent(reason), recommendedBedtime = null)
-    }
-    val debtSec = max(0.0, os.value.debtHours ?: 0.0) * 3600.0
-    val baseline = osd.coerceIn(7.0, 9.5) * 3600.0
-    val napCredit = naps.sumOf { it.timeAsleep.seconds }.toDouble()
-    val need = sleepNeed(baseline, debtSec, dayStrain ?: 0.0, napCredit)
-    val seconds = need.value?.needSec
-    if (seconds == null) {
-        return SleepNeed(Metric.absent(reasonFromNote(need.note)), recommendedBedtime = null)
-    }
-    val duration = coreValue(
-        Duration.ofSeconds(roundHalfAwayFromZero(seconds).toLong()),
-        need.confidence,
+    val debtDuration = debt.shortfall.value ?: Duration.ZERO
+    val napCredit = naps.fold(Duration.ZERO) { total, nap -> total.plus(nap.timeAsleep) }
+    val strain = strainSleepBonus(dayStrain ?: 0.0)
+    val breakdown = SleepNeedBreakdown(baseline, debtDuration, Duration.ofSeconds(strain.toLong()), napCredit)
+    val need = sleepNeed(
+        requireNotNull(baseline.value).seconds.toDouble(),
+        debtDuration.seconds.toDouble(),
+        dayStrain ?: 0.0,
+        napCredit.seconds.toDouble(),
     )
-    return SleepNeed(duration, bedtimeOf(seconds, history, zone, date))
+    val seconds = requireNotNull(need.value).needSec
+    val debtConfidence = if (debt.trackedNights > 0) debt.shortfall.confidence else baseline.confidence
+    val confidence = maxOf(baseline.confidence, debtConfidence, coreConfidence(need.confidence))
+    val duration = Metric.of(Duration.ofSeconds(roundHalfAwayFromZero(seconds).toLong()), confidence)
+    return SleepNeed(duration, bedtimeOf(seconds, history, zone, date), breakdown)
 }
 
 private fun bedtimeOf(needSec: Double, history: List<DaySummary>, zone: ZoneId, date: LocalDate): Instant? {
@@ -391,18 +383,18 @@ private fun medianOf(values: List<Double>): Double? {
     return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2.0
 }
 
-private fun performanceOf(main: Metric<CoreSession>, need: SleepNeed): SleepPerformance {
+private fun performanceOf(main: Metric<CoreSession>, need: Metric<Duration>): SleepPerformance {
     val asleep = main.value?.timeAsleep
-    val needDuration = need.duration.value
+    val needDuration = need.value
     if (asleep == null) {
         return SleepPerformance(Metric.absent(main.absentReason ?: AbsentReason.NO_SLEEP))
     }
     if (needDuration == null) {
-        return SleepPerformance(Metric.absent(need.duration.absentReason ?: AbsentReason.NOT_ENOUGH_DATA))
+        return SleepPerformance(Metric.absent(need.absentReason ?: AbsentReason.NOT_ENOUGH_DATA))
     }
     val metric = sleepPerformance(asleep.seconds.toDouble(), needDuration.seconds.toDouble())
     val pct = metric.value?.pct ?: return SleepPerformance(Metric.absent(reasonFromNote(metric.note)))
-    return SleepPerformance(coreValue(roundHalfAwayFromZero(pct).toInt(), metric.confidence))
+    return SleepPerformance(Metric.of(pct.toInt(), maxOf(main.confidence, need.confidence, coreConfidence(metric.confidence))))
 }
 
 private fun consistencyOf(

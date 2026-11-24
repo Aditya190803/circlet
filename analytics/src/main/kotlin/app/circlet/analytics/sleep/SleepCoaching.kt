@@ -34,13 +34,15 @@ private val performanceInputs = listOf("sleep_sec", "need_sec")
 private val bedtimeInputs = listOf("sleep_need", "wake_time", "efficiency")
 private val wakeInputs = listOf("sleep_need", "bedtime", "efficiency")
 
+internal fun strainSleepBonus(dayStrain: Double): Double = (dayStrain.coerceIn(0.0, 21.0) / 21.0) * 45.0 * 60.0
+
 fun sleepNeed(
     baselineNeedSec: Double,
     sleepDebtSec: Double,
     dayStrain: Double,
     napCreditSec: Double,
 ): OsMetric<NeedSeconds> {
-    val strainBonusSec = (dayStrain.coerceIn(0.0, 21.0) / 21.0) * 45.0 * 60.0
+    val strainBonusSec = strainSleepBonus(dayStrain)
     val adjusted = (baselineNeedSec + sleepDebtSec + strainBonusSec - napCreditSec)
         .coerceIn(6 * 3600.0, 11 * 3600.0)
     return OsMetric(

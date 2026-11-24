@@ -122,6 +122,7 @@ fun HomeScreen(
                 val loading = state.day is Loadable.Loading
                 if (live != null) LiveWorkoutCard(live, onOpenLive)
                 Dials(summary, loading, onOpen)
+                if (summary != null) HomeSleepDebt(state, summary) { onOpen(DayScreen.SLEEP) }
                 when (val day = state.day) {
                     is Loadable.Failed -> ErrorState(day.message, onRetry)
                     else -> state.notice?.let { DayNotice(it) { onNotice(it) } }

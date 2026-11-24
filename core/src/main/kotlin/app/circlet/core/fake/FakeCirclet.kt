@@ -61,6 +61,7 @@ import app.circlet.core.ZoneMinutes
 import app.circlet.core.ageOn
 import app.circlet.core.emptyDay
 import app.circlet.core.validate
+import app.circlet.core.sleepDebtForRange
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -206,7 +207,6 @@ class FakeCirclet(
             val date = weekStart.plusDays(offset.toLong())
             days.value[date] ?: emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)
         }
-        val debtMinutes = week.mapNotNull { it.sleepDebt.shortfall.value?.toMinutes() }
         return Outcome.Ok(
             WeeklyRecap(
                 weekStart = weekStart,
@@ -215,8 +215,7 @@ class FakeCirclet(
                 averageStrain = average(week.mapNotNull { it.strain.score.value }),
                 averageSleepPerformance = average(week.mapNotNull { it.sleepPerformance.percent.value?.toDouble() }),
                 averageHrvMs = average(week.mapNotNull { it.heart.hrv.rmssdMs.value }),
-                sleepDebt = if (debtMinutes.isEmpty()) Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
-                else Metric.of(Duration.ofMinutes(debtMinutes.sum()), Confidence.MEDIUM),
+                sleepDebt = sleepDebtForRange(week, weekStart, weekStart.plusDays(6)).shortfall,
             ),
         )
     }

@@ -391,6 +391,7 @@ fun WeekBars(
     captions: List<String>,
     selected: Int = values.lastIndex,
     loading: Boolean = false,
+    compact: Boolean = false,
 ) {
     val flat = loading || values.all { it == null }
     var touch by remember(values.size) { mutableStateOf<Float?>(null) }
@@ -404,7 +405,10 @@ fun WeekBars(
         verticalAlignment = Alignment.Bottom,
     ) {
         values.forEachIndexed { i, v ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(38.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (compact) Modifier.weight(1f) else Modifier.width(38.dp),
+            ) {
                 Text(
                     if (loading) "" else captions[i],
                     style = label(10.sp, if (held != null && held != i) Palette.Ghost else Palette.White),

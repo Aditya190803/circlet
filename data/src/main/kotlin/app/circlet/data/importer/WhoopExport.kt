@@ -119,7 +119,6 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
     val cAsleep = column("asleep duration")
     val cInBed = column("in bed duration")
     val cNeed = column("sleep need")
-    val cDebt = column("sleep debt")
     val cEfficiency = column("sleep efficiency")
     val cConsistency = column("sleep consistency")
     if (cStart < 0) return emptyList()
@@ -183,7 +182,7 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
             ),
             calories = metric(number(cEnergy)?.roundToInt()?.takeIf { it > 0 }),
             sleepNeed = SleepNeed(metric(number(cNeed)?.takeIf { it > 0 }?.let { Duration.ofMinutes(it.toLong()) }), null),
-            sleepDebt = SleepDebt(metric(number(cDebt)?.takeIf { it >= 0 }?.let { Duration.ofMinutes(it.toLong()) })),
+            sleepDebt = SleepDebt(Metric.absent(AbsentReason.NOT_ENOUGH_DATA)),
             sleepPerformance = SleepPerformance(metric(number(cPerformance)?.roundToInt()?.takeIf { it in 0..100 })),
             sleepConsistency = SleepConsistency(metric(number(cConsistency)?.takeIf { it in 0.0..100.0 })),
         )

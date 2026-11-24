@@ -94,7 +94,7 @@ data class PersonalRecord(
 
 /**
  * The seven local days that start on [weekStart], plus the averages the recap shows.
- * Averages skip absent days. Sleep debt is the summed shortfall across the week.
+ * Averages skip absent days. Sleep debt is the unpaid balance from the recorded nights of that week.
  * Recovery and sleep performance averages are in percent. Strain is 0–21. HRV is milliseconds.
  */
 data class WeeklyRecap(

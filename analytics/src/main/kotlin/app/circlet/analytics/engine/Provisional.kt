@@ -1,6 +1,5 @@
 package app.circlet.analytics.engine
 
-import app.circlet.analytics.sleep.SleepDay
 import app.circlet.analytics.strain.DayLoad
 import app.circlet.analytics.strain.dayLoad
 import app.circlet.core.AbsentReason
@@ -9,11 +8,8 @@ import app.circlet.core.DayHeart
 import app.circlet.core.DayInput
 import app.circlet.core.Metric
 import app.circlet.core.Recovery
-import app.circlet.core.SleepNeed
 import app.circlet.core.SleepPerformance
 import app.circlet.core.Vo2Max
-import app.circlet.core.ageOn
-import java.time.Duration
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -22,24 +18,6 @@ import kotlin.math.roundToInt
 // provisional figure from the same night's own measurements and published adult
 // norms, always at LOW confidence, so a new user sees a score on day one. As soon
 // as the baseline method produces a value, that value is used and these are not.
-
-/** Adult sleep need from the AASM/SRS 2015 consensus midpoint; teenagers need more (NSF 2015). */
-private fun defaultNeed(age: Int?): Duration =
-    if (age != null && age < 18) Duration.ofHours(9) else Duration.ofHours(8)
-
-/** Sleep need and performance against the consensus need while the personal need is still unknown. */
-internal fun provisionalSleep(sleep: SleepDay, input: DayInput): SleepDay {
-    val session = sleep.main.value ?: return sleep
-    if (sleep.performance.percent.present) return sleep
-    val need = sleep.need.duration.value ?: defaultNeed(input.profile.ageOn(input.date))
-    if (need.isZero || need.isNegative) return sleep
-    val percent = (session.timeAsleep.toMinutes() * 100.0 / need.toMinutes()).roundToInt().coerceIn(0, 100)
-    return sleep.copy(
-        need = if (sleep.need.duration.present) sleep.need
-        else SleepNeed(Metric.of(need, Confidence.LOW), sleep.need.recommendedBedtime),
-        performance = SleepPerformance(Metric.of(percent, Confidence.LOW)),
-    )
-}
 
 /**
  * Strain scored against today's own quiet waking level while the trailing personal

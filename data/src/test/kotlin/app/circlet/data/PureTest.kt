@@ -123,6 +123,17 @@ class PureTest {
         )
         val day = absent.copy(
             sleep = Metric.of(session, Confidence.HIGH),
+            sleepNeed = app.circlet.core.SleepNeed(
+                Metric.of(Duration.ofHours(11), Confidence.LOW),
+                session.start,
+                app.circlet.core.SleepNeedBreakdown(
+                    Metric.of(Duration.ofHours(8), Confidence.LOW),
+                    Duration.ofHours(6),
+                    Duration.ofMinutes(15),
+                    Duration.ofMinutes(20),
+                ),
+            ),
+            sleepDebt = app.circlet.core.SleepDebt(Metric.of(Duration.ofMinutes(340), Confidence.LOW), 1),
             calories = Metric.of(240, Confidence.LOW),
             activities = listOf(activity),
             heartRateByMinute = listOf(null, 60, null),

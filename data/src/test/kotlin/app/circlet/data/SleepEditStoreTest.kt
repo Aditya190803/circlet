@@ -18,6 +18,8 @@ import app.circlet.core.SleepEdit
 import app.circlet.core.emptyDay
 import app.circlet.data.backup.restoreSnapshot
 import app.circlet.data.backup.snapshotBytes
+import app.circlet.data.codec.DayCodec
+import app.circlet.data.db.DaySummaryEntity
 import app.circlet.data.db.CircletMigrations
 import app.circlet.data.db.openMemoryDatabase
 import java.io.File
@@ -97,6 +99,28 @@ class SleepEditStoreTest {
             val crossing = SleepEdit(start = Instant.parse("2026-06-14T23:00:00Z"), end = Instant.parse("2026-06-15T06:00:00Z"))
             assertTrue(opened.data.metrics.saveSleepEdit(LocalDate.of(2026, 6, 14), crossing) is Outcome.Ok)
             assertEquals(listOf("2026-06-14", "2026-06-15"), opened.data.database.dirty().dates())
+        } finally {
+            opened.close()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun editingAnOlderNightRecomputesLaterSleepTargets() = runBlocking {
+        val opened = open()
+        try {
+            opened.data.database.days().upsert(
+                DaySummaryEntity(
+                    date.toString(),
+                    opened.engine.algorithmVersion,
+                    0,
+                    DayCodec.encode(emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)),
+                ),
+            )
+            val earlier = date.minusDays(2)
+            assertTrue(opened.data.metrics.saveSleepEdit(earlier, SleepEdit(deleted = true)) is Outcome.Ok)
+            assertEquals(listOf(earlier.toString(), date.toString()), opened.data.database.dirty().dates())
+            opened.data.recomputeNow()
+            assertEquals(listOf(earlier, date), opened.engine.seen.map { it.date })
         } finally {
             opened.close()
         }

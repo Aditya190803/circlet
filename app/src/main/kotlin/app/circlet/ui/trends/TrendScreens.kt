@@ -536,8 +536,9 @@ private fun RecapBody(recap: WeeklyRecap) {
             absent = recap.averageHrvMs.absentReason,
         )
         StatRow(
-            name = "Sleep debt",
+            name = "Sleep debt from this week",
             value = recap.sleepDebt.value?.hoursMinutes(),
+            note = "${recap.days.count { it.sleep.present }} of 7 nights tracked",
             absent = recap.sleepDebt.absentReason,
         )
     }
