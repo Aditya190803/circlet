@@ -1,12 +1,13 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "app.circlet"
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "app.circlet"
@@ -50,9 +51,9 @@ android {
     }
 
     // The dev install behaves like release: no demo seeding, no debug gallery.
-    sourceSets.getByName("dev").kotlin.srcDir("src/release/kotlin")
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/notice"))
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/firebase"))
+    sourceSets.getByName("dev").kotlin.directories.add("src/release/kotlin")
+    sourceSets.getByName("main").assets.directories.add(layout.buildDirectory.dir("generated/notice").get().asFile.path)
+    sourceSets.getByName("main").assets.directories.add(layout.buildDirectory.dir("generated/firebase").get().asFile.path)
 }
 
 // Full builds compile the real backend wiring in src/full against :data, :strap
@@ -60,8 +61,8 @@ android {
 // the debug-only DemoData). Core-only builds (the UI against :core and its fakes)
 // skip both; AppBootstrap then falls back to the fake through a class-path probe.
 if (!providers.gradleProperty("circlet.coreOnly").isPresent) {
-    android.sourceSets.getByName("main").kotlin.srcDir("src/full/kotlin")
-    android.sourceSets.getByName("debug").kotlin.srcDir("src/seedDebug/kotlin")
+    android.sourceSets.getByName("main").kotlin.directories.add("src/full/kotlin")
+    android.sourceSets.getByName("debug").kotlin.directories.add("src/seedDebug/kotlin")
 }
 
 // The About screen renders the repository's NOTICE.md, so it is packaged as an asset from its one source.
@@ -125,24 +126,30 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
-    implementation("androidx.health.connect:connect-client:1.1.0-alpha12")
-    implementation("androidx.navigation:navigation-compose:2.8.5")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7")
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1")
 
     testImplementation(libs.junit)
 }
 
 // Personal cloud access requires networking; plaintext transport remains disabled.
-val checkCloudNetworkPolicy = tasks.register("checkCloudNetworkPolicy") {
-    val manifests = listOf("debug", "release").map { variant ->
-        layout.buildDirectory.file("intermediates/merged_manifests/$variant/process${variant.replaceFirstChar { it.uppercaseChar() }}Manifest/AndroidManifest.xml")
+val cloudPolicyManifests = objects.fileCollection()
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.buildType in listOf("debug", "release")) {
+            cloudPolicyManifests.from(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
     }
-    inputs.files(manifests)
-    dependsOn("processDebugManifest", "processReleaseManifest")
+}
+
+val checkCloudNetworkPolicy = tasks.register("checkCloudNetworkPolicy") {
+    inputs.files(cloudPolicyManifests)
     doLast {
-        for (manifest in manifests.map { it.get().asFile }) {
+        check(cloudPolicyManifests.files.size == 2) { "Expected debug and release merged manifests" }
+        for (manifest in cloudPolicyManifests) {
             check(manifest.isFile) { "Merged manifests were not generated" }
             val xml = manifest.readText()
             check(xml.contains("android.permission.INTERNET")) { "Cloud networking permission is missing" }

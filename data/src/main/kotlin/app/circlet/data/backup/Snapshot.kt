@@ -9,6 +9,8 @@ import app.circlet.data.db.Keys
 import app.circlet.data.db.SCHEMA_IDENTITY
 import app.circlet.data.db.USER_TABLES
 import app.circlet.core.RecordingFiles
+import java.io.DataInputStream
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -164,8 +166,11 @@ internal fun validateSnapshot(bytes: ByteArray): String? = withTempFile(bytes) {
 
 internal fun validateSnapshot(file: File): String? {
     val head = ByteArray(100)
-    val read = file.inputStream().use { it.readNBytes(head, 0, head.size) }
-    if (read < head.size) return "file is too small"
+    try {
+        DataInputStream(file.inputStream()).use { it.readFully(head) }
+    } catch (_: EOFException) {
+        return "file is too small"
+    }
     if (String(head, 0, 15, Charsets.UTF_8) != "SQLite format 3") return "not a sqlite database"
     val version = ByteBuffer.wrap(head, 60, 4).int
     if (version !in 1..CircletDatabase.VERSION) return "unsupported schema version $version"
