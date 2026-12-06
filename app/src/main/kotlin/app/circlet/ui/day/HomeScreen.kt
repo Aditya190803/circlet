@@ -127,7 +127,7 @@ fun HomeScreen(
     val collapsed by remember { derivedStateOf { scroll.value > with(density) { 190.dp.toPx() } } }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap)
+        TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap, refreshing = refreshing, onSync = onRefresh)
         val pull = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -152,7 +152,6 @@ fun HomeScreen(
                 )
                 Dials(summary, loading, onOpen)
                 MonitorTiles(state, summary, onOpenMonitor, onOpenStress)
-                if (state.isToday) HomeSyncStatus(state.strap, refreshing, onRefresh)
                 if (live != null) LiveWorkoutCard(live, onOpenLive)
                 when (val day = state.day) {
                     is Loadable.Failed -> ErrorState(day.message, onRetry)

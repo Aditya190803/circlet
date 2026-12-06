@@ -1,5 +1,16 @@
 package app.circlet.ui.day
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.time.Instant
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -122,6 +133,8 @@ fun TopBar(
     onShift: (Long) -> Unit,
     onProfile: () -> Unit,
     onStrap: () -> Unit,
+    refreshing: Boolean = false,
+    onSync: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
@@ -204,7 +217,38 @@ fun TopBar(
             ) { onShift(1) }
         }
         Spacer(Modifier.weight(1f))
+        syncMark(strap, refreshing)?.let { SyncIcon(it, strap, onSync) }
         StrapBatteryPill(strap, onStrap)
+    }
+}
+
+/** Turning arrows while the strap syncs; amber arrows that retry when the last sync broke off. */
+@Composable
+private fun SyncIcon(mark: SyncMark, strap: StrapState, onSync: () -> Unit) {
+    val now by produceState(Instant.now(), strap.lastSync) {
+        while (true) {
+            value = Instant.now()
+            delay(30_000)
+        }
+    }
+    val syncing = mark == SyncMark.SYNCING
+    val spin = rememberInfiniteTransition(label = "sync")
+    val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "syncAngle")
+    val description = syncDescription(mark, strap, now)
+    Box(
+        Modifier
+            .size(Space.touch)
+            .clip(CircleShape)
+            .clickable(enabled = !syncing, role = Role.Button, onClickLabel = "Retry sync", onClick = onSync)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Glyph.Sync,
+            if (syncing) Palette.White else Palette.Warn,
+            18.dp,
+            Modifier.graphicsLayer { rotationZ = if (syncing) angle else 0f },
+        )
     }
 }
 

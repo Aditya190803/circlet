@@ -1,8 +1,6 @@
 package app.circlet.ui.day
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import app.circlet.core.Confidence
 import app.circlet.core.DaySummary
 import app.circlet.core.LinkState
@@ -11,46 +9,35 @@ import app.circlet.core.SyncOutcome
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.ListRow
-import app.circlet.ui.design.SmallButton
 import app.circlet.ui.design.label
 import app.circlet.ui.design.agoWords
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.syncProgressLabel
 import app.circlet.ui.state.DayUiState
 import java.time.Instant
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-@Composable
-internal fun HomeSyncStatus(strap: StrapState, refreshing: Boolean, onRefresh: () -> Unit) {
-    if (strap.link == LinkState.UNPAIRED) return
-    val lastSync = strap.lastSync
+/** What the sync icon in Home's top bar shows. */
+enum class SyncMark { SYNCING, FAILED }
+
+/** Syncing while a drain, a requested sync or a reconnect is under way; failed when the last drain broke off. Otherwise nothing. */
+fun syncMark(strap: StrapState, refreshing: Boolean): SyncMark? {
+    if (strap.link == LinkState.UNPAIRED) return null
     val sync = strap.sync
-    val now by produceState(Instant.now(), lastSync) {
-        while (lastSync != null) {
-            value = Instant.now()
-            delay(30_000)
-        }
-    }
-    val last = lastSync?.let { "Last successful sync ${agoWords(it, now)}" } ?: "No successful sync yet"
-    val failure = when (sync.lastOutcome) {
-        SyncOutcome.STALLED -> "Sync stalled"
-        SyncOutcome.DISCONNECTED -> "Sync interrupted"
-        SyncOutcome.ACK_FAILED, SyncOutcome.DECODE_FAILED -> "Sync failed"
+    return when {
+        sync.draining || refreshing -> SyncMark.SYNCING
+        strap.link == LinkState.CONNECTING || strap.link == LinkState.RECONNECTING -> SyncMark.SYNCING
+        sync.lastOutcome in setOf(SyncOutcome.STALLED, SyncOutcome.DISCONNECTED, SyncOutcome.ACK_FAILED, SyncOutcome.DECODE_FAILED) ->
+            SyncMark.FAILED
         else -> null
     }
-    val status = when {
-        sync.draining -> syncProgressLabel(sync)
-        refreshing -> "Starting sync…"
-        strap.link == LinkState.CONNECTING || strap.link == LinkState.RECONNECTING -> "Connecting to WHOOP"
-        strap.link != LinkState.CONNECTED -> "WHOOP disconnected"
-        failure != null -> failure
-        else -> "WHOOP connected"
-    }
-    val retry = failure != null && strap.link == LinkState.CONNECTED && !sync.draining && !refreshing
-    Card {
-        ListRow(status, subtitle = last, trailing = if (retry) ({ SmallButton("Retry sync", onClick = onRefresh) }) else null)
-    }
+}
+
+/** The icon's spoken description, with the last good sync. */
+fun syncDescription(mark: SyncMark, strap: StrapState, now: Instant): String {
+    val state = if (mark == SyncMark.SYNCING) syncProgressLabel(strap.sync).takeIf { strap.sync.draining } ?: "Syncing" else "Sync failed, tap to retry"
+    val last = strap.lastSync?.let { "last successful sync ${agoWords(it, now)}" } ?: "no successful sync yet"
+    return "$state, $last"
 }
 
 @Composable
