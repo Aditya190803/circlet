@@ -162,7 +162,9 @@ class StrapPresenceService : CompanionDeviceService() {
     }
 
     override fun onDeviceAppeared(associationInfo: AssociationInfo) {
-        associationInfo.deviceMacAddress?.toString()?.let(::wake)
+        if (Build.VERSION.SDK_INT >= 33) {
+            associationInfo.deviceMacAddress?.toString()?.let(::wake)
+        }
     }
 
     private fun wake(address: String) {
