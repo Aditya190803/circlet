@@ -21,12 +21,13 @@ import app.circlet.core.LinkState
 import app.circlet.core.OnboardingChecks
 import app.circlet.core.StrapState
 import app.circlet.core.UserSettings
-import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.MenuItem
+import app.circlet.ui.design.MenuSection
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.PrimaryButton
 import app.circlet.ui.design.QuietButton
@@ -84,8 +85,8 @@ fun MoreScreen(
     actions: MoreActions,
 ) {
     Column(Modifier.fillMaxSize()) {
-        DetailHeader("More")
         ScreenColumn {
+            MenuSection("Your strap")
             if (strap.link == LinkState.UNPAIRED) {
                 Card("Strap") {
                     Text(
@@ -114,36 +115,24 @@ fun MoreScreen(
                     note = "Wakes Circlet when the strap is near",
                 )
             }
-            Card {
-                ListRow("Trends", Glyph.Trends, "Metrics over weeks and months, plus records", onClick = actions.trends)
-                Divider()
-                ListRow("Journal", Glyph.Journal, "Log how the day went and see what moves your scores", onClick = actions.journal)
-                Divider()
-                ListRow("Alarms", Glyph.Alarm, "Wake-up alarms the strap can buzz for", onClick = actions.alarms)
-                Divider()
-                ListRow("Stress", Glyph.Stress, "Stress through the selected day", onClick = actions.stress)
-                Divider()
-                ListRow("Workouts", Glyph.Run, "Activities for the selected day", onClick = actions.workouts)
-                Divider()
-                ListRow("Breathe", Glyph.Breathing, "Paced breathing with your heart rate", onClick = actions.breathe)
-                Divider()
-                ListRow("Cloud and data", Glyph.Export, "Firebase sync, Health Connect, export and restore", onClick = actions.data)
-                Divider()
-                ListRow("Import WHOOP history", Glyph.Import, "Bring in your earlier days and baseline", onClick = actions.importHistory)
-                Divider()
-                ListRow("Sync diagnostics", Glyph.Info, "How recent syncs ended, with a log you can save", onClick = actions.diagnostics)
-                Divider()
-                ListRow("Profile", Glyph.Person, "Age, height, weight and max heart rate", onClick = actions.profile)
-                Divider()
-                ListRow("Units", Glyph.Ruler, "Weight and clock", onClick = actions.units)
-                Divider()
-                ListRow("Notifications", Glyph.Alarm, "Call buzz, off-wrist and low-battery alerts, quiet hours", onClick = actions.notifications)
-                Divider()
-                ListRow("About and licences", Glyph.Info, "How scores are made, and the open-source notices", onClick = actions.about)
-                actions.gallery?.let { open ->
-                    Divider()
-                    ListRow("Screen gallery", Glyph.Grid, "Debug builds only. Every component and screen state.", onClick = open)
-                }
+            MenuSection("Your day")
+            MenuItem("Journal", Glyph.Journal, "Log how the day went and see what moves your scores", onClick = actions.journal)
+            MenuItem("Alarms", Glyph.Alarm, "Wake-up alarms the strap can buzz for", onClick = actions.alarms)
+            MenuItem("Stress", Glyph.Stress, "Stress through the selected day", onClick = actions.stress)
+            MenuItem("Workouts", Glyph.Run, "Activities for the selected day", onClick = actions.workouts)
+            MenuItem("Breathe", Glyph.Breathing, "Paced breathing with your heart rate", onClick = actions.breathe)
+            MenuSection("Account & settings")
+            MenuItem("Profile", Glyph.Person, "Age, height, weight and max heart rate", onClick = actions.profile)
+            MenuItem("Units", Glyph.Ruler, "Weight and clock", onClick = actions.units)
+            MenuItem("Notifications", Glyph.Bell, "Call buzz, off-wrist and low-battery alerts, quiet hours", onClick = actions.notifications)
+            MenuSection("Data")
+            MenuItem("Cloud and data", Glyph.Export, "Firebase sync, Health Connect, export and restore", onClick = actions.data)
+            MenuItem("Import WHOOP history", Glyph.Import, "Bring in your earlier days and baseline", onClick = actions.importHistory)
+            MenuSection("Support")
+            MenuItem("Sync diagnostics", Glyph.Settings, "How recent syncs ended, with a log you can save", onClick = actions.diagnostics)
+            MenuItem("About and licences", Glyph.Info, "How scores are made, and the open-source notices", onClick = actions.about)
+            actions.gallery?.let { open ->
+                MenuItem("Screen gallery", Glyph.Grid, "Debug builds only. Every component and screen state.", onClick = open)
             }
         }
     }

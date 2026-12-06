@@ -1,14 +1,19 @@
 package app.circlet.ui.day
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -16,66 +21,56 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.semantics.Role
-import app.circlet.ui.design.LiveDot
-import app.circlet.ui.design.SecondaryButton
-import app.circlet.ui.design.Icon
-import app.circlet.ui.state.BASELINE_NIGHTS
-import java.time.Instant
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.circlet.core.AbsentReason
 import app.circlet.core.Confidence
 import app.circlet.core.DaySummary
 import app.circlet.core.LinkState
 import app.circlet.core.LiveWorkout
 import app.circlet.core.MetricKind
-import app.circlet.core.SkinTempFlag
-import app.circlet.core.celsius
-import app.circlet.core.StrapState
 import app.circlet.core.WellnessKind
-import app.circlet.ui.design.AbsentDash
 import app.circlet.ui.design.Card
-import app.circlet.ui.design.Divider
 import app.circlet.ui.design.ErrorState
-import app.circlet.ui.design.Figure
 import app.circlet.ui.design.GhostRow
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.HeartRateChart
+import app.circlet.ui.design.Icon
+import app.circlet.ui.design.LiveDot
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.MetricDial
-import app.circlet.ui.design.MetricRow
 import app.circlet.ui.design.NoticeCard
 import app.circlet.ui.design.Palette
-import app.circlet.ui.design.QuietButton
+import app.circlet.ui.design.SecondaryButton
+import app.circlet.ui.design.Shapes
+import app.circlet.ui.design.Sheet
 import app.circlet.ui.design.Skeleton
-import app.circlet.ui.design.StatRow
 import app.circlet.ui.design.Sweep
 import app.circlet.ui.design.TileRow
+import app.circlet.ui.design.AbsentDash
 import app.circlet.ui.design.body
+import app.circlet.ui.design.caps
 import app.circlet.ui.design.decimal
-import app.circlet.ui.design.forKind
 import app.circlet.ui.design.glyph
-import app.circlet.ui.design.grouped
 import app.circlet.ui.design.hoursMinutes
-import app.circlet.ui.design.stalled
-import app.circlet.ui.design.syncProgressLabel
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
-import app.circlet.ui.design.positionTag
-import app.circlet.ui.design.signedDeviation
+import app.circlet.ui.design.title
+import app.circlet.ui.design.wordmark
 import app.circlet.ui.design.words
+import app.circlet.ui.state.BASELINE_NIGHTS
 import app.circlet.ui.state.DayUiState
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.Notice
-import app.circlet.ui.state.hasData
 import app.circlet.ui.state.valueOrNull
 
 /** The three screens a dial or a row on Home opens. */
@@ -99,7 +94,13 @@ fun HomeScreen(
     live: LiveWorkout? = null,
     onStartWorkout: () -> Unit = {},
     onOpenLive: () -> Unit = {},
+    onOpenStress: () -> Unit = {},
+    onOpenMonitor: () -> Unit = {},
+    onOpenJournal: () -> Unit = {},
+    onOpenInsights: () -> Unit = {},
+    onOpenAlarms: () -> Unit = {},
 ) {
+    var adding by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap)
         val pull = rememberPullToRefreshState()
@@ -120,26 +121,71 @@ fun HomeScreen(
             ScreenColumn {
                 val summary = state.day.valueOrNull
                 val loading = state.day is Loadable.Loading
+                Text(
+                    "CIRCLET", style = wordmark(),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+                Dials(summary, loading, onOpen)
+                MonitorTiles(state, summary, onOpenMonitor, onOpenStress)
                 if (state.isToday) HomeSyncStatus(state.strap, refreshing, onRefresh)
                 if (live != null) LiveWorkoutCard(live, onOpenLive)
-                Dials(summary, loading, onOpen)
-                if (summary != null) {
-                    HomeScoreContext(state, summary, onOpen)
-                    HomeSleepDebt(state, summary) { onOpen(DayScreen.SLEEP) }
-                }
                 when (val day = state.day) {
                     is Loadable.Failed -> ErrorState(day.message, onRetry)
                     else -> state.notice?.takeUnless { it is Notice.CatchingUp }?.let { DayNotice(it) { onNotice(it) } }
                 }
-                HeartCard(state, summary, loading)
-                PlanCard(state, summary, loading)
-                MyDayCard(
+                SectionTitle(
+                    "My Day",
+                    trailing = {
+                        Box(
+                            Modifier
+                                .size(36.dp)
+                                .clip(Shapes.chip)
+                                .background(Palette.White)
+                                .clickable(role = Role.Button, onClickLabel = "Add to your day") { adding = true },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Glyph.Plus, Palette.BgBottom, 20.dp) }
+                    },
+                )
+                if (summary != null) DailyOutlook(state, summary, onOpen)
+                ActivitiesCard(
                     summary, loading, onOpen, onOpenActivity, onOpenAllActivities,
                     onStartWorkout = onStartWorkout.takeIf { state.isToday && live == null },
                 )
-                KeyStatistics(state, summary, loading, onOpenMetric)
+                if (state.isToday) TonightCard(summary, onOpenAlarms)
+                JournalCard(onOpenJournal, onOpenInsights)
+                SectionTitle("My Dashboard")
+                Dashboard(state, summary, loading, onOpenMetric)
+                StressCard(summary, onOpenStress)
+                HeartCard(state, summary, loading)
+                StrainRecoveryCard(state)
             }
         }
+    }
+    if (adding) {
+        Sheet("Add to your day", onDismiss = { adding = false }) {
+            if (state.isToday && live == null) {
+                SecondaryButton("Start activity", glyph = Glyph.Run) { adding = false; onStartWorkout() }
+                Spacer(Modifier.height(10.dp))
+            }
+            SecondaryButton("Add to my journal", glyph = Glyph.Journal) { adding = false; onOpenJournal() }
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton("Set an alarm", glyph = Glyph.Alarm) { adding = false; onOpenAlarms() }
+        }
+    }
+}
+
+/** A sentence-case heading between groups of cards, with an optional control at its end. */
+@Composable
+fun SectionTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 22.dp, bottom = 2.dp)
+            .heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = title(19.sp), modifier = Modifier.weight(1f))
+        trailing?.invoke()
     }
 }
 
@@ -148,8 +194,8 @@ private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) ->
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(top = 14.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         val sleep = summary?.sleepPerformance?.percent
         MetricDial(
@@ -162,12 +208,130 @@ private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) ->
             loading,
         ) { onOpen(DayScreen.RECOVERY) }
         val strain = summary?.strain?.score
+        val target = summary?.targetStrain?.score?.value
         MetricDial(
             "Strain", Glyph.Bolt, Palette.Strain, strain?.value?.decimal(), "", strain?.value?.div(21.0)?.toFloat(),
             loading,
+            marker = target?.div(21.0)?.toFloat(),
+            band = target?.let { ((it - 1.0) / 21.0).toFloat()..((it + 1.0) / 21.0).toFloat() },
         ) { onOpen(DayScreen.STRAIN) }
     }
 }
+
+/** The two small cards under the dials: whether last night's vitals sat in range, and the latest stress reading. */
+@Composable
+private fun MonitorTiles(state: DayUiState, summary: DaySummary?, onOpenMonitor: () -> Unit, onOpenStress: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val vitals = summary?.let(::vitals)
+        val measured = vitals?.count { it.value != null } ?: 0
+        val inRange = vitals?.count { it.inRange == true } ?: 0
+        MonitorTile(
+            "Health monitor", Modifier.weight(1f), onOpenMonitor,
+            badge = { Icon(if (measured > 0 && inRange == measured) Glyph.Check else Glyph.Info, Palette.Teal, 13.dp) },
+            badgeTint = Palette.Teal,
+            headline = when {
+                measured == 0 -> "No data"
+                inRange == measured -> "Within range"
+                else -> "Outside range"
+            },
+            headlineColor = if (measured > 0 && inRange < measured) Palette.Warn else if (measured == 0) Palette.Faint else Palette.Teal,
+            detail = if (measured == 0) "Wear it overnight" else "$inRange/$measured Metrics",
+        )
+        val stress = summary?.stress?.timeline?.lastOrNull()
+        val color = stress?.let { Palette.stress(it.score) } ?: Palette.Faint
+        val format = LocalTimeFormat.current
+        MonitorTile(
+            "Stress monitor", Modifier.weight(1f), onOpenStress,
+            badge = { Text(stress?.score?.toInt()?.toString() ?: "–", style = number(10.sp, color)) },
+            badgeTint = color,
+            headline = stress?.let { stressWord(it.score) } ?: "No data",
+            headlineColor = color,
+            detail = stress?.let { format.time(it.at) } ?: if (state.isToday) "Updates as you wear it" else "Nothing recorded",
+        )
+    }
+}
+
+internal fun stressWord(score: Double) = when {
+    score >= 67 -> "High"
+    score >= 34 -> "Medium"
+    else -> "Low"
+}
+
+@Composable
+private fun MonitorTile(
+    name: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    badge: @Composable () -> Unit,
+    badgeTint: Color,
+    headline: String,
+    headlineColor: Color,
+    detail: String,
+) {
+    Column(
+        modifier
+            .clip(Shapes.card)
+            .background(Brush.verticalGradient(listOf(Color(0xFF303539), Color(0xFF2E3236))))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name.uppercase(), style = caps(10.5.sp), maxLines = 1)
+            Icon(Glyph.ChevronRight, Palette.White, 10.dp, Modifier.padding(start = 5.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .clip(Shapes.bar)
+                    .background(badgeTint.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) { badge() }
+            Spacer(Modifier.width(9.dp))
+            Column {
+                Text(headline.uppercase(), style = caps(9.5.sp, headlineColor), maxLines = 1)
+                Text(detail, style = label(11.sp, Palette.Dim), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The gradient pill under My Day. It opens to say what today's numbers mean together. */
+@Composable
+private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScreen) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedOutlook)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF887D6F), Color(0xFF6B6F6E), Color(0xFF4A5B68)))),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (open) "Hide" else "Show") { open = !open }
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Glyph.Sun, Palette.White, 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Text("Your Daily Outlook", style = title(14.5.sp), modifier = Modifier.weight(1f))
+            Icon(if (open) Glyph.ChevronDown else Glyph.ChevronRight, Palette.White, 14.dp)
+        }
+        if (open) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Palette.Card)
+                    .padding(horizontal = 4.dp),
+            ) { HomeScoreContext(state, summary, onOpen) }
+        }
+    }
+}
+
+private val RoundedOutlook = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
 
 /** The contextual card for a [Notice]. [onAction] is only reachable for notices that carry a button. */
 @Composable
@@ -221,35 +385,141 @@ fun DayNotice(notice: Notice, onAction: () -> Unit) {
     }
 }
 
-private fun StrapState.status(): String = when {
-    sync.draining -> syncProgressLabel(sync)
-    link == LinkState.CONNECTED && sync.stalled() -> "Sync stalled"
-    link == LinkState.CONNECTED && onWrist == false -> "Off wrist"
-    link == LinkState.CONNECTED -> "Live"
-    link == LinkState.CONNECTING || link == LinkState.RECONNECTING -> "Searching"
-    else -> "Offline"
+@Composable
+private fun ActivitiesCard(
+    summary: DaySummary?,
+    loading: Boolean,
+    onOpen: (DayScreen) -> Unit,
+    onOpenActivity: (String) -> Unit,
+    onOpenAllActivities: () -> Unit,
+    onStartWorkout: (() -> Unit)?,
+) {
+    val format = LocalTimeFormat.current
+    Card(
+        "Today's activities",
+        trailing = { Icon(Glyph.Expand, Palette.Dim, 20.dp, Modifier.clickable(role = Role.Button, onClickLabel = "All activities", onClick = onOpenAllActivities)) },
+    ) {
+        if (loading) {
+            repeat(2) { Skeleton(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(56.dp)) }
+            return@Card
+        }
+        val sleep = summary?.sleep?.value
+        if (sleep != null) {
+            TileRow(sleep.timeAsleep.hoursMinutes(), Palette.Sleep, "Sleep", format.time(sleep.start) + "\n" + format.time(sleep.end), glyph = Glyph.Moon) { onOpen(DayScreen.SLEEP) }
+        }
+        summary?.naps?.forEach { nap ->
+            TileRow(nap.timeAsleep.hoursMinutes(), Palette.Sleep, "Nap", format.time(nap.start) + "\n" + format.time(nap.end), glyph = Glyph.Moon) { onOpen(DayScreen.SLEEP) }
+        }
+        summary?.activities?.forEach { activity ->
+            TileRow(
+                activity.strain.value?.decimal(), Palette.Strain, activity.sport.label(),
+                format.time(activity.start) + "\n" + format.time(activity.end), glyph = activity.sport.glyph(),
+            ) { onOpenActivity(activity.id) }
+        }
+        if (sleep == null && summary?.activities.isNullOrEmpty()) {
+            GhostRow(Glyph.Bolt, "Nothing yet", "Sleep and activities appear here as the strap records them")
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton("All activities", glyph = Glyph.Calendar, modifier = Modifier.weight(1f)) { onOpenAllActivities() }
+            if (onStartWorkout != null) {
+                SecondaryButton("Start activity", glyph = Glyph.Clock, modifier = Modifier.weight(1f)) { onStartWorkout() }
+            }
+        }
+    }
+}
+
+/** Tonight's recommended bedtime and sleep need, with the way into the alarm. */
+@Composable
+private fun TonightCard(summary: DaySummary?, onOpenAlarms: () -> Unit) {
+    val need = summary?.sleepNeed ?: return
+    Card("Tonight's sleep", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            TonightFigure(Glyph.Sunset, need.recommendedBedtime?.let { LocalTimeFormat.current.time(it) }, "Recommended\nbedtime", Modifier.weight(1f))
+            Box(
+                Modifier
+                    .width(44.dp)
+                    .height(1.5.dp)
+                    .background(Palette.Ghost),
+            )
+            TonightFigure(Glyph.Moon, need.duration.value?.hoursMinutes(), "Sleep\nneeded", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton("Edit alarm", glyph = Glyph.Edit) { onOpenAlarms() }
+    }
+}
+
+@Composable
+private fun TonightFigure(glyph: Glyph, value: String?, caption: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(glyph, Palette.White, 22.dp)
+            Spacer(Modifier.width(8.dp))
+            if (value != null) Text(value, style = number(20.sp)) else AbsentDash()
+        }
+        Text(caption.uppercase(), style = caps(8.5.sp, Palette.Dim), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+@Composable
+private fun JournalCard(onOpenJournal: () -> Unit, onOpenInsights: () -> Unit) {
+    Card("My journal", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp, Modifier.clickable(role = Role.Button, onClick = onOpenJournal)) }) {
+        Text("Log yesterday's behaviours and see which ones move your recovery.", style = body(13.sp))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton("Journal", glyph = Glyph.Journal, modifier = Modifier.weight(1f)) { onOpenJournal() }
+            SecondaryButton("Insights", glyph = Glyph.Bulb, modifier = Modifier.weight(1f)) { onOpenInsights() }
+        }
+    }
+}
+
+@Composable
+private fun StressCard(summary: DaySummary?, onOpenStress: () -> Unit) {
+    val timeline = summary?.stress?.timeline.orEmpty()
+    val last = timeline.lastOrNull()
+    Card("Stress monitor", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp, Modifier.clickable(role = Role.Button, onClick = onOpenStress)) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                last?.let { "Last updated ${LocalTimeFormat.current.time(it.at)}" } ?: "No stress readings yet",
+                style = label(11.5.sp), modifier = Modifier.weight(1f),
+            )
+            if (last != null) {
+                Text(stressWord(last.score).uppercase(), style = caps(11.sp, Palette.stress(last.score)))
+                Spacer(Modifier.width(8.dp))
+                Text(last.score.toInt().toString(), style = number(15.sp))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        StressLine(timeline)
+    }
 }
 
 @Composable
 private fun HeartCard(state: DayUiState, summary: DaySummary?, loading: Boolean) {
-    Card("Heart rate") {
-        val strap = state.strap
-        val connected = strap.link == LinkState.CONNECTED
-        // Today shows the live reading; an earlier day shows that day's average instead.
-        val live = strap.liveHeartRateBpm?.takeIf { it > 0 }
-        val shown = if (state.isToday) live else summary?.heart?.averageBpm?.value
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            when {
-                loading -> Skeleton(Modifier.padding(vertical = 16.dp).size(width = 56.dp, height = 16.dp))
-                shown != null -> Text(shown.toString(), style = number(40.sp))
-                else -> AbsentDash(Modifier.padding(vertical = 22.dp).size(width = 34.dp, height = 4.dp))
-            }
-            Text(if (state.isToday) "  bpm" else "  Avg bpm", style = label(12.sp), modifier = Modifier.padding(top = 10.dp))
-            Spacer(Modifier.weight(1f))
+    val strap = state.strap
+    val connected = strap.link == LinkState.CONNECTED
+    val live = strap.liveHeartRateBpm?.takeIf { it > 0 }
+    val shown = if (state.isToday) live else summary?.heart?.averageBpm?.value
+    Card(
+        if (state.isToday) "Heart rate" else "Average heart rate",
+        trailing = {
             if (state.isToday) {
                 LiveDot(if (connected) Palette.Teal else Palette.Faint, connected && live != null)
-                Text(strap.status(), style = label(11.sp, if (connected) Palette.Teal else Palette.Faint), modifier = Modifier.padding(start = 6.dp))
+                Text(
+                    if (connected) "LIVE" else "OFFLINE",
+                    style = caps(10.sp, if (connected) Palette.Teal else Palette.Faint),
+                    modifier = Modifier.padding(start = 6.dp),
+                )
             }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            when {
+                loading -> Skeleton(Modifier.size(width = 56.dp, height = 24.dp))
+                shown != null -> Text(shown.toString(), style = number(34.sp))
+                else -> AbsentDash(Modifier.padding(vertical = 14.dp))
+            }
+            Text(" BPM", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp))
         }
         Spacer(Modifier.height(8.dp))
         HeartRateChart(
@@ -262,86 +532,26 @@ private fun HeartCard(state: DayUiState, summary: DaySummary?, loading: Boolean)
 }
 
 @Composable
-private fun PlanCard(state: DayUiState, summary: DaySummary?, loading: Boolean) {
-    Card(if (state.isToday) "Today's plan" else "Plan for the day") {
-        val target = summary?.targetStrain?.score
-        val need = summary?.sleepNeed
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Figure(
-                target?.value?.decimal(), "Strain target", Palette.Strain,
-                absent = target?.absentReason, loading = loading,
-                modifier = Modifier.weight(1f),
-            )
-            Figure(
-                need?.duration?.value?.hoursMinutes(), if (state.isToday) "Sleep need tonight" else "Sleep need", Palette.Sleep,
-                absent = need?.duration?.absentReason, alignEnd = true, loading = loading,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        val bedtime = need?.recommendedBedtime
-        if (bedtime != null && state.isToday) {
-            Spacer(Modifier.height(12.dp))
-            Text("Be in bed by ${LocalTimeFormat.current.time(bedtime)} to meet it with a 7:00 wake.", style = body(13.sp, Palette.Faint))
-        }
-    }
-}
-
-@Composable
-private fun MyDayCard(
-    summary: DaySummary?,
-    loading: Boolean,
-    onOpen: (DayScreen) -> Unit,
-    onOpenActivity: (String) -> Unit,
-    onOpenAllActivities: () -> Unit,
-    onStartWorkout: (() -> Unit)?,
-) {
-    val format = LocalTimeFormat.current
-    Card("My day") {
-        if (loading) {
-            repeat(2) {
-                if (it > 0) Divider()
-                Skeleton(Modifier.padding(vertical = 14.dp).size(width = 200.dp, height = 28.dp))
-            }
-            return@Card
-        }
-        val sleep = summary?.sleep?.value
-        if (sleep != null) {
-            TileRow(sleep.timeAsleep.hoursMinutes(), Palette.Sleep, "Sleep", format.range(sleep.start, sleep.end)) { onOpen(DayScreen.SLEEP) }
-        } else {
-            val reason = summary?.sleep?.absentReason?.takeIf { summary.hasData }
-            GhostRow(Glyph.Moon, "Sleep", reason?.words() ?: "Picked up on its own overnight")
-        }
-        summary?.naps?.forEach { nap ->
-            Divider()
-            TileRow(nap.timeAsleep.hoursMinutes(), Palette.Sleep, "Nap", format.range(nap.start, nap.end)) { onOpen(DayScreen.SLEEP) }
-        }
-        Divider()
-        val activities = summary?.activities.orEmpty()
-        if (activities.isEmpty()) GhostRow(Glyph.Bolt, "Activity", "Logged after ten minutes of raised heart rate")
-        activities.forEachIndexed { i, activity ->
-            if (i > 0) Divider()
-            TileRow(
-                activity.strain.value?.decimal(), Palette.Strain, activity.sport.label(),
-                format.range(activity.start, activity.end), glyph = activity.sport.glyph(),
-            ) { onOpenActivity(activity.id) }
-        }
-        Divider()
-        if (onStartWorkout != null) {
-            Spacer(Modifier.height(10.dp))
-            SecondaryButton("Start a workout") { onStartWorkout() }
-        }
-        QuietButton("All activities") { onOpenAllActivities() }
+private fun StrainRecoveryCard(state: DayUiState) {
+    val week = state.week
+    if (week.size < 2) return
+    Card("Strain & recovery") {
+        StrainRecoveryChart(
+            week.map { it.strain.score.value },
+            week.map { it.recovery.score.value },
+            week.dayLabels(),
+        )
     }
 }
 
 /** The workout being recorded, shown above everything else on Home. Tapping it opens the live page. */
 @Composable
 private fun LiveWorkoutCard(live: LiveWorkout, onOpen: () -> Unit) {
-    var now by androidx.compose.runtime.remember(live.startedAt) { androidx.compose.runtime.mutableStateOf(Instant.now()) }
+    var now by remember(live.startedAt) { mutableStateOf(java.time.Instant.now()) }
     androidx.compose.runtime.LaunchedEffect(live.startedAt) {
         while (true) {
-            now = Instant.now()
-            delay(1_000)
+            now = java.time.Instant.now()
+            kotlinx.coroutines.delay(1_000)
         }
     }
     val seconds = live.activeDuration(now).seconds
@@ -356,83 +566,21 @@ private fun LiveWorkoutCard(live: LiveWorkout, onOpen: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LiveDot(color = if (live.paused) Palette.Warn else Palette.Teal, active = !live.paused)
                     Spacer(Modifier.width(8.dp))
-                    val state = if (live.paused) "Paused" else "In progress"
                     Text(
-                        "${live.sport.label()} $state",
-                        style = label(12.sp, if (live.paused) Palette.Warn else Palette.Teal),
+                        "${live.sport.label()} ${if (live.paused) "paused" else "live"}".uppercase(),
+                        style = caps(10.5.sp, if (live.paused) Palette.Warn else Palette.Teal),
                     )
                 }
                 Text(
                     "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60),
-                    style = number(34.sp, Palette.White),
+                    style = number(30.sp),
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(live.heartRateBpm?.toString() ?: "–", style = number(26.sp, Palette.White))
-                Text("bpm", style = label(10.sp, Palette.Faint))
+                Text(live.heartRateBpm?.toString() ?: "–", style = number(26.sp))
+                Text("BPM", style = caps(9.sp, Palette.Dim))
             }
             Icon(Glyph.ChevronRight, Palette.Faint, 18.dp, Modifier.padding(start = 8.dp))
         }
-    }
-}
-
-@Composable
-private fun KeyStatistics(state: DayUiState, summary: DaySummary?, loading: Boolean, onOpenMetric: (MetricKind) -> Unit) {
-    Card("Key statistics") {
-        if (summary == null) {
-            for ((i, name) in listOf("HRV", "Resting heart rate", "Respiratory rate", "Hours of sleep", "Calories", "Steps").withIndex()) {
-                if (i > 0) Divider()
-                StatRow(name, null, loading = loading)
-            }
-            return@Card
-        }
-        val week = state.week
-        val hrv = average(week.mapNotNull { it.heart.hrv.rmssdMs.value })
-        val resting = average(week.mapNotNull { it.heart.resting.bpm.value?.toDouble() })
-        val breaths = average(week.mapNotNull { it.heart.respiratoryRate.breathsPerMinute.value })
-        val asleep = average(week.mapNotNull { it.sleep.value?.timeAsleep?.toMinutes()?.toDouble() })
-        val refs = summary.references
-        MetricRow(
-            "HRV", summary.heart.hrv.rmssdMs, "ms", note = hrv?.let { "7-day avg ${it.decimal(0)}" },
-            tag = positionTag(summary.heart.hrv.rmssdMs.value, refs.forKind(MetricKind.HRV)?.personal),
-            onClick = { onOpenMetric(MetricKind.HRV) },
-        ) { it.decimal(0) }
-        Divider()
-        MetricRow(
-            "Resting heart rate", summary.heart.resting.bpm, "bpm", note = resting?.let { "7-day avg ${it.decimal(0)}" },
-            tag = positionTag(summary.heart.resting.bpm.value?.toDouble(), refs.forKind(MetricKind.RESTING_HEART_RATE)?.personal),
-            onClick = { onOpenMetric(MetricKind.RESTING_HEART_RATE) },
-        ) { it.toString() }
-        Divider()
-        MetricRow(
-            "Respiratory rate", summary.heart.respiratoryRate.breathsPerMinute, "rpm", note = breaths?.let { "7-day avg ${it.decimal()}" },
-            tag = positionTag(summary.heart.respiratoryRate.breathsPerMinute.value?.toDouble(), refs.forKind(MetricKind.RESPIRATORY_RATE)?.personal),
-            onClick = { onOpenMetric(MetricKind.RESPIRATORY_RATE) },
-        ) { it.decimal() }
-        Divider()
-        val skin = summary.skinTemperature
-        val scored = skin != null && skin.flag != SkinTempFlag.NOT_ENOUGH_BASELINE
-        val deviation = if (scored) skin?.deviation?.value else null
-        val celsius = skin?.celsius
-        StatRow(
-            "Skin temperature",
-            celsius?.decimal(1) ?: deviation?.signedDeviation(),
-            if (celsius != null) "°C" else "SD",
-            note = when {
-                skin == null -> "No reading for this night yet"
-                celsius != null && deviation != null -> "${deviation.signedDeviation()} SD versus your usual nights"
-                celsius != null -> "Measured by your strap overnight"
-                !scored -> "Building your baseline, ${skin.baselineNights} nights so far"
-                else -> "Versus your usual nights"
-            },
-            absent = if (celsius == null && scored && deviation == null) skin?.deviation?.absentReason ?: AbsentReason.NOT_ENOUGH_DATA else null,
-            onClick = { onOpenMetric(MetricKind.SKIN_TEMPERATURE) },
-        )
-        Divider()
-        MetricRow("Hours of sleep", summary.sleep, note = asleep?.let { "7-day avg ${hoursMinutes(it.toInt())}" }, onClick = { onOpenMetric(MetricKind.SLEEP_DURATION) }) { it.timeAsleep.hoursMinutes() }
-        Divider()
-        MetricRow("Calories", summary.calories, "kcal", onClick = { onOpenMetric(MetricKind.CALORIES) }) { it.grouped() }
-        Divider()
-        MetricRow("Steps", summary.steps.count, onClick = { onOpenMetric(MetricKind.STEPS) }) { it.grouped() }
     }
 }

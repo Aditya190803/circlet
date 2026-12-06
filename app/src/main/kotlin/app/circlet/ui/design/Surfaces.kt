@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,15 +41,15 @@ fun Card(
         modifier
             .fillMaxWidth()
             .clip(Shapes.card)
-            .background(Palette.Card)
-            .padding(20.dp),
+            .background(Palette.CardFill)
+            .padding(16.dp),
     ) {
         if (title != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = label(15.sp, Palette.White), modifier = Modifier.weight(1f))
+            Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = caps(11.sp), modifier = Modifier.weight(1f))
                 trailing?.invoke()
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
         }
         content()
     }
@@ -125,7 +126,7 @@ fun StatRow(
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, style = label())
+                Text(name, style = caps(10.sp))
                 if (tag != null) {
                     Spacer(Modifier.width(8.dp))
                     Tag(tag)
@@ -146,10 +147,10 @@ fun StatRow(
             loading -> Skeleton(Modifier.size(width = 48.dp, height = 16.dp))
             value == null -> AbsentDash()
             else -> {
-                Text(value, style = number(22.sp, color))
+                Text(value, style = number(20.sp, color))
             }
         }
-        if (unit.isNotEmpty() && !loading) Text(" $unit", style = label(11.sp, Palette.Faint))
+        if (unit.isNotEmpty() && !loading) Text(" $unit", style = label(10.sp, Palette.Faint))
         if (onClick != null) Icon(Glyph.ChevronRight, Palette.Faint, 18.dp, Modifier.padding(start = 6.dp))
     }
 }
@@ -191,14 +192,14 @@ fun StatCell(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(vertical = 10.dp)) {
-        Text(name, style = label(10.sp, Palette.Faint), maxLines = 1)
+        Text(name, style = caps(9.5.sp, Palette.Faint), maxLines = 1)
         Spacer(Modifier.height(4.dp))
         if (value == null) {
             AbsentDash(Modifier.padding(vertical = 11.dp))
             if (absent != null) Text(absent.words(), style = body(12.sp, Palette.Faint))
         } else {
             Row {
-                Text(value, style = number(22.sp), modifier = Modifier.alignByBaseline())
+                Text(value, style = number(20.sp), modifier = Modifier.alignByBaseline())
                 if (unit.isNotEmpty()) Text(" $unit", style = label(10.sp, Palette.Faint), modifier = Modifier.alignByBaseline())
             }
         }
@@ -223,9 +224,9 @@ fun Figure(
         when {
             loading -> Skeleton(Modifier.padding(vertical = 13.dp).size(width = 72.dp, height = 16.dp))
             value == null -> AbsentDash(Modifier.padding(vertical = 19.dp).size(width = 30.dp, height = 4.dp))
-            else -> Text(value, style = number(34.sp, color))
+            else -> Text(value, style = number(30.sp, color))
         }
-        Text(caption, style = label(11.sp))
+        Text(caption, style = caps(9.5.sp, Palette.Dim))
         if (value == null && absent != null && !loading) {
             Text(absent.words(), style = body(12.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
@@ -249,13 +250,13 @@ fun GhostRow(glyph: Glyph, title: String, text: String) {
         ) { Icon(glyph, Palette.Faint, 18.dp) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = label(14.sp, Palette.Dim))
-            Text(text, style = body(13.sp, Palette.Faint))
+            Text(title, style = caps(10.5.sp, Palette.Dim))
+            Text(text, style = body(12.sp, Palette.Faint))
         }
     }
 }
 
-/** A row led by a filled tile holding its headline number: a sleep, a nap, an activity. */
+/** A row led by a filled tile holding its headline number: a sleep, a nap, an activity. Drawn as WHOOP's raised activity row. */
 @Composable
 fun TileRow(
     tile: String?,
@@ -270,31 +271,37 @@ fun TileRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .padding(vertical = 6.dp)
+            .clip(Shapes.card)
+            .background(Palette.CardRaised)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(vertical = 10.dp),
+            .heightIn(min = 56.dp)
+            .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        Row(
             Modifier
-                .size(width = 64.dp, height = 36.dp)
+                .size(width = 100.dp, height = 40.dp)
                 .clip(Shapes.tile)
                 .then(if (tile != null) Modifier.background(color) else Modifier.border(1.dp, Palette.Ghost, Shapes.tile)),
-            contentAlignment = Alignment.Center,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (tile != null) Text(tile, style = number(17.sp, Palette.BgBottom)) else AbsentDash()
+            if (glyph != null) Icon(glyph, Palette.White, 20.dp, Modifier.padding(end = 10.dp))
+            if (tile != null) Text(tile, style = number(15.sp, Palette.White)) else AbsentDash()
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (glyph != null) Icon(glyph, Palette.White, 16.dp, Modifier.padding(end = 8.dp))
-                Text(title, style = label(14.sp, Palette.White))
-            }
-            Text(subtitle, style = label(11.sp, Palette.Faint))
+            Text(title, style = caps(10.5.sp))
             if (detail != null) Text(detail, style = label(10.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
-        if (trailing != null) Text(trailing, style = label(11.sp, Palette.Faint))
-        if (onClick != null) Icon(Glyph.ChevronRight, Palette.Faint, 18.dp, Modifier.padding(start = 6.dp))
+        Text(
+            trailing ?: subtitle,
+            style = number(10.sp, Palette.Dim).copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.End),
+            modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 96.dp),
+        )
+        Box(Modifier.size(width = 2.dp, height = 24.dp).clip(Shapes.bar).background(color))
+        Spacer(Modifier.width(2.dp))
     }
 }
 
@@ -320,14 +327,14 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (glyph != null) {
-            Icon(glyph, Palette.Dim, 20.dp)
+            Icon(glyph, Palette.Dim, 24.dp)
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = title(16.sp))
-            if (subtitle != null) Text(subtitle, style = body(13.sp, Palette.Faint))
+            Text(title, style = caps(11.sp))
+            if (subtitle != null) Text(subtitle, style = label(10.5.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
-        if (value != null) Text(value, style = label(13.sp, valueColor), modifier = Modifier.padding(start = 12.dp))
+        if (value != null) Text(value, style = label(12.sp, valueColor), modifier = Modifier.padding(start = 12.dp))
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))
             trailing()
@@ -356,9 +363,9 @@ fun NoticeCard(
             Icon(glyph, tint, 20.dp, Modifier.padding(top = 2.dp))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(heading, style = title(18.sp))
-                Spacer(Modifier.height(4.dp))
-                Text(text, style = body(14.sp))
+                Text(heading, style = caps(11.sp))
+                Spacer(Modifier.height(6.dp))
+                Text(text, style = body(13.sp))
             }
         }
         if (footer != null) {
@@ -388,7 +395,7 @@ fun EmptyState(glyph: Glyph, heading: String, text: String, modifier: Modifier =
             contentAlignment = Alignment.Center,
         ) { Icon(glyph, Palette.Faint, 24.dp) }
         Spacer(Modifier.height(12.dp))
-        Text(heading, style = label(14.sp, Palette.Dim))
+        Text(heading, style = caps(10.5.sp, Palette.Dim))
         Spacer(Modifier.height(4.dp))
         Text(text, style = body(13.sp, Palette.Faint), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
@@ -405,4 +412,32 @@ fun ErrorState(text: String, onRetry: (() -> Unit)? = null) {
         action = if (onRetry != null) "Try again" else null,
         onAction = onRetry ?: {},
     )
+}
+
+/** A small capitals heading over a group of [MenuItem]s, as on WHOOP's More tab. */
+@Composable
+fun MenuSection(text: String) {
+    Text(text.uppercase(), style = caps(11.sp), modifier = Modifier.padding(top = 26.dp, bottom = 2.dp))
+}
+
+/** One More-tab entry on its own grey card: glyph, capitals name, an optional line under it. */
+@Composable
+fun MenuItem(title: String, glyph: Glyph, subtitle: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(Shapes.chip)
+            .background(Color(0xFF292E30))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(glyph, Palette.Dim, 24.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title.uppercase(), style = caps(11.sp))
+            if (subtitle != null) Text(subtitle, style = label(10.sp, Color(0xFFA9ACAE)), modifier = Modifier.padding(top = 2.dp))
+        }
+    }
 }

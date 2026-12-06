@@ -33,7 +33,7 @@ SOFTWARE.
 
 ## Barlow
 
-The Barlow typeface (medium and semibold) is included under the SIL Open
+The Barlow typeface (medium, semibold and bold) is included under the SIL Open
 Font License, Version 1.1.
 
 ```
@@ -43,6 +43,15 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is available with a FAQ at: http://scripts.sil.org/OFL
 
 Barlow is a Reserved Font Name for this Font Software.
+```
+
+## Figtree
+
+The Figtree typeface is included under the SIL Open Font License, Version 1.1
+(the full text follows).
+
+```
+Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 ```
 
 ```

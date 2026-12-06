@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
 /** The month calendar, the per-metric overview, and the entry rows to the recap and records. */
 @Composable
 fun TrendsScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpenMetric: (MetricKind) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
     onOpenRecap: () -> Unit,

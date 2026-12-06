@@ -1,5 +1,15 @@
 package app.circlet.ui.day
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import app.circlet.ui.design.Icon
+import app.circlet.ui.design.Shapes
+import app.circlet.ui.design.caps
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -88,7 +98,7 @@ private fun DetailFrame(
     Column(Modifier.fillMaxSize()) {
         val ready = (state.day as? Loadable.Ready)?.value
         DetailHeader(
-            title, dateTitle(state.date, state.today), onBack,
+            dateTitle(state.date, state.today), null, onBack,
             action = if (ready != null && action != null) ({ action(ready) }) else null,
         )
         ScreenColumn {
@@ -151,6 +161,17 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 else -> "You fell well short of your sleep need."
             },
         )
+        Well {
+            Contributor(Glyph.Moon, "Hours vs. needed", percent?.let { "$it%" }, level(percent?.toDouble(), 85.0, 70.0))
+            Contributor(Glyph.Sync, "Sleep consistency", day.sleepConsistency.index.value?.let { "${it.decimal(0)}%" }, level(day.sleepConsistency.index.value, 80.0, 65.0))
+            Contributor(Glyph.Clock, "Sleep efficiency", sleep?.efficiency?.value?.let { "$it%" }, level(sleep?.efficiency?.value?.toDouble(), 90.0, 80.0), last = true)
+            LevelLegend()
+        }
+        SectionTitle("Last Night's Sleep")
+        Text(
+            if (state.isToday) "Today vs. prior 30 days" else "${dateTitle(state.date, state.today)} vs. prior 30 days",
+            style = label(11.5.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp),
+        )
         SleepDebtCard(state, day)
         if (sleep != null) {
             NightCard(sleep)
@@ -209,7 +230,15 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             }
         }
         NapsCard(day, state.date)
-        Card("Last 7 days") {
+        SectionTitle("Weekly Trends")
+        Card("Sleep performance") {
+            val week = state.week
+            WeekBars(
+                week.map { it.sleepPerformance.percent.value?.toFloat() }, week.dayLabels(), 100f,
+                week.map { Palette.Sleep }, week.map { it.sleepPerformance.percent.value?.let { v -> "$v%" } ?: "" },
+            )
+        }
+        Card("Hours of sleep") {
             val week = state.week
             WeekBars(
                 week.map { it.sleep.value?.timeAsleep?.toMinutes()?.toFloat() }, week.dayLabels(), 600f,
@@ -262,6 +291,15 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 )
             }
         }
+        Well {
+            val earlier = state.earlier.takeLast(30)
+            fun base(pick: (DaySummary) -> Double?) = average(earlier.mapNotNull(pick))
+            WellMetric(Glyph.Pulse, "Heart rate variability", day.heart.hrv.rmssdMs.value, base { it.heart.hrv.rmssdMs.value }, true) { it.decimal(0) }
+            WellMetric(Glyph.Heart, "Resting heart rate", day.heart.resting.bpm.value?.toDouble(), base { it.heart.resting.bpm.value?.toDouble() }, false) { it.decimal(0) }
+            WellMetric(Glyph.Lungs, "Respiratory rate", day.heart.respiratoryRate.breathsPerMinute.value, base { it.heart.respiratoryRate.breathsPerMinute.value }, null) { it.decimal() }
+            WellMetric(Glyph.Moon, "Sleep performance", day.sleepPerformance.percent.value?.toDouble(), base { it.sleepPerformance.percent.value?.toDouble() }, true, last = true) { "${it.decimal(0)}%" }
+            TrendLegend(if (state.isToday) "Today" else dateTitle(state.date, state.today))
+        }
         DriversCard(recovery.drivers)
         Card("Recovery statistics") {
             MetricRow(
@@ -296,11 +334,20 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             )
         }
         SkinTemperatureCard(day.skinTemperature)
-        Card("Last 7 days") {
+        SectionTitle("Weekly Trends")
+        Card("Recovery") {
             val week = state.week
             WeekBars(
                 week.map { it.recovery.score.value?.toFloat() }, week.dayLabels(), 100f,
                 week.map { Palette.recovery(it.recovery.score.value) }, week.map { it.recovery.score.value?.let { v -> "$v%" } ?: "" },
+            )
+        }
+        Card("Heart rate variability") {
+            val week = state.week
+            WeekBars(
+                week.map { it.heart.hrv.rmssdMs.value?.toFloat() }, week.dayLabels(),
+                (week.mapNotNull { it.heart.hrv.rmssdMs.value }.maxOrNull() ?: 100.0).toFloat() * 1.15f,
+                week.map { Palette.Neutral }, week.map { it.heart.hrv.rmssdMs.value?.decimal(0) ?: "" },
             )
         }
     }
@@ -437,7 +484,20 @@ fun StrainScreen(
                 else -> "Light strain. A restorative day for your body."
             },
             marker = target.value?.div(21.0)?.toFloat(),
+            band = target.value?.let { ((it - 1.0) / 21.0).toFloat()..((it + 1.0) / 21.0).toFloat() },
         )
+        Well {
+            val zones = day.strain.zoneMinutes.takeIf { strain != null }?.minutes
+            val earlier = state.earlier.takeLast(30)
+            fun base(pick: (DaySummary) -> Double?) = average(earlier.mapNotNull(pick))
+            fun low(d: DaySummary) = d.strain.zoneMinutes.minutes.let { it.getOrNull(1)?.plus(it.getOrNull(2) ?: 0)?.plus(it.getOrNull(3) ?: 0) }
+            fun high(d: DaySummary) = d.strain.zoneMinutes.minutes.let { it.getOrNull(4)?.plus(it.getOrNull(5) ?: 0) }
+            WellMetric(Glyph.Heart, "Heart rate zones 1-3", zones?.let { low(day) }?.toDouble(), base { low(it)?.toDouble() }, true) { hoursMinutes(it.toInt()) }
+            WellMetric(Glyph.Heart, "Heart rate zones 4-5", zones?.let { high(day) }?.toDouble(), base { high(it)?.toDouble() }, true) { hoursMinutes(it.toInt()) }
+            WellMetric(Glyph.Walk, "Steps", day.steps.count.value?.toDouble(), base { it.steps.count.value?.toDouble() }, true) { it.toInt().grouped() }
+            WellMetric(Glyph.Flame, "Calories", day.calories.value?.toDouble(), base { it.calories.value?.toDouble() }, null, last = true) { it.toInt().grouped() }
+            TrendLegend(if (state.isToday) "Today" else dateTitle(state.date, state.today))
+        }
         Card(if (state.isToday) "Today's target" else "Target") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Figure(strain?.decimal(), "Day strain", absent = day.strain.score.absentReason, modifier = Modifier.weight(1f))
@@ -473,10 +533,10 @@ fun StrainScreen(
         Card("Heart rate zones") {
             ZoneBars(day.strain.zoneMinutes.takeIf { strain != null })
         }
-        Card("Activities") {
+        SectionTitle(if (state.isToday) "Today's Activities" else "Activities")
+        Column {
             if (day.activities.isEmpty()) GhostRow(Glyph.Bolt, "Activity", "Logged after ten minutes of raised heart rate")
-            day.activities.forEachIndexed { i, activity ->
-                if (i > 0) Divider()
+            day.activities.forEach { activity ->
                 val heart = listOfNotNull(
                     activity.averageHeartRateBpm.value?.let { "Avg $it" },
                     activity.maxHeartRateBpm.value?.let { "Max $it bpm" },
@@ -490,12 +550,150 @@ fun StrainScreen(
                 )
             }
         }
-        Card("Last 7 days") {
+        SectionTitle("Weekly Trends")
+        Card("Strain") {
             val week = state.week
             WeekBars(
                 week.map { it.strain.score.value?.toFloat() }, week.dayLabels(), 21f,
                 week.map { Palette.Strain }, week.map { it.strain.score.value?.decimal() ?: "" },
             )
         }
+        Card("Steps") {
+            val week = state.week
+            WeekBars(
+                week.map { it.steps.count.value?.toFloat() }, week.dayLabels(),
+                (week.mapNotNull { it.steps.count.value }.maxOrNull() ?: 10_000).toFloat() * 1.15f,
+                week.map { Palette.Strain }, week.map { it.steps.count.value?.grouped() ?: "" },
+            )
+        }
+    }
+}
+
+/** The recessed panel under a large dial that holds what fed the score, with a notch pointing up at the dial. */
+@Composable
+private fun Well(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(Shapes.card)
+                .background(Palette.Well)
+                .border(1.dp, Palette.WellEdge, Shapes.card)
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+            content = content,
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-6).dp)
+                .size(12.dp)
+                .rotate(45f)
+                .background(Palette.Well),
+        )
+    }
+}
+
+private enum class Level { POOR, SUFFICIENT, OPTIMAL }
+
+private fun level(value: Double?, optimal: Double, sufficient: Double) = when {
+    value == null -> null
+    value >= optimal -> Level.OPTIMAL
+    value >= sufficient -> Level.SUFFICIENT
+    else -> Level.POOR
+}
+
+/** One contributor: glyph, name, a three-step Poor / Sufficient / Optimal bar, and the value. */
+@Composable
+private fun Contributor(glyph: Glyph, name: String, value: String?, level: Level?, last: Boolean = false) {
+    Row(Modifier.fillMaxWidth().height(45.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(glyph, Palette.Faint, 20.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(name.uppercase(), style = caps(10.sp), modifier = Modifier.weight(1f))
+        Row(Modifier.width(64.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (step in Level.entries) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(3.dp)
+                        .clip(Shapes.bar)
+                        .background(if (step == level) step.color() else Palette.Track),
+                )
+            }
+        }
+        Box(Modifier.width(54.dp), contentAlignment = Alignment.CenterEnd) {
+            if (value == null) AbsentDash() else Text(value, style = number(15.sp))
+        }
+    }
+    if (!last) Divider()
+}
+
+private fun Level.color() = when (this) {
+    Level.POOR -> Palette.Warn
+    Level.SUFFICIENT -> Color(0xFFA6A6A6)
+    Level.OPTIMAL -> Palette.Teal
+}
+
+@Composable
+private fun LevelLegend() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(Shapes.chip)
+            .background(Color(0xFF090B0D))
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        for ((i, step) in Level.entries.withIndex()) {
+            if (i > 0) Spacer(Modifier.width(20.dp))
+            Box(Modifier.align(Alignment.CenterVertically).size(width = 11.dp, height = 3.dp).clip(Shapes.bar).background(step.color()))
+            Spacer(Modifier.width(7.dp))
+            Text(step.name.lowercase().replaceFirstChar { it.uppercase() }, style = label(11.sp))
+        }
+    }
+}
+
+/** One input in the well: glyph, name, today's value with an arrow against the baseline, the baseline under it. */
+@Composable
+private fun WellMetric(
+    glyph: Glyph,
+    name: String,
+    today: Double?,
+    baseline: Double?,
+    higherIsBetter: Boolean?,
+    last: Boolean = false,
+    format: (Double) -> String,
+) {
+    Row(Modifier.fillMaxWidth().height(57.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(glyph, Palette.Faint, 20.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(name.uppercase(), style = caps(10.sp), modifier = Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            if (today == null) AbsentDash() else Text(format(today), style = number(15.sp))
+            if (baseline != null) Text(format(baseline), style = number(10.sp, Palette.Dim))
+        }
+        Spacer(Modifier.width(8.dp))
+        TrendMark(today, baseline, higherIsBetter)
+    }
+    if (!last) Divider()
+}
+
+@Composable
+private fun TrendLegend(day: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(Shapes.chip)
+            .background(Color(0xFF090B0D))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrendMark(2.0, 1.0, true)
+        Spacer(Modifier.width(3.dp))
+        TrendMark(1.0, 2.0, true)
+        Spacer(Modifier.width(8.dp))
+        Text(day, style = label(11.sp, Palette.White))
+        Text(" vs. last 30 days", style = label(11.sp, Palette.Dim))
     }
 }

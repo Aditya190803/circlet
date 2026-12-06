@@ -11,7 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,40 +30,55 @@ const val RECOVERY_MID_FROM = 34
 
 object Palette {
     val BgTop = Color(0xFF283339)
+    val BgMid = Color(0xFF1A2227)
     val BgBottom = Color(0xFF101518)
-    val Card = Color(0xFF1A2227)
-    val CardRaised = Color(0xFF222C32)
-    val CardLine = Color(0xFF27333A)
-    val Track = Color(0x1FFFFFFF)
+    val Card = Color(0xFF2A3033)
+    val CardTop = Color(0xFF31373B)
+    val CardRaised = Color(0xFF414548)
+    val CardLine = Color(0x14FFFFFF)
+
+    /** The recessed panel under a large dial that holds what fed the score. */
+    val Well = Color(0xFF13181C)
+    val WellEdge = Color(0x0FFFFFFF)
+    val Nav = Color(0xFF1F272D)
+    val Chip = Color(0xFF454F53)
+    val Button = Color(0xFF3A4146)
+    val Track = Color(0xFF343A3F)
     val Scrim = Color(0xB3080B0D)
     val White = Color.White
-    val Dim = Color(0xC2FFFFFF)
-    val Faint = Color(0x8CFFFFFF)
+    val Dim = Color(0xFFC0C1C2)
+    val Faint = Color(0xFF959799)
     val Ghost = Color(0x40FFFFFF)
     val Strain = Color(0xFF0093E7)
+    val StrainTarget = Color(0xFF5A6166)
     val Sleep = Color(0xFF7BA1BB)
-    val RecoveryHigh = Color(0xFF3FD26B)
-    val RecoveryMid = Color(0xFFF2CB3A)
-    val RecoveryLow = Color(0xFFF0475B)
+    val RecoveryHigh = Color(0xFF19EC06)
+    val RecoveryMid = Color(0xFFFFDE00)
+    val RecoveryLow = Color(0xFFFF0026)
     val RecoveryNone = Color(0xFF597483)
-    val Teal = Color(0xFF3CCB9C)
+    val Neutral = Color(0xFF67AEE6)
+
+    /** WHOOP's action colour: positive trends, toggles, "within range". */
+    val Teal = Color(0xFF00F19F)
+    val Coach = Color(0xFF6E9CFF)
 
     /** [RecoveryLow] lifted until small text passes 4.5:1 on [Card]. */
     val Danger = Color(0xFFFF5C73)
-    val Warn = RecoveryMid
-    val Awake = Color(0xFF969696)
-    val Light = Color(0xFF7BA1BB)
+    val Warn = Color(0xFFFFA722)
+    val Awake = Color(0xFFC8C8C8)
+    val Light = Color(0xFFA4A3F1)
     val Deep = Color(0xFFFA95FA)
-    val Rem = Color(0xFF9E7BFF)
+    val Rem = Color(0xFFAC5AED)
     val Zones = listOf(
         Color(0xFF597483), Color(0xFFADC2CD), Color(0xFF479AC2),
-        Color(0xFFF2CB3A), Color(0xFFF2A65E), Color(0xFFEE6B3B),
+        Color(0xFF59B996), Color(0xFFFCAC5D), Color(0xFFFF6422),
     )
-    val StressLow = Sleep
-    val StressMid = RecoveryMid
-    val StressHigh = Color(0xFFEE6B3B)
+    val StressLow = Neutral
+    val StressMid = Teal
+    val StressHigh = Warn
 
-    val Background = Brush.verticalGradient(listOf(BgTop, BgBottom))
+    val Background = Brush.verticalGradient(0f to BgTop, 0.15f to BgMid, 0.45f to BgBottom)
+    val CardFill = Brush.verticalGradient(listOf(CardTop, Card))
 
     fun recovery(value: Int?) = when {
         value == null -> RecoveryNone
@@ -104,7 +121,7 @@ object Space {
 }
 
 object Shapes {
-    val card = RoundedCornerShape(16.dp)
+    val card = RoundedCornerShape(10.dp)
     val control = RoundedCornerShape(10.dp)
     val chip = RoundedCornerShape(8.dp)
     val tile = RoundedCornerShape(6.dp)
@@ -125,29 +142,36 @@ object Motion {
 val Barlow = FontFamily(
     Font(R.font.barlow_medium, FontWeight.Medium),
     Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_bold, FontWeight.Bold),
 )
 
-/** Sentence-case names for rows, captions and buttons, never under 11 sp. Hierarchy comes from size and colour, not weight or capitals. */
+@OptIn(ExperimentalTextApi::class)
+private fun figtree(weight: Int) =
+    Font(R.font.figtree, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+
+val Figtree = FontFamily(figtree(300), figtree(400), figtree(500), figtree(600), figtree(700))
+
+/** Names for rows, captions and small print, in sentence case and never under 10 sp. */
 fun label(size: TextUnit = 13.sp, color: Color = Palette.Dim) =
-    TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = maxOf(size.value, 11f).sp, letterSpacing = 0.2.sp, color = color)
+    TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = maxOf(size.value, 10f).sp, color = color)
+
+/** WHOOP's headline style: bold capitals, tracked a tenth of an em. Card titles, row names, buttons. */
+fun caps(size: TextUnit = 11.sp, color: Color = Palette.White) =
+    TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = size, color = color, letterSpacing = (size.value * 0.1f).sp)
 
 /** Tabular numerals so values do not shift as they change. */
 fun number(size: TextUnit, color: Color = Palette.White) =
-    TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = size, color = color, fontFeatureSettings = "tnum")
+    TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = size, color = color, fontFeatureSettings = "tnum")
 
-fun body(size: TextUnit = 15.sp, color: Color = Palette.Dim) =
-    TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = size, color = color, lineHeight = size * 1.4)
+fun body(size: TextUnit = 14.sp, color: Color = Palette.Dim) =
+    TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Normal, fontSize = size, color = color, lineHeight = size * 1.38)
 
-/** Only display sizes tighten their tracking; small titles keep the face's own spacing. */
-fun title(size: TextUnit = 30.sp, color: Color = Palette.White) =
-    TextStyle(
-        fontFamily = Barlow,
-        fontWeight = if (size.value >= 22f) FontWeight.SemiBold else FontWeight.Medium,
-        fontSize = size,
-        color = color,
-        lineHeight = size * 1.12,
-        letterSpacing = if (size.value >= 24f) (-0.2).sp else 0.sp,
-    )
+fun title(size: TextUnit = 19.sp, color: Color = Palette.White) =
+    TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = size, color = color, lineHeight = size * 1.2)
+
+/** The thin, widely spaced CIRCLET mark above the dials. */
+fun wordmark(size: TextUnit = 16.sp, color: Color = Palette.White) =
+    TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Light, fontSize = size, color = color, letterSpacing = (size.value * 0.3f).sp)
 
 @Composable
 fun CircletTheme(timeFormat: TimeFormat, content: @Composable () -> Unit) {

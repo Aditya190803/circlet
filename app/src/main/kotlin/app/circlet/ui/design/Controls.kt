@@ -70,11 +70,11 @@ fun PrimaryButton(
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(Shapes.control)
+            .heightIn(min = 50.dp)
+            .clip(Shapes.pill)
             .background(
                 when {
-                    !enabled -> Palette.CardLine
+                    !enabled -> Palette.Button
                     danger -> Palette.Danger
                     else -> Palette.White
                 },
@@ -85,7 +85,7 @@ fun PrimaryButton(
     ) {
         Text(
             text,
-            style = label(15.sp, if (enabled) Palette.BgBottom else Palette.Faint),
+            style = caps(12.sp, if (enabled) Palette.BgBottom else Palette.Faint),
             textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (loading) breath else 1f),
         )
@@ -104,17 +104,17 @@ fun SecondaryButton(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 48.dp)
             .clip(Shapes.control)
-            .background(Palette.CardLine)
+            .background(Palette.Button)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (enabled) Palette.White else Palette.Faint
-        if (glyph != null) Icon(glyph, tint, 18.dp, Modifier.padding(end = 8.dp))
-        Text(text, style = label(15.sp, tint), textAlign = TextAlign.Center)
+        if (glyph != null) Icon(glyph, tint, 16.dp, Modifier.padding(end = 8.dp))
+        Text(text, style = caps(11.sp, tint), textAlign = TextAlign.Center)
     }
 }
 
@@ -134,7 +134,7 @@ fun QuietButton(
             .clip(Shapes.control)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = label(14.sp, if (enabled) color else Palette.Faint), textAlign = TextAlign.Center) }
+    ) { Text(text, style = caps(11.sp, if (enabled) color else Palette.Faint), textAlign = TextAlign.Center) }
 }
 
 /** The compact filled button at the end of a row, such as ALLOW. */
@@ -148,11 +148,11 @@ fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     ) {
         Text(
             text,
-            style = label(14.sp, if (enabled) Palette.BgBottom else Palette.Faint),
+            style = caps(11.sp, if (enabled) Palette.BgBottom else Palette.Faint),
             modifier = Modifier
-                .clip(Shapes.chip)
-                .background(if (enabled) Palette.White else Palette.CardLine)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .clip(Shapes.pill)
+                .background(if (enabled) Palette.White else Palette.Button)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }
@@ -169,15 +169,15 @@ fun Segmented(
     Row(
         modifier
             .fillMaxWidth()
-            .height(Space.touch)
+            .height(40.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(Shapes.control)
-            .background(Palette.CardLine)
-            .padding(4.dp),
+            .background(Color(0xFF252B2E))
+            .padding(3.dp),
     ) {
         options.forEachIndexed { index, option ->
             val on = index == selected
-            val fill by animateColorAsState(if (on) Palette.White else Color.Transparent, label = "segment")
+            val fill by animateColorAsState(if (on) Palette.Chip else Color.Transparent, label = "segment")
             Box(
                 Modifier
                     .weight(1f)
@@ -186,7 +186,7 @@ fun Segmented(
                     .background(fill)
                     .selectable(selected = on, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
                 contentAlignment = Alignment.Center,
-            ) { Text(option, style = label(13.sp, if (on) Palette.BgBottom else Palette.Dim), maxLines = 1) }
+            ) { Text(option.uppercase(), style = caps(11.sp, if (on) Palette.White else Palette.Faint), maxLines = 1) }
         }
     }
 }
@@ -210,21 +210,21 @@ fun Chip(
         Row(
             Modifier
                 .clip(Shapes.pill)
-                .then(if (selected) Modifier.background(Palette.White) else Modifier.border(1.dp, Palette.Ghost, Shapes.pill))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .background(if (selected) Palette.White else Color(0xFF292E30))
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val tint = if (selected) Palette.BgBottom else Palette.Dim
             if (glyph != null) Icon(glyph, tint, 16.dp, Modifier.padding(end = 8.dp))
-            Text(text, style = label(13.sp, tint))
+            Text(text.uppercase(), style = caps(10.5.sp, tint))
         }
     }
 }
 
 @Composable
 fun Toggle(checked: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    val track by animateColorAsState(if (checked) Palette.Teal else Palette.CardLine, label = "track")
-    val thumb by animateDpAsState(if (checked) 23.dp else 3.dp, label = "thumb")
+    val track by animateColorAsState(if (checked) Palette.Teal else Palette.StrainTarget, label = "track")
+    val thumb by animateDpAsState(if (checked) 21.dp else 3.dp, label = "thumb")
     Box(
         Modifier
             .size(width = 56.dp, height = Space.touch)
@@ -235,16 +235,16 @@ fun Toggle(checked: Boolean, description: String, enabled: Boolean = true, onCha
     ) {
         Box(
             Modifier
-                .size(width = 50.dp, height = 30.dp)
+                .size(width = 42.dp, height = 24.dp)
                 .clip(Shapes.pill)
                 .background(track),
         ) {
             Box(
                 Modifier
                     .offset(x = thumb, y = 3.dp)
-                    .size(24.dp)
+                    .size(18.dp)
                     .clip(Shapes.pill)
-                    .background(if (checked) Palette.BgBottom else Palette.Dim),
+                    .background(Palette.White),
             )
         }
     }
@@ -269,7 +269,7 @@ fun Field(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = label())
+            Text(name, style = caps(10.sp))
             if (hint != null) Text(hint, style = body(12.sp, if (isError) Palette.Warn else Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -285,8 +285,7 @@ fun Field(
                 .width(96.dp)
                 .heightIn(min = Space.touch)
                 .clip(Shapes.chip)
-                .background(Palette.CardLine)
-                .then(if (isError) Modifier.border(1.dp, Palette.Warn, Shapes.chip) else Modifier)
+                .border(1.dp, if (isError) Palette.Warn else Color(0x38FFFFFF), Shapes.chip)
                 .padding(horizontal = 12.dp, vertical = 11.dp)
                 .semantics { contentDescription = name },
         )
@@ -308,7 +307,7 @@ fun TextEntry(
         onValueChange = { if (it.length <= maxLength) onChange(it) },
         enabled = enabled,
         singleLine = true,
-        textStyle = title(18.sp),
+        textStyle = title(16.sp),
         cursorBrush = SolidColor(Palette.Teal),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         modifier = Modifier
@@ -317,13 +316,13 @@ fun TextEntry(
         decorationBox = { inner ->
             Box(
                 Modifier
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 50.dp)
                     .clip(Shapes.control)
-                    .background(Palette.CardLine)
+                    .border(1.dp, Color(0x38FFFFFF), Shapes.control)
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) Text(placeholder, style = title(18.sp, Palette.Faint))
+                if (value.isEmpty()) Text(placeholder, style = title(16.sp, Palette.Faint))
                 inner()
             }
         },
@@ -352,7 +351,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
         },
     ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
-            Text(title, style = title(22.sp))
+            Text(title, style = title(19.sp))
             Spacer(Modifier.height(12.dp))
             content()
         }

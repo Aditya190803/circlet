@@ -3,6 +3,10 @@ package app.circlet.ui.day
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,19 +26,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circlet.core.DaySummary
 import app.circlet.core.LinkState
 import app.circlet.core.StrapState
-import app.circlet.ui.design.BatteryGlyph
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.IconButton
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.Space
 import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.label
+import app.circlet.ui.design.caps
+import app.circlet.ui.design.number
+import app.circlet.ui.design.Icon
 import app.circlet.ui.design.narrowDay
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -50,7 +55,7 @@ fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope
         verticalArrangement = Arrangement.spacedBy(Space.cardGap),
     ) {
         content()
-        Spacer(Modifier.height(Space.lg))
+        Spacer(Modifier.height(Space.lg + app.circlet.ui.LocalBottomInset.current))
     }
 }
 
@@ -73,14 +78,14 @@ fun DetailHeader(
     ) {
         if (onBack != null) IconButton(Glyph.ChevronLeft, "Back", onClick = onBack) else Spacer(Modifier.size(Space.touch))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, style = label(15.sp, Palette.White))
-            if (subtitle != null) Text(subtitle, style = label(11.sp, Palette.Faint))
+            Text(title.uppercase(), style = caps(12.sp))
+            if (subtitle != null) Text(subtitle, style = label(10.sp, Palette.Faint))
         }
         if (action != null) action() else Spacer(Modifier.width(Space.touch))
     }
 }
 
-/** Home's bar: profile, the date with its two arrows, and the strap's battery. */
+/** Home's bar: profile, the date pill with its two arrows, and the strap's battery. */
 @Composable
 fun TopBar(
     date: LocalDate,
@@ -93,43 +98,70 @@ fun TopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .height(48.dp)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(Glyph.Person, "Profile", onClick = onProfile)
+        Box(
+            Modifier
+                .size(Space.touch)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Profile", onClick = onProfile),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFF8A4BFF), Color(0xFF6A2BF0)))),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Glyph.Person, Palette.White, 18.dp) }
+        }
         Spacer(Modifier.weight(1f))
         Row(
             Modifier
-                .clip(RoundedCornerShape(24.dp))
-                .background(Palette.Card),
+                .height(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFF313B3F)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(Glyph.ChevronLeft, "Previous day") { onShift(-1) }
-            Text(dateTitle(date, today), style = label(13.sp, Palette.White), textAlign = TextAlign.Center, modifier = Modifier.width(112.dp))
-            IconButton(Glyph.ChevronRight, "Next day", enabled = date < today) { onShift(1) }
+            IconButton(Glyph.ChevronLeft, "Previous day", modifier = Modifier.size(36.dp)) { onShift(-1) }
+            Box(
+                Modifier
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Palette.Chip)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(dateTitle(date, today).uppercase(), style = caps(10.sp)) }
+            IconButton(Glyph.ChevronRight, "Next day", tint = if (date < today) Palette.White else Palette.Ghost, enabled = date < today, modifier = Modifier.size(36.dp)) { onShift(1) }
         }
         Spacer(Modifier.weight(1f))
         val connected = strap.link == LinkState.CONNECTED
         val percent = strap.batteryPercent?.roundToInt()
-        val tint = when {
-            !connected -> Palette.Faint
-            (percent ?: 100) < 20 -> Palette.Danger
-            else -> Palette.White
-        }
-        Column(
+        Row(
             Modifier
-                .size(Space.touch)
+                .height(Space.touch)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClickLabel = "Strap status", onClick = onStrap),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .clickable(role = Role.Button, onClickLabel = "Strap status", onClick = onStrap)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BatteryGlyph(if (connected) percent else null, tint)
             Text(
-                if (connected) percent?.let { "$it%" } ?: "" else "Off",
-                style = label(10.sp, tint),
-                modifier = Modifier.padding(top = 3.dp),
+                if (connected && percent != null) "$percent%" else "",
+                style = number(12.sp, if ((percent ?: 100) < 20) Palette.Danger else Palette.White),
             )
+            Spacer(Modifier.width(6.dp))
+            Box {
+                Icon(Glyph.Strap, if (connected) Palette.White else Palette.Faint, 26.dp)
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (connected) Palette.Teal else Palette.Faint),
+                )
+            }
         }
     }
 }

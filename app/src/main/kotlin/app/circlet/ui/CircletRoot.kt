@@ -8,13 +8,30 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import app.circlet.ui.health.HealthMonitorScreen
+import app.circlet.ui.health.HealthScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -107,22 +124,23 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import java.time.ZoneId
 
-/** The five destinations on the bottom bar. */
+/** The four destinations on the floating bar. Sleep, Recovery and Strain open from Home's dials. */
 enum class Tab(val route: String, val title: String, val glyph: Glyph) {
     HOME("home", "Home", Glyph.Home),
-    SLEEP("sleep", "Sleep", Glyph.Moon),
-    RECOVERY("recovery", "Recovery", Glyph.Pulse),
-    STRAIN("strain", "Strain", Glyph.Bolt),
-    MORE("more", "More", Glyph.More),
+    HEALTH("health", "Health", Glyph.Heart),
+    TRENDS("trends", "Trends", Glyph.Trends),
+    MORE("more", "More", Glyph.Menu),
 }
 
 /**
  * Screens pushed on top of a tab.
  *
  * Route table:
+ * - sleep, recovery, strain: the three detail screens behind Home's dials
+ * - health/monitor: HealthMonitorScreen
  * - more/profile, more/units, more/about, more/pair, more/data, more/import, more/zones, more/diagnostics,
  *   more/notifications, more/breathe: More rows and setup screens
- * - trends: TrendsScreen. trends/metric/{kind}: MetricTrendScreen. trends/recap: WeeklyRecapScreen. trends/records: RecordsScreen
+ * - trends/metric/{kind}: MetricTrendScreen. trends/recap: WeeklyRecapScreen. trends/records: RecordsScreen
  * - alarms: AlarmsScreen
  * - stress/{date}: StressScreen
  * - journal/{date}: JournalScreen. insights/journal: JournalInsightsScreen
@@ -132,6 +150,10 @@ enum class Tab(val route: String, val title: String, val glyph: Glyph) {
  */
 object Routes {
     const val ONBOARDING = "onboarding"
+    const val SLEEP = "sleep"
+    const val RECOVERY = "recovery"
+    const val STRAIN = "strain"
+    const val HEALTH_MONITOR = "health/monitor"
     const val PROFILE = "more/profile"
     const val UNITS = "more/units"
     const val ABOUT = "more/about"
@@ -142,7 +164,6 @@ object Routes {
     const val NOTIFICATIONS = "more/notifications"
     const val ZONES = "more/zones"
     const val DIAGNOSTICS = "more/diagnostics"
-    const val TRENDS = "trends"
     const val RECAP = "trends/recap"
     const val RECORDS = "trends/records"
     const val ALARMS = "alarms"
@@ -288,17 +309,16 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
         }
     }
 
+    val openWorkout = { nav.navigate(if (liveWorkout != null) Routes.LIVE_WORKOUT else Routes.START_WORKOUT) }
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .then(if (tab == null) Modifier.navigationBarsPadding() else Modifier),
-        ) {
+        CompositionLocalProvider(LocalBottomInset provides if (tab != null) FloatingBarHeight else 0.dp) {
             NavHost(
                 nav,
                 startDestination = start,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .then(if (tab == null) Modifier.navigationBarsPadding() else Modifier),
                 enterTransition = { fadeIn(tween(Motion.ENTER)) + slideInVertically(tween(Motion.RISE)) { it / 24 } },
                 exitTransition = { fadeOut(tween(Motion.EXIT)) },
                 popEnterTransition = { fadeIn(tween(Motion.ENTER)) },
@@ -315,11 +335,11 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                         onRefresh = day::sync,
                         onShift = day::shift,
                         onOpen = { screen ->
-                            nav.select(
+                            nav.navigate(
                                 when (screen) {
-                                    DayScreen.SLEEP -> Tab.SLEEP
-                                    DayScreen.RECOVERY -> Tab.RECOVERY
-                                    DayScreen.STRAIN -> Tab.STRAIN
+                                    DayScreen.SLEEP -> Routes.SLEEP
+                                    DayScreen.RECOVERY -> Routes.RECOVERY
+                                    DayScreen.STRAIN -> Routes.STRAIN
                                 },
                             )
                         },
@@ -339,11 +359,30 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                         onStartWorkout = { nav.navigate(Routes.START_WORKOUT) },
                         onOpenLive = { nav.navigate(Routes.LIVE_WORKOUT) },
                         onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
+                        onOpenStress = { nav.navigate(Routes.stress(state.date)) },
+                        onOpenMonitor = { nav.navigate(Routes.HEALTH_MONITOR) },
+                        onOpenJournal = { nav.navigate(Routes.journal(state.date)) },
+                        onOpenInsights = { nav.navigate(Routes.JOURNAL_INSIGHTS) },
+                        onOpenAlarms = { nav.navigate(Routes.ALARMS) },
                     )
                 }
-                composable(Tab.SLEEP.route) { SleepScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry) }
-                composable(Tab.RECOVERY.route) { RecoveryScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry) }
-                composable(Tab.STRAIN.route) {
+                composable(Tab.HEALTH.route) {
+                    HealthScreen(
+                        state,
+                        onOpenMonitor = { nav.navigate(Routes.HEALTH_MONITOR) },
+                        onOpenStress = { nav.navigate(Routes.stress(state.date)) },
+                        onOpenRecords = { nav.navigate(Routes.RECORDS) },
+                        onOpenRecap = { nav.navigate(Routes.RECAP) },
+                        onOpenBreathe = { nav.navigate(Routes.BREATHE) },
+                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
+                    )
+                }
+                composable(Routes.HEALTH_MONITOR) {
+                    HealthMonitorScreen(state, onBack = { nav.popBackStack() }, onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) })
+                }
+                composable(Routes.SLEEP) { SleepScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry) }
+                composable(Routes.RECOVERY) { RecoveryScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry) }
+                composable(Routes.STRAIN) {
                     StrainScreen(
                         state,
                         onBack = { nav.popBackStack() },
@@ -372,7 +411,7 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                             units = { nav.navigate(Routes.UNITS) },
                             notifications = { nav.navigate(Routes.NOTIFICATIONS) },
                             about = { nav.navigate(Routes.ABOUT) },
-                            trends = { nav.navigate(Routes.TRENDS) },
+                            trends = { nav.select(Tab.TRENDS) },
                             journal = { nav.navigate(Routes.journal(state.date)) },
                             alarms = { nav.navigate(Routes.ALARMS) },
                             stress = { nav.navigate(Routes.stress(state.date)) },
@@ -434,9 +473,9 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                 composable(Routes.BREATHE) { BreatheScreen { nav.popBackStack() } }
                 composable(Routes.ZONES) { ZonesScreen { nav.popBackStack() } }
                 composable(Routes.DIAGNOSTICS) { DiagnosticsScreen { nav.popBackStack() } }
-                composable(Routes.TRENDS) {
+                composable(Tab.TRENDS.route) {
                     TrendsScreen(
-                        onBack = { nav.popBackStack() },
+                        onBack = null,
                         onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
                         onOpenDay = { date ->
                             val target = minOf(date, state.today)
@@ -504,7 +543,15 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                     composable(Routes.GALLERY) { gallery { nav.popBackStack() } }
                 }
             }
-            if (tab != null) BottomBar(tab) { nav.select(it) }
+        }
+        if (tab != null) {
+            FloatingBar(
+                tab,
+                live = liveWorkout != null,
+                onSelect = { nav.select(it) },
+                onWorkout = openWorkout,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
         messenger.text?.let {
             MessageBar(
@@ -512,7 +559,7 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                 Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (tab != null) 68.dp else 0.dp),
+                    .padding(bottom = if (tab != null) FloatingBarHeight else 0.dp),
             )
         }
     }
@@ -527,33 +574,78 @@ private fun moreViewModel(messenger: Messenger): MoreViewModel {
     return more
 }
 
+/** Room every tab screen leaves at the end of its scroll so the last card clears the floating bar. */
+val FloatingBarHeight = 96.dp
+
+val LocalBottomInset = staticCompositionLocalOf { 0.dp }
+
+/** WHOOP's floating bar: a rounded pill of four tabs and, beside it, the round button that starts or reopens a workout. */
 @Composable
-private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
+private fun FloatingBar(current: Tab, live: Boolean, onSelect: (Tab) -> Unit, onWorkout: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .background(Palette.BgBottom)
-            .navigationBarsPadding(),
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.BgBottom.copy(alpha = 0.92f))))
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (tab in Tab.entries) {
-            val on = tab == current
-            val tint = if (on) Palette.White else Palette.Faint
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 64.dp)
-                    .selectable(selected = on, role = Role.Tab) {
-                        if (!on) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelect(tab)
-                    }
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
-            ) {
-                Icon(tab.glyph, tint, 22.dp)
-                Text(tab.title, style = label(10.sp, tint), maxLines = 1)
+        Row(
+            Modifier
+                .weight(1f)
+                .height(66.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Palette.Nav)
+                .border(1.dp, Palette.WellEdge, RoundedCornerShape(22.dp))
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (tab in Tab.entries) {
+                val on = tab == current
+                val tint = if (on) Palette.White else Palette.Faint
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .selectable(selected = on, role = Role.Tab) {
+                            if (!on) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(tab)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                ) {
+                    Icon(tab.glyph, tint, 24.dp)
+                    Text(tab.title, style = label(10.sp, tint).copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+                }
             }
+        }
+        CircletButton(live, onWorkout)
+    }
+}
+
+/** The round button at the end of the bar. It starts a workout, or reopens the one being recorded. */
+@Composable
+private fun CircletButton(live: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(66.dp)
+            .clip(CircleShape)
+            .background(Palette.BgMid)
+            .border(1.dp, Palette.Coach.copy(alpha = 0.35f), CircleShape)
+            .clickable(role = Role.Button, onClickLabel = if (live) "Open the live workout" else "Start a workout", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(36.dp)) {
+            val ring = Brush.linearGradient(listOf(Palette.Coach, Color(0xFF5EB8FF)))
+            drawCircle(ring, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(1.6.dp.toPx()))
+            val r = size.minDimension * 0.21f
+            drawArc(
+                if (live) Palette.Teal else Palette.White, 40f, 280f, false,
+                Offset(center.x - r, center.y - r), Size(r * 2, r * 2),
+                style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round),
+            )
         }
     }
 }

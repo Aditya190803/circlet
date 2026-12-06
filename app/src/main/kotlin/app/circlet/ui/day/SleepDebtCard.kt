@@ -28,20 +28,6 @@ private fun weekChanges(state: DayUiState, day: DaySummary) =
     }
 
 @Composable
-internal fun HomeSleepDebt(state: DayUiState, day: DaySummary, onOpen: () -> Unit) {
-    val debt = sleepDebtBalance(weekChanges(state, day).mapNotNull { it.second })
-    val balance = debt.shortfall.value ?: return
-    Card {
-        StatRow(
-            "Sleep debt",
-            balance.debtDuration(),
-            note = "Last 7 days · ${debt.trackedNights} of 7 nights tracked",
-            onClick = onOpen,
-        )
-    }
-}
-
-@Composable
 internal fun SleepDebtCard(state: DayUiState, day: DaySummary) {
     val week = weekChanges(state, day)
     val debt = sleepDebtBalance(week.mapNotNull { it.second })

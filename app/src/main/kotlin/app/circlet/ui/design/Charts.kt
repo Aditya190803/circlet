@@ -407,18 +407,21 @@ fun WeekBars(
         values.forEachIndexed { i, v ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = if (compact) Modifier.weight(1f) else Modifier.width(38.dp),
+                modifier = (if (compact) Modifier.weight(1f) else Modifier.width(38.dp))
+                    .clip(Shapes.chip)
+                    .background(if (i == selected) Color(0x14FFFFFF) else Color.Transparent)
+                    .padding(top = 6.dp, bottom = 4.dp),
             ) {
                 Text(
                     if (loading) "" else captions[i],
-                    style = label(10.sp, if (held != null && held != i) Palette.Ghost else Palette.White),
+                    style = number(10.sp, if (held != null && held != i) Palette.Ghost else colors[i]),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
                 Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier
-                        .width(14.dp)
+                        .width(12.dp)
                         .height(if (v == null || loading) 3.dp else (100 * (v / max).coerceIn(0.03f, 1f)).dp)
                         .clip(Shapes.bar)
                         .background(
@@ -430,7 +433,7 @@ fun WeekBars(
                         ),
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(labels[i], style = label(10.sp, if (i == (held ?: selected)) Palette.White else Palette.Faint))
+                Text(labels[i], style = label(10.sp, if (i == (held ?: selected)) Palette.White else Palette.Faint).copy(fontWeight = if (i == selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium))
             }
         }
     }
