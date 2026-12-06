@@ -2,6 +2,7 @@ package app.circlet.ui.design
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,13 +12,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,6 +49,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,19 +74,22 @@ fun PrimaryButton(
 ) {
     val breath by breathing(0.5f)
     val active = enabled && !loading
+    val bg by animateColorAsState(
+        when {
+            !enabled -> Palette.Button
+            danger -> Palette.Danger
+            else -> Palette.White
+        },
+        tween(180),
+        label = "primaryBg",
+    )
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
             .clip(Shapes.pill)
-            .background(
-                when {
-                    !enabled -> Palette.Button
-                    danger -> Palette.Danger
-                    else -> Palette.White
-                },
-            )
-            .clickable(enabled = active, role = Role.Button, onClick = onClick)
+            .background(bg)
+            .pressable(enabled = active, pressedScale = 0.97f, role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -107,7 +117,8 @@ fun SecondaryButton(
             .heightIn(min = 48.dp)
             .clip(Shapes.control)
             .background(Palette.Button)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .border(1.dp, Palette.CardRim, Shapes.control)
+            .pressable(enabled = enabled, pressedScale = 0.97f, role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -132,7 +143,7 @@ fun QuietButton(
             .fillMaxWidth()
             .heightIn(min = Space.touch)
             .clip(Shapes.control)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .pressable(enabled = enabled, pressedScale = 0.97f, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text.uppercase(), style = caps(11.sp, if (enabled) color else Palette.Faint), textAlign = TextAlign.Center) }
 }
@@ -143,7 +154,8 @@ fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = Space.touch)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clip(Shapes.pill)
+            .pressable(enabled = enabled, pressedScale = 0.94f, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -157,7 +169,7 @@ fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     }
 }
 
-/** A row of mutually exclusive choices that fills the width it is given. */
+/** A row of mutually exclusive choices with a spring-gliding selection pill. */
 @Composable
 fun Segmented(
     options: List<String>,
@@ -166,27 +178,59 @@ fun Segmented(
     enabled: Boolean = true,
     onSelect: (Int) -> Unit,
 ) {
-    Row(
+    val haptics = LocalHapticFeedback.current
+    val safeSelected = selected.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(40.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(Shapes.control)
-            .background(Color(0xFF252B2E))
+            .background(Color(0xFF21272B))
+            .border(1.dp, Palette.WellEdge, Shapes.control)
             .padding(3.dp),
     ) {
-        options.forEachIndexed { index, option ->
-            val on = index == selected
-            val fill by animateColorAsState(if (on) Palette.Chip else Color.Transparent, label = "segment")
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(Shapes.tile)
-                    .background(fill)
-                    .selectable(selected = on, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
-                contentAlignment = Alignment.Center,
-            ) { Text(option.uppercase(), style = caps(11.sp, if (on) Palette.White else Palette.Faint), maxLines = 1) }
+        val count = options.size.coerceAtLeast(1)
+        val slotWidth = maxWidth / count
+        val pillOffset by animateDpAsState(
+            targetValue = slotWidth * safeSelected,
+            animationSpec = springGlide(),
+            label = "segmentSlide",
+        )
+        // Sliding pill highlight
+        Box(
+            Modifier
+                .offset(x = pillOffset)
+                .width(slotWidth)
+                .fillMaxHeight()
+                .clip(Shapes.tile)
+                .background(Palette.Chip)
+                .border(1.dp, Palette.CardRim, Shapes.tile),
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { index, option ->
+                val on = index == safeSelected
+                val textColor by animateColorAsState(if (on) Palette.White else Palette.Faint, tween(180), label = "segText")
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(Shapes.tile)
+                        .selectable(
+                            selected = on,
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.RadioButton,
+                        ) {
+                            if (!on) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(index)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text(option.uppercase(), style = caps(11.sp, textColor), maxLines = 1) }
+            }
         }
     }
 }
@@ -200,22 +244,29 @@ fun Chip(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
+    val bg by animateColorAsState(if (selected) Palette.White else Color(0xFF292E30), tween(180), label = "chipBg")
+    val tint by animateColorAsState(if (selected) Palette.BgBottom else Palette.Dim, tween(180), label = "chipTint")
     Box(
         Modifier
             .heightIn(min = Space.touch)
             .alpha(if (enabled) 1f else 0.5f)
-            .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { onClick() },
+            .clip(Shapes.pill)
+            .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
                 .clip(Shapes.pill)
-                .background(if (selected) Palette.White else Color(0xFF292E30))
+                .background(bg)
+                .border(1.dp, if (selected) Color.Transparent else Palette.WellEdge, Shapes.pill)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val tint = if (selected) Palette.BgBottom else Palette.Dim
-            if (glyph != null) Icon(glyph, tint, 16.dp, Modifier.padding(end = 8.dp))
+            if (glyph != null) Icon(glyph, tint, 16.dp, Modifier.padding(end = 8.dp), filled = selected)
             Text(text.uppercase(), style = caps(10.5.sp, tint))
         }
     }
@@ -223,26 +274,37 @@ fun Chip(
 
 @Composable
 fun Toggle(checked: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    val track by animateColorAsState(if (checked) Palette.Teal else Palette.StrainTarget, label = "track")
-    val thumb by animateDpAsState(if (checked) 21.dp else 3.dp, label = "thumb")
+    val haptics = LocalHapticFeedback.current
+    val track by animateColorAsState(if (checked) Palette.Teal else Palette.StrainTarget, tween(220), label = "track")
+    val thumb by animateDpAsState(if (checked) 21.dp else 3.dp, animationSpec = springSnappy(), label = "thumb")
     Box(
         Modifier
             .size(width = 56.dp, height = Space.touch)
             .alpha(if (enabled) 1f else 0.5f)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Switch,
+            ) { next ->
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onChange(next)
+            }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .size(width = 42.dp, height = 24.dp)
+                .size(width = 44.dp, height = 26.dp)
                 .clip(Shapes.pill)
-                .background(track),
+                .background(track)
+                .border(1.dp, Color(0x1AFFFFFF), Shapes.pill),
         ) {
             Box(
                 Modifier
                     .offset(x = thumb, y = 3.dp)
-                    .size(18.dp)
+                    .size(20.dp)
                     .clip(Shapes.pill)
                     .background(Palette.White),
             )
@@ -358,17 +420,29 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
     }
 }
 
-/** A dot that breathes while something is live. */
+/** A live status dot with an expanding radar pulse halo when [active]. */
 @Composable
 fun LiveDot(color: Color, active: Boolean) {
-    val alpha by breathing()
-    Box(
-        Modifier
-            .size(7.dp)
-            .alpha(if (active) alpha else 1f)
-            .clip(Shapes.pill)
-            .background(color),
+    val pulse = rememberInfiniteTransition(label = "liveDot")
+    val ringScale by pulse.animateFloat(
+        initialValue = 0.7f,
+        targetValue = 2.1f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = EaseOutCubic), RepeatMode.Restart),
+        label = "ringScale",
     )
+    val ringAlpha by pulse.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = EaseOutCubic), RepeatMode.Restart),
+        label = "ringAlpha",
+    )
+    Canvas(Modifier.size(12.dp)) {
+        val core = 3.2.dp.toPx()
+        if (active) {
+            drawCircle(color.copy(alpha = ringAlpha), radius = core * ringScale)
+        }
+        drawCircle(color, radius = core)
+    }
 }
 
 /** Thin bar that sweeps while work of unknown length is running. */
@@ -392,12 +466,13 @@ fun Sweep(color: Color, modifier: Modifier = Modifier) {
 fun ProgressSteps(done: Int, total: Int, color: Color, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(total) { i ->
+            val segColor by animateColorAsState(if (i < done) color else Palette.Track, tween(280), label = "step")
             Box(
                 Modifier
                     .weight(1f)
                     .height(4.dp)
                     .clip(Shapes.bar)
-                    .background(if (i < done) color else Palette.Track),
+                    .background(segColor),
             )
         }
     }
@@ -413,7 +488,7 @@ fun MessageBar(text: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(Shapes.control)
             .background(Palette.CardRaised)
-            .border(1.dp, Palette.CardLine, Shapes.control)
+            .border(1.dp, Palette.CardRim, Shapes.control)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) { Text(text, style = body(14.sp, Palette.White)) }

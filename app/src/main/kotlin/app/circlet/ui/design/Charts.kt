@@ -1,5 +1,8 @@
 package app.circlet.ui.design
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -73,16 +81,22 @@ private fun ChartNote(text: String) {
  * chart width, and null when the finger lifts. Waiting for the hold leaves a plain
  * vertical swipe to the page scroll.
  */
-fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = pointerInput(key) {
-    detectDragGesturesAfterLongPress(
-        onDragStart = { onChange((it.x / size.width).coerceIn(0f, 1f)) },
-        onDrag = { change, _ ->
-            change.consume()
-            onChange((change.position.x / size.width).coerceIn(0f, 1f))
-        },
-        onDragEnd = { onChange(null) },
-        onDragCancel = { onChange(null) },
-    )
+fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = composed {
+    val haptics = LocalHapticFeedback.current
+    pointerInput(key) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onChange((it.x / size.width).coerceIn(0f, 1f))
+            },
+            onDrag = { change, _ ->
+                change.consume()
+                onChange((change.position.x / size.width).coerceIn(0f, 1f))
+            },
+            onDragEnd = { onChange(null) },
+            onDragCancel = { onChange(null) },
+        )
+    }
 }
 
 /** The line above a chart that shows what is under the finger, or a quiet hint when nothing is held. */
@@ -153,6 +167,7 @@ fun HeartRateChart(
     val lo = if (valid.isEmpty()) 0f else valid.min() - 5f
     val hi = if (valid.isEmpty()) 1f else valid.max() + 5f
     val bucket = touch?.let { scrubBucket(minutes, it) }
+    val reveal = rememberReveal(valid.size to valid.lastOrNull(), durationMs = 680)
     Column(modifier) {
         // The readout keeps its line whether or not a point is held, so the chart does not jump.
         Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -183,27 +198,54 @@ fun HeartRateChart(
                     drawLine(Palette.CardLine, Offset(0f, y), Offset(size.width, y), 1f)
                 }
                 if (valid.isEmpty() || loading) return@Canvas
-                val path = Path()
-                var pen = false
+                val segments = mutableListOf<List<Offset>>()
+                var current = mutableListOf<Offset>()
                 // Five-minute steps keep the path light without losing the day's shape.
                 for (start in minutes.indices step 5) {
                     val step = (start until minOf(start + 5, minutes.size)).mapNotNull { minutes[it] }
                     if (step.isEmpty()) {
-                        pen = false
+                        if (current.size >= 2) segments += current
+                        current = mutableListOf()
                         continue
                     }
                     val x = size.width * start / minutes.size
                     val y = size.height * (1 - (step.average().toFloat() - lo) / (hi - lo))
-                    if (pen) path.lineTo(x, y) else path.moveTo(x, y)
-                    pen = true
+                    current += Offset(x, y)
                 }
-                drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                if (current.size >= 2) segments += current
+                val fillBrush = Brush.verticalGradient(
+                    listOf(color.copy(alpha = 0.24f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height,
+                )
+                clipRect(right = size.width * reveal) {
+                    for (seg in segments) {
+                        val linePath = Path().apply {
+                            moveTo(seg[0].x, seg[0].y)
+                            for (i in 0 until seg.lastIndex) {
+                                val p0 = seg[i]
+                                val p1 = seg[i + 1]
+                                val midX = (p0.x + p1.x) * 0.5f
+                                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                            }
+                        }
+                        val areaPath = Path().apply {
+                            addPath(linePath)
+                            lineTo(seg.last().x, size.height)
+                            lineTo(seg.first().x, size.height)
+                            close()
+                        }
+                        drawPath(areaPath, fillBrush)
+                        drawPath(linePath, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
                 if (bucket != null) {
                     val readings = bucket.mapNotNull { minutes[it] }
                     val x = size.width * bucket.first / minutes.size
                     val y = size.height * (1 - (readings.average().toFloat() - lo) / (hi - lo))
-                    drawLine(Palette.Dim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                    drawLine(Palette.Faint, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    drawLine(Palette.Dim.copy(alpha = 0.7f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    drawLine(Palette.Faint.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    drawCircle(color.copy(alpha = 0.28f), 9.dp.toPx(), Offset(x, y))
                     drawCircle(Palette.Card, 6.dp.toPx(), Offset(x, y))
                     drawCircle(color, 4.dp.toPx(), Offset(x, y))
                 }
@@ -333,16 +375,19 @@ fun StageBreakdown(session: SleepSession, modifier: Modifier = Modifier) {
     }
     val staged = minutes.values.sum().coerceAtLeast(1)
     val inBed = session.timeInBed.toMinutes().coerceAtLeast(1)
+    val reveal = rememberReveal(session.id, durationMs = 620)
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(8.dp)) {
             val shown = StageLanes.filter { minutes.getValue(it) > 0 }
             val gap = 3.dp.toPx()
             val usable = size.width - gap * (shown.size - 1).coerceAtLeast(0)
             var left = 0f
-            for (stage in shown) {
-                val width = usable * minutes.getValue(stage) / staged
-                drawRoundRect(Palette.stage(stage), Offset(left, 0f), Size(width, size.height), CornerRadius(size.height / 2))
-                left += width + gap
+            clipRect(right = size.width * reveal) {
+                for (stage in shown) {
+                    val width = usable * minutes.getValue(stage) / staged
+                    drawRoundRect(Palette.stage(stage), Offset(left, 0f), Size(width, size.height), CornerRadius(size.height / 2))
+                    left += width + gap
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -396,6 +441,7 @@ fun WeekBars(
     val flat = loading || values.all { it == null }
     var touch by remember(values.size) { mutableStateOf<Float?>(null) }
     val held = touch?.let { (it * values.size).toInt().coerceIn(0, values.lastIndex) }
+    val reveal = rememberReveal(values, durationMs = 560)
     Row(
         Modifier
             .fillMaxWidth()
@@ -405,6 +451,9 @@ fun WeekBars(
         verticalAlignment = Alignment.Bottom,
     ) {
         values.forEachIndexed { i, v ->
+            val barTarget = if (v == null || loading) 3.dp else (100f * (v / max).coerceIn(0.03f, 1f) * reveal).coerceAtLeast(3f).dp
+            val barHeight by animateDpAsState(barTarget, animationSpec = springGentle(), label = "weekBar$i")
+            val barAlpha by animateFloatAsState(if (held != null && held != i) 0.28f else 1f, tween(160), label = "barAlpha$i")
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = (if (compact) Modifier.weight(1f) else Modifier.width(38.dp))
@@ -422,14 +471,10 @@ fun WeekBars(
                 Box(
                     Modifier
                         .width(12.dp)
-                        .height(if (v == null || loading) 3.dp else (100 * (v / max).coerceIn(0.03f, 1f)).dp)
+                        .height(barHeight)
                         .clip(Shapes.bar)
                         .background(
-                            when {
-                                v == null || loading -> Palette.Ghost
-                                held != null && held != i -> colors[i].copy(alpha = 0.3f)
-                                else -> colors[i]
-                            },
+                            if (v == null || loading) Palette.Ghost else colors[i].copy(alpha = barAlpha),
                         ),
                 )
                 Spacer(Modifier.height(6.dp))
@@ -443,8 +488,11 @@ fun WeekBars(
 @Composable
 fun ZoneBars(zones: ZoneMinutes?) {
     val total = (zones?.total ?: 0).coerceAtLeast(1)
+    val reveal = rememberReveal(zones, durationMs = 600)
     for (zone in ZoneMinutes.ZONE_COUNT - 1 downTo 0) {
         val minutes = zones?.minutes?.get(zone)
+        val targetFraction = if (minutes != null && minutes > 0) (minutes.toFloat() / total) * reveal else 0f
+        val fillFraction by animateFloatAsState(targetFraction, animationSpec = springGentle(), label = "zone$zone")
         Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Zone $zone", style = label(11.sp), modifier = Modifier.width(60.dp))
             Box(
@@ -454,10 +502,10 @@ fun ZoneBars(zones: ZoneMinutes?) {
                     .clip(RoundBar)
                     .background(Palette.Track),
             ) {
-                if (minutes != null && minutes > 0) {
+                if (fillFraction > 0.002f) {
                     Box(
                         Modifier
-                            .fillMaxWidth(minutes.toFloat() / total)
+                            .fillMaxWidth(fillFraction)
                             .height(10.dp)
                             .clip(RoundBar)
                             .background(Palette.Zones[zone]),

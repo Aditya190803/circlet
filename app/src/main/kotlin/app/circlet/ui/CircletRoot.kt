@@ -3,17 +3,33 @@ package app.circlet.ui
 import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -23,6 +39,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import app.circlet.ui.health.HealthMonitorScreen
 import app.circlet.ui.health.HealthScreen
@@ -77,6 +95,8 @@ import app.circlet.ui.day.SleepScreen
 import app.circlet.ui.day.StrainScreen
 import app.circlet.ui.debug.DebugHooks
 import app.circlet.ui.design.CircletTheme
+import app.circlet.ui.design.EaseOutCubic
+import app.circlet.ui.design.EaseOutExpo
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.MessageBar
@@ -84,6 +104,11 @@ import app.circlet.ui.design.Motion
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.TimeFormat
 import app.circlet.ui.design.label
+import app.circlet.ui.design.pressable
+import app.circlet.ui.design.springBouncy
+import app.circlet.ui.design.springGentle
+import app.circlet.ui.design.springGlide
+import app.circlet.ui.design.springSnappy
 import app.circlet.ui.more.AboutScreen
 import app.circlet.ui.more.DiagnosticsScreen
 import app.circlet.ui.more.MoreActions
@@ -310,6 +335,11 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
     }
 
     val openWorkout = { nav.navigate(if (liveWorkout != null) Routes.LIVE_WORKOUT else Routes.START_WORKOUT) }
+    var lastTab by remember { mutableStateOf(Tab.HOME) }
+    if (tab != null) lastTab = tab
+    var lastMessage by remember { mutableStateOf("") }
+    messenger.text?.let { lastMessage = it }
+
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalBottomInset provides if (tab != null) FloatingBarHeight else 0.dp) {
             NavHost(
@@ -319,10 +349,46 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                     .fillMaxSize()
                     .statusBarsPadding()
                     .then(if (tab == null) Modifier.navigationBarsPadding() else Modifier),
-                enterTransition = { fadeIn(tween(Motion.ENTER)) + slideInVertically(tween(Motion.RISE)) { it / 24 } },
-                exitTransition = { fadeOut(tween(Motion.EXIT)) },
-                popEnterTransition = { fadeIn(tween(Motion.ENTER)) },
-                popExitTransition = { fadeOut(tween(Motion.EXIT)) + slideOutDown() },
+                enterTransition = {
+                    val toRoute = targetState.destination.route
+                    val fromRoute = initialState.destination.route
+                    when {
+                        toRoute in TabRoutes && fromRoute in TabRoutes ->
+                            fadeIn(tween(180, easing = EaseOutCubic)) + scaleIn(tween(210, easing = EaseOutCubic), initialScale = 0.985f)
+                        toRoute in ModalRoutes ->
+                            slideInVertically(tween(280, easing = EaseOutExpo)) { it / 5 } + fadeIn(tween(180))
+                        else ->
+                            slideInHorizontally(tween(280, easing = EaseOutExpo)) { it / 4 } + fadeIn(tween(190))
+                    }
+                },
+                exitTransition = {
+                    val toRoute = targetState.destination.route
+                    val fromRoute = initialState.destination.route
+                    when {
+                        toRoute in TabRoutes && fromRoute in TabRoutes ->
+                            fadeOut(tween(130))
+                        toRoute in ModalRoutes ->
+                            fadeOut(tween(160))
+                        else ->
+                            slideOutHorizontally(tween(240, easing = EaseOutCubic)) { -it / 12 } + fadeOut(tween(180))
+                    }
+                },
+                popEnterTransition = {
+                    val fromRoute = initialState.destination.route
+                    if (fromRoute in ModalRoutes) {
+                        fadeIn(tween(180))
+                    } else {
+                        slideInHorizontally(tween(260, easing = EaseOutExpo)) { -it / 12 } + fadeIn(tween(180))
+                    }
+                },
+                popExitTransition = {
+                    val fromRoute = initialState.destination.route
+                    if (fromRoute in ModalRoutes) {
+                        slideOutVertically(tween(220, easing = EaseOutCubic)) { it / 5 } + fadeOut(tween(160))
+                    } else {
+                        slideOutHorizontally(tween(240, easing = EaseOutCubic)) { it / 4 } + fadeOut(tween(160))
+                    }
+                },
             ) {
                 composable(Routes.ONBOARDING) {
                     OnboardingFlow {
@@ -544,28 +610,35 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                 }
             }
         }
-        if (tab != null) {
+        AnimatedVisibility(
+            visible = tab != null,
+            enter = fadeIn(tween(180)) + slideInVertically(springGentle()) { it / 2 },
+            exit = fadeOut(tween(130)) + slideOutVertically(tween(150)) { it / 2 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             FloatingBar(
-                tab,
+                lastTab,
                 live = liveWorkout != null,
                 onSelect = { nav.select(it) },
                 onWorkout = openWorkout,
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
-        messenger.text?.let {
-            MessageBar(
-                it,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = if (tab != null) FloatingBarHeight else 0.dp),
-            )
+        AnimatedVisibility(
+            visible = messenger.text != null,
+            enter = fadeIn(tween(180)) + slideInVertically(springSnappy()) { it / 2 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(150)) { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (tab != null) FloatingBarHeight else 0.dp),
+        ) {
+            MessageBar(lastMessage)
         }
     }
 }
 
-private fun slideOutDown() = androidx.compose.animation.slideOutVertically(tween(Motion.EXIT)) { it / 24 }
+private val TabRoutes = Tab.entries.map { it.route }.toSet()
+private val ModalRoutes = setOf(Routes.START_WORKOUT, Routes.LIVE_WORKOUT, Routes.PAIR)
 
 @Composable
 private fun moreViewModel(messenger: Messenger): MoreViewModel {
@@ -579,45 +652,86 @@ val FloatingBarHeight = 96.dp
 
 val LocalBottomInset = staticCompositionLocalOf { 0.dp }
 
-/** WHOOP's floating bar: a rounded pill of four tabs and, beside it, the round button that starts or reopens a workout. */
+/** WHOOP's floating bar: a frosted pill with a spring-sliding highlight, and the round workout orb beside it. */
 @Composable
 private fun FloatingBar(current: Tab, live: Boolean, onSelect: (Tab) -> Unit, onWorkout: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     Row(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.BgBottom.copy(alpha = 0.92f))))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.BgBottom.copy(alpha = 0.94f))))
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .height(66.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Palette.Nav)
-                .border(1.dp, Palette.WellEdge, RoundedCornerShape(22.dp))
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xF0252F36), Color(0xF51A2228))))
+                .border(1.dp, Palette.NavRim, RoundedCornerShape(24.dp))
+                .padding(5.dp),
         ) {
-            for (tab in Tab.entries) {
-                val on = tab == current
-                val tint = if (on) Palette.White else Palette.Faint
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .selectable(selected = on, role = Role.Tab) {
-                            if (!on) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(tab)
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(tab.glyph, tint, 24.dp)
-                    Text(tab.title, style = label(10.sp, tint).copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+            val slotWidth = maxWidth / Tab.entries.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = slotWidth * current.ordinal,
+                animationSpec = springGlide(),
+                label = "tabIndicator",
+            )
+            // Gliding active tab capsule
+            Box(
+                Modifier
+                    .offset(x = indicatorOffset)
+                    .width(slotWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(Color(0x1CFFFFFF))
+                    .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(19.dp)),
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                for (tab in Tab.entries) {
+                    val on = tab == current
+                    val tint by animateColorAsState(if (on) Palette.White else Palette.Faint, tween(200), label = "tabTint")
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (on) 1.09f else 1f,
+                        animationSpec = springBouncy(),
+                        label = "tabScale",
+                    )
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(19.dp))
+                            .selectable(
+                                selected = on,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                            ) {
+                                if (!on) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(tab)
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    ) {
+                        Icon(
+                            tab.glyph,
+                            tint,
+                            22.dp,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                            filled = on,
+                        )
+                        Text(
+                            tab.title,
+                            style = label(10.sp, tint).copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -628,22 +742,56 @@ private fun FloatingBar(current: Tab, live: Boolean, onSelect: (Tab) -> Unit, on
 /** The round button at the end of the bar. It starts a workout, or reopens the one being recorded. */
 @Composable
 private fun CircletButton(live: Boolean, onClick: () -> Unit) {
+    val pulse = rememberInfiniteTransition(label = "orb")
+    val spin by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)),
+        label = "orbSpin",
+    )
+    val glow by pulse.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.65f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = EaseOutCubic), RepeatMode.Reverse),
+        label = "orbGlow",
+    )
+    val accent = if (live) Palette.Teal else Palette.Coach
     Box(
         Modifier
             .size(66.dp)
             .clip(CircleShape)
-            .background(Palette.BgMid)
-            .border(1.dp, Palette.Coach.copy(alpha = 0.35f), CircleShape)
-            .clickable(role = Role.Button, onClickLabel = if (live) "Open the live workout" else "Start a workout", onClick = onClick),
+            .background(Brush.verticalGradient(listOf(Color(0xFF253139), Color(0xFF172026))))
+            .border(1.dp, accent.copy(alpha = if (live) glow else 0.42f), CircleShape)
+            .pressable(
+                pressedScale = 0.90f,
+                role = Role.Button,
+                onClickLabel = if (live) "Open the live workout" else "Start a workout",
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(36.dp)) {
-            val ring = Brush.linearGradient(listOf(Palette.Coach, Color(0xFF5EB8FF)))
-            drawCircle(ring, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(1.6.dp.toPx()))
-            val r = size.minDimension * 0.21f
+        Canvas(Modifier.size(38.dp)) {
+            if (live) {
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Palette.Teal.copy(alpha = 0.26f * glow), Color.Transparent)),
+                    radius = size.minDimension * 0.6f,
+                )
+            }
+            val ring = Brush.sweepGradient(
+                if (live) listOf(Palette.Teal, Color(0xFF5EB8FF), Palette.Teal)
+                else listOf(Palette.Coach, Color(0xFF5EB8FF), Color(0xFF8FB4FF), Palette.Coach),
+            )
+            rotate(if (live) spin else 0f) {
+                drawCircle(ring, radius = size.minDimension / 2 - 1.5.dp.toPx(), style = Stroke(1.8.dp.toPx()))
+            }
+            val r = size.minDimension * 0.20f
             drawArc(
-                if (live) Palette.Teal else Palette.White, 40f, 280f, false,
-                Offset(center.x - r, center.y - r), Size(r * 2, r * 2),
+                if (live) Palette.Teal else Palette.White,
+                40f,
+                280f,
+                false,
+                Offset(center.x - r, center.y - r),
+                Size(r * 2, r * 2),
                 style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round),
             )
         }

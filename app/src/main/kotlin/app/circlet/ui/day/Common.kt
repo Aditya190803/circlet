@@ -1,12 +1,19 @@
 package app.circlet.ui.day
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,29 +25,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circlet.core.DaySummary
 import app.circlet.core.LinkState
 import app.circlet.core.StrapState
+import app.circlet.ui.design.EaseOutCubic
 import app.circlet.ui.design.Glyph
+import app.circlet.ui.design.Icon
 import app.circlet.ui.design.IconButton
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.Space
+import app.circlet.ui.design.caps
 import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.label
-import app.circlet.ui.design.caps
-import app.circlet.ui.design.number
-import app.circlet.ui.design.Icon
 import app.circlet.ui.design.narrowDay
+import app.circlet.ui.design.number
+import app.circlet.ui.design.pressable
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -85,7 +108,7 @@ fun DetailHeader(
     }
 }
 
-/** Home's bar: profile, the date pill with its two arrows, and the strap's battery. */
+/** Home's bar: profile avatar, swipeable animated date pill, and sleek strap battery pill. */
 @Composable
 fun TopBar(
     date: LocalDate,
@@ -95,10 +118,11 @@ fun TopBar(
     onProfile: () -> Unit,
     onStrap: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     Row(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(50.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -106,60 +130,140 @@ fun TopBar(
             Modifier
                 .size(Space.touch)
                 .clip(CircleShape)
-                .clickable(role = Role.Button, onClickLabel = "Profile", onClick = onProfile),
+                .pressable(pressedScale = 0.90f, role = Role.Button, onClickLabel = "Profile", onClick = onProfile),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 Modifier
-                    .size(30.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF8A4BFF), Color(0xFF6A2BF0)))),
+                    .background(Brush.linearGradient(listOf(Color(0xFF8A4BFF), Color(0xFF5D22DF))))
+                    .border(1.dp, Color(0x38FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Glyph.Person, Palette.White, 18.dp) }
+            ) { Icon(Glyph.Person, Palette.White, 17.dp) }
         }
         Spacer(Modifier.weight(1f))
+        var dragAccum by remember { mutableFloatStateOf(0f) }
         Row(
             Modifier
-                .height(32.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(Color(0xFF313B3F)),
+                .height(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF283136))
+                .border(1.dp, Palette.CardRim, RoundedCornerShape(10.dp))
+                .pointerInput(date, today) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragAccum = 0f },
+                        onHorizontalDrag = { _, amount -> dragAccum += amount },
+                        onDragEnd = {
+                            if (dragAccum > 42f) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onShift(-1)
+                            } else if (dragAccum < -42f && date < today) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onShift(1)
+                            }
+                            dragAccum = 0f
+                        },
+                    )
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(Glyph.ChevronLeft, "Previous day", modifier = Modifier.size(36.dp)) { onShift(-1) }
+            IconButton(Glyph.ChevronLeft, "Previous day", modifier = Modifier.size(34.dp)) { onShift(-1) }
             Box(
                 Modifier
-                    .height(24.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(7.dp))
                     .background(Palette.Chip)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(dateTitle(date, today).uppercase(), style = caps(10.sp)) }
-            IconButton(Glyph.ChevronRight, "Next day", tint = if (date < today) Palette.White else Palette.Ghost, enabled = date < today, modifier = Modifier.size(36.dp)) { onShift(1) }
+            ) {
+                AnimatedContent(
+                    targetState = date,
+                    transitionSpec = {
+                        val forward = targetState.isAfter(initialState)
+                        val offset = { full: Int -> if (forward) full / 2 else -full / 2 }
+                        (slideInHorizontally(tween(200, easing = EaseOutCubic), offset) + fadeIn(tween(180)))
+                            .togetherWith(slideOutHorizontally(tween(160)) { -offset(it) } + fadeOut(tween(120)))
+                    },
+                    label = "dateTitle",
+                ) { shownDate ->
+                    Text(dateTitle(shownDate, today).uppercase(), style = caps(10.sp), maxLines = 1)
+                }
+            }
+            IconButton(
+                Glyph.ChevronRight,
+                "Next day",
+                tint = if (date < today) Palette.White else Palette.Ghost,
+                enabled = date < today,
+                modifier = Modifier.size(34.dp),
+            ) { onShift(1) }
         }
         Spacer(Modifier.weight(1f))
-        val connected = strap.link == LinkState.CONNECTED
-        val percent = strap.batteryPercent?.roundToInt()
-        Row(
-            Modifier
-                .height(Space.touch)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClickLabel = "Strap status", onClick = onStrap)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        StrapBatteryPill(strap, onStrap)
+    }
+}
+
+/** WHOOP-style sleek battery capsule with live charge fill bar and connection status. */
+@Composable
+private fun StrapBatteryPill(strap: StrapState, onClick: () -> Unit) {
+    val connected = strap.link == LinkState.CONNECTED
+    val percent = strap.batteryPercent?.roundToInt()
+    val fill by animateFloatAsState(
+        targetValue = if (connected && percent != null) (percent / 100f).coerceIn(0.05f, 1f) else 0f,
+        animationSpec = tween(420, easing = EaseOutCubic),
+        label = "batteryFill",
+    )
+    val levelColor = when {
+        !connected -> Palette.Faint
+        strap.charging == true -> Palette.Teal
+        (percent ?: 100) < 20 -> Palette.Danger
+        else -> Palette.Teal
+    }
+    Row(
+        Modifier
+            .height(Space.touch)
+            .clip(RoundedCornerShape(12.dp))
+            .pressable(pressedScale = 0.92f, role = Role.Button, onClickLabel = "Strap status", onClick = onClick)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (connected && percent != null) {
             Text(
-                if (connected && percent != null) "$percent%" else "",
-                style = number(12.sp, if ((percent ?: 100) < 20) Palette.Danger else Palette.White),
+                "$percent%",
+                style = number(11.5.sp, if (percent < 20) Palette.Danger else Palette.White),
             )
             Spacer(Modifier.width(6.dp))
-            Box {
-                Icon(Glyph.Strap, if (connected) Palette.White else Palette.Faint, 26.dp)
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (connected) Palette.Teal else Palette.Faint),
+        }
+        Canvas(Modifier.size(width = 24.dp, height = 13.dp)) {
+            val bodyW = size.width - 3.dp.toPx()
+            val bodyH = size.height
+            val strokeW = 1.4.dp.toPx()
+            val radius = CornerRadius(3.5.dp.toPx())
+            // Outer battery shell
+            drawRoundRect(
+                color = if (connected) Color.White.copy(alpha = 0.85f) else Palette.Faint,
+                topLeft = Offset(strokeW / 2, strokeW / 2),
+                size = Size(bodyW - strokeW, bodyH - strokeW),
+                cornerRadius = radius,
+                style = Stroke(strokeW),
+            )
+            // Positive terminal nub
+            val nubH = bodyH * 0.42f
+            drawRoundRect(
+                color = if (connected) Color.White.copy(alpha = 0.75f) else Palette.Faint,
+                topLeft = Offset(bodyW + 1.dp.toPx(), (bodyH - nubH) / 2f),
+                size = Size(2.dp.toPx(), nubH),
+                cornerRadius = CornerRadius(1.dp.toPx()),
+            )
+            // Animated inner fill bar
+            if (fill > 0f) {
+                val pad = 2.4.dp.toPx()
+                val innerW = (bodyW - pad * 2) * fill
+                drawRoundRect(
+                    color = levelColor,
+                    topLeft = Offset(pad, pad),
+                    size = Size(innerW.coerceAtLeast(2.dp.toPx()), bodyH - pad * 2),
+                    cornerRadius = CornerRadius(1.8.dp.toPx()),
                 )
             }
         }

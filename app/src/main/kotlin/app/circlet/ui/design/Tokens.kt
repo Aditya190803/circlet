@@ -79,6 +79,8 @@ object Palette {
 
     val Background = Brush.verticalGradient(0f to BgTop, 0.15f to BgMid, 0.45f to BgBottom)
     val CardFill = Brush.verticalGradient(listOf(CardTop, Card))
+    val CardRim = Brush.verticalGradient(listOf(Color(0x20FFFFFF), Color(0x06FFFFFF)))
+    val NavRim = Brush.verticalGradient(listOf(Color(0x28FFFFFF), Color(0x0AFFFFFF)))
 
     fun recovery(value: Int?) = when {
         value == null -> RecoveryNone

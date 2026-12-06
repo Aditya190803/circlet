@@ -1,7 +1,14 @@
 package app.circlet.ui.day
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -40,6 +48,7 @@ import app.circlet.core.LiveWorkout
 import app.circlet.core.MetricKind
 import app.circlet.core.WellnessKind
 import app.circlet.ui.design.Card
+import app.circlet.ui.design.EaseOutCubic
 import app.circlet.ui.design.ErrorState
 import app.circlet.ui.design.GhostRow
 import app.circlet.ui.design.Glyph
@@ -64,6 +73,8 @@ import app.circlet.ui.design.glyph
 import app.circlet.ui.design.hoursMinutes
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
+import app.circlet.ui.design.pressable
+import app.circlet.ui.design.springGentle
 import app.circlet.ui.design.title
 import app.circlet.ui.design.wordmark
 import app.circlet.ui.design.words
@@ -141,9 +152,9 @@ fun HomeScreen(
                                 .size(36.dp)
                                 .clip(Shapes.chip)
                                 .background(Palette.White)
-                                .clickable(role = Role.Button, onClickLabel = "Add to your day") { adding = true },
+                                .pressable(pressedScale = 0.90f, role = Role.Button, onClickLabel = "Add to your day") { adding = true },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Glyph.Plus, Palette.BgBottom, 20.dp) }
+                        ) { Icon(Glyph.Plus, Palette.BgBottom, 19.dp) }
                     },
                 )
                 if (summary != null) DailyOutlook(state, summary, onOpen)
@@ -200,12 +211,12 @@ private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) ->
         val sleep = summary?.sleepPerformance?.percent
         MetricDial(
             "Sleep", Glyph.Moon, Palette.Sleep, sleep?.value?.toString(), "%", sleep?.value?.div(100f),
-            loading,
+            loading, delayMs = 0,
         ) { onOpen(DayScreen.SLEEP) }
         val recovery = summary?.recovery?.score
         MetricDial(
             "Recovery", Glyph.Pulse, Palette.recovery(recovery?.value), recovery?.value?.toString(), "%", recovery?.value?.div(100f),
-            loading,
+            loading, delayMs = 80,
         ) { onOpen(DayScreen.RECOVERY) }
         val strain = summary?.strain?.score
         val target = summary?.targetStrain?.score?.value
@@ -214,6 +225,7 @@ private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) ->
             loading,
             marker = target?.div(21.0)?.toFloat(),
             band = target?.let { ((it - 1.0) / 21.0).toFloat()..((it + 1.0) / 21.0).toFloat() },
+            delayMs = 160,
         ) { onOpen(DayScreen.STRAIN) }
     }
 }
@@ -271,8 +283,9 @@ private fun MonitorTile(
     Column(
         modifier
             .clip(Shapes.card)
-            .background(Brush.verticalGradient(listOf(Color(0xFF303539), Color(0xFF2E3236))))
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(Brush.verticalGradient(listOf(Color(0xFF303539), Color(0xFF2B3034))))
+            .border(1.dp, Palette.CardRim, Shapes.card)
+            .pressable(pressedScale = 0.965f, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,26 +314,36 @@ private fun MonitorTile(
 @Composable
 private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScreen) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (open) 90f else 0f,
+        animationSpec = tween(240, easing = EaseOutCubic),
+        label = "outlookChevron",
+    )
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedOutlook)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF887D6F), Color(0xFF6B6F6E), Color(0xFF4A5B68)))),
+            .background(Brush.horizontalGradient(listOf(Color(0xFF887D6F), Color(0xFF6B6F6E), Color(0xFF4A5B68))))
+            .border(1.dp, Palette.CardRim, RoundedOutlook),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClickLabel = if (open) "Hide" else "Show") { open = !open }
+                .heightIn(min = 50.dp)
+                .pressable(pressedScale = 0.985f, role = Role.Button, onClickLabel = if (open) "Hide" else "Show") { open = !open }
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Glyph.Sun, Palette.White, 22.dp)
+            Icon(Glyph.Sun, Palette.White, 21.dp)
             Spacer(Modifier.width(12.dp))
             Text("Your Daily Outlook", style = title(14.5.sp), modifier = Modifier.weight(1f))
-            Icon(if (open) Glyph.ChevronDown else Glyph.ChevronRight, Palette.White, 14.dp)
+            Icon(Glyph.ChevronRight, Palette.White, 14.dp, Modifier.rotate(chevronRotation))
         }
-        if (open) {
+        AnimatedVisibility(
+            visible = open,
+            enter = expandVertically(springGentle()) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(220, easing = EaseOutCubic)) + fadeOut(tween(140)),
+        ) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -397,7 +420,15 @@ private fun ActivitiesCard(
     val format = LocalTimeFormat.current
     Card(
         "Today's activities",
-        trailing = { Icon(Glyph.Expand, Palette.Dim, 20.dp, Modifier.clickable(role = Role.Button, onClickLabel = "All activities", onClick = onOpenAllActivities)) },
+        trailing = {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(Shapes.pill)
+                    .pressable(pressedScale = 0.88f, role = Role.Button, onClickLabel = "All activities", onClick = onOpenAllActivities),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Glyph.Expand, Palette.Dim, 18.dp) }
+        },
     ) {
         if (loading) {
             repeat(2) { Skeleton(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(56.dp)) }
@@ -433,7 +464,7 @@ private fun ActivitiesCard(
 @Composable
 private fun TonightCard(summary: DaySummary?, onOpenAlarms: () -> Unit) {
     val need = summary?.sleepNeed ?: return
-    Card("Tonight's sleep", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
+    Card("Tonight's sleep", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenAlarms) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TonightFigure(Glyph.Sunset, need.recommendedBedtime?.let { LocalTimeFormat.current.time(it) }, "Recommended\nbedtime", Modifier.weight(1f))
             Box(
@@ -463,7 +494,7 @@ private fun TonightFigure(glyph: Glyph, value: String?, caption: String, modifie
 
 @Composable
 private fun JournalCard(onOpenJournal: () -> Unit, onOpenInsights: () -> Unit) {
-    Card("My journal", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp, Modifier.clickable(role = Role.Button, onClick = onOpenJournal)) }) {
+    Card("My journal", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenJournal) {
         Text("Log yesterday's behaviours and see which ones move your recovery.", style = body(13.sp))
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -477,7 +508,7 @@ private fun JournalCard(onOpenJournal: () -> Unit, onOpenInsights: () -> Unit) {
 private fun StressCard(summary: DaySummary?, onOpenStress: () -> Unit) {
     val timeline = summary?.stress?.timeline.orEmpty()
     val last = timeline.lastOrNull()
-    Card("Stress monitor", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp, Modifier.clickable(role = Role.Button, onClick = onOpenStress)) }) {
+    Card("Stress monitor", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenStress) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 last?.let { "Last updated ${LocalTimeFormat.current.time(it.at)}" } ?: "No stress readings yet",
@@ -555,11 +586,9 @@ private fun LiveWorkoutCard(live: LiveWorkout, onOpen: () -> Unit) {
         }
     }
     val seconds = live.activeDuration(now).seconds
-    Card {
+    Card(onClick = onOpen) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClickLabel = "Open the live workout", onClick = onOpen),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

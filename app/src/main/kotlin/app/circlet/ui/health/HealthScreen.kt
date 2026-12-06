@@ -1,7 +1,7 @@
 package app.circlet.ui.health
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +46,7 @@ import app.circlet.ui.design.caps
 import app.circlet.ui.design.hoursMinutes
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
+import app.circlet.ui.design.pressable
 import app.circlet.ui.state.DayUiState
 import app.circlet.ui.state.valueOrNull
 
@@ -69,7 +70,7 @@ fun HealthScreen(
         Column(Modifier.fillMaxSize()) {
             Text("HEALTH", style = caps(13.sp), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
             ScreenColumn {
-                Card("Health monitor", modifier = Modifier.clickable(role = Role.Button, onClick = onOpenMonitor), trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
+                Card("Health monitor", onClick = onOpenMonitor, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val list = summary?.let(::vitals).orEmpty()
                     Row(Modifier.fillMaxWidth()) {
                         list.forEachIndexed { i, vital ->
@@ -96,7 +97,7 @@ fun HealthScreen(
                         )
                     }
                 }
-                Card("Stress monitor", modifier = Modifier.clickable(role = Role.Button, onClick = onOpenStress), trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
+                Card("Stress monitor", onClick = onOpenStress, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val high = summary?.stress?.timeline?.let { bandMinutes(it).high }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(110.dp)) {
@@ -110,7 +111,7 @@ fun HealthScreen(
                         StressLine(summary?.stress?.timeline.orEmpty(), Modifier.weight(1f))
                     }
                 }
-                Card("Heart rate", modifier = Modifier.clickable(role = Role.Button) { onOpenMetric(MetricKind.RESTING_HEART_RATE) }) {
+                Card("Heart rate", onClick = { onOpenMetric(MetricKind.RESTING_HEART_RATE) }, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val strap = state.strap
                     val now = strap.liveHeartRateBpm?.takeIf { it > 0 && strap.link == LinkState.CONNECTED && state.isToday }
                     Row(Modifier.fillMaxWidth()) {
@@ -236,7 +237,8 @@ private fun VitalTile(tile: Tile, modifier: Modifier, onClick: () -> Unit) {
             .heightIn(min = 150.dp)
             .clip(Shapes.card)
             .background(Palette.CardFill)
-            .clickable(role = Role.Button, onClick = onClick)
+            .border(1.dp, Palette.CardRim, Shapes.card)
+            .pressable(pressedScale = 0.965f, role = Role.Button, onClick = onClick)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {

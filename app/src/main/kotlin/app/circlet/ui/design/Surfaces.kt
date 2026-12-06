@@ -2,7 +2,7 @@ package app.circlet.ui.design
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,17 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circlet.core.AbsentReason
-import app.circlet.core.Confidence
 import app.circlet.core.Metric
 
 @Composable
@@ -35,6 +35,7 @@ fun Card(
     title: String? = null,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -42,6 +43,8 @@ fun Card(
             .fillMaxWidth()
             .clip(Shapes.card)
             .background(Palette.CardFill)
+            .border(1.dp, Palette.CardRim, Shapes.card)
+            .then(if (onClick != null) Modifier.pressable(pressedScale = 0.985f, role = Role.Button, onClick = onClick) else Modifier)
             .padding(16.dp),
     ) {
         if (title != null) {
@@ -65,15 +68,14 @@ fun Divider() {
     )
 }
 
-/** A block that breathes where content is still loading. */
+/** A block with a smooth diagonal shimmer where content is still loading. */
 @Composable
 fun Skeleton(modifier: Modifier = Modifier) {
-    val alpha by breathing(0.4f)
+    val brush = shimmerBrush()
     Box(
         modifier
-            .alpha(alpha)
             .clip(Shapes.bar)
-            .background(Palette.CardLine),
+            .background(brush),
     )
 }
 
@@ -120,7 +122,8 @@ fun StatRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .clip(Shapes.tile)
+            .then(if (onClick != null) Modifier.pressable(pressedScale = 0.985f, role = Role.Button, onClick = onClick) else Modifier)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -151,7 +154,7 @@ fun StatRow(
             }
         }
         if (unit.isNotEmpty() && !loading) Text(" $unit", style = label(10.sp, Palette.Faint))
-        if (onClick != null) Icon(Glyph.ChevronRight, Palette.Faint, 18.dp, Modifier.padding(start = 6.dp))
+        if (onClick != null) Icon(Glyph.ChevronRight, Palette.Faint, 16.dp, Modifier.padding(start = 6.dp))
     }
 }
 
@@ -271,10 +274,11 @@ fun TileRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 5.dp)
             .clip(Shapes.card)
             .background(Palette.CardRaised)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .border(1.dp, Palette.CardRim, Shapes.card)
+            .then(if (onClick != null) Modifier.pressable(pressedScale = 0.98f, role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 56.dp)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -284,23 +288,23 @@ fun TileRow(
                 .size(width = 100.dp, height = 40.dp)
                 .clip(Shapes.tile)
                 .then(if (tile != null) Modifier.background(color) else Modifier.border(1.dp, Palette.Ghost, Shapes.tile)),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (glyph != null) Icon(glyph, Palette.White, 20.dp, Modifier.padding(end = 10.dp))
+            if (glyph != null) Icon(glyph, Palette.White, 19.dp, Modifier.padding(end = 8.dp), filled = true)
             if (tile != null) Text(tile, style = number(15.sp, Palette.White)) else AbsentDash()
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title.uppercase(), style = caps(10.5.sp))
             if (detail != null) Text(detail, style = label(10.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
         Text(
             trailing ?: subtitle,
-            style = number(10.sp, Palette.Dim).copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.End),
+            style = number(10.sp, Palette.Dim).copy(fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
             modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 96.dp),
         )
-        Box(Modifier.size(width = 2.dp, height = 24.dp).clip(Shapes.bar).background(color))
+        Box(Modifier.size(width = 2.5.dp, height = 24.dp).clip(Shapes.bar).background(color))
         Spacer(Modifier.width(2.dp))
     }
 }
@@ -321,13 +325,14 @@ fun ListRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
+            .clip(Shapes.tile)
+            .then(if (onClick != null) Modifier.pressable(enabled = enabled, pressedScale = 0.985f, role = Role.Button, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.5f)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (glyph != null) {
-            Icon(glyph, Palette.Dim, 24.dp)
+            Icon(glyph, Palette.Dim, 22.dp)
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -339,7 +344,7 @@ fun ListRow(
             Spacer(Modifier.width(12.dp))
             trailing()
         } else if (onClick != null) {
-            Icon(Glyph.ChevronRight, Palette.Faint, 18.dp, Modifier.padding(start = 6.dp))
+            Icon(Glyph.ChevronRight, Palette.Faint, 16.dp, Modifier.padding(start = 6.dp))
         }
     }
 }
@@ -397,7 +402,7 @@ fun EmptyState(glyph: Glyph, heading: String, text: String, modifier: Modifier =
         Spacer(Modifier.height(12.dp))
         Text(heading.uppercase(), style = caps(10.5.sp, Palette.Dim))
         Spacer(Modifier.height(4.dp))
-        Text(text, style = body(13.sp, Palette.Faint), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(text, style = body(13.sp, Palette.Faint), textAlign = TextAlign.Center)
     }
 }
 
@@ -426,18 +431,20 @@ fun MenuItem(title: String, glyph: Glyph, subtitle: String? = null, onClick: () 
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(Shapes.chip)
-            .background(Color(0xFF292E30))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .heightIn(min = 58.dp)
+            .clip(Shapes.card)
+            .background(Palette.CardFill)
+            .border(1.dp, Palette.CardRim, Shapes.card)
+            .pressable(pressedScale = 0.98f, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(glyph, Palette.Dim, 24.dp)
+        Icon(glyph, Palette.Dim, 22.dp)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title.uppercase(), style = caps(11.sp))
             if (subtitle != null) Text(subtitle, style = label(10.sp, Color(0xFFA9ACAE)), modifier = Modifier.padding(top = 2.dp))
         }
+        Icon(Glyph.ChevronRight, Palette.Faint, 15.dp, Modifier.padding(start = 8.dp))
     }
 }
