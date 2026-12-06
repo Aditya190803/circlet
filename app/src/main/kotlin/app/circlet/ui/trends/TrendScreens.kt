@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -308,7 +309,7 @@ private fun WeekdayHeader() {
     Row(Modifier.fillMaxWidth()) {
         DayOfWeek.values().forEach { day ->
             Text(
-                day.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                day.getDisplayName(TextStyle.NARROW, LocalConfiguration.current.locales[0]),
                 style = label(11.sp, Palette.Faint),
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,

@@ -41,14 +41,14 @@ private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 fun cyclesCsvFrom(bytes: ByteArray): String? {
     val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
     if (!isZip) {
-        val text = bytes.toString(Charsets.UTF_8).removePrefix("﻿")
+        val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
         return if (text.lineSequence().firstOrNull()?.contains("Cycle start time", ignoreCase = true) == true) text else null
     }
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         while (true) {
             val entry = zip.nextEntry ?: return null
             if (!entry.isDirectory && entry.name.substringAfterLast('/').equals(CYCLES_FILE, ignoreCase = true)) {
-                return zip.readBytes().toString(Charsets.UTF_8).removePrefix("﻿")
+                return zip.readBytes().toString(Charsets.UTF_8).removePrefix("\uFEFF")
             }
         }
     }

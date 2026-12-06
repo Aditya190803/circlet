@@ -1,11 +1,10 @@
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {
     namespace = "app.circlet.strap"
-    compileSdk = 35
+    compileSdk { version = release(37) }
 
     defaultConfig {
         minSdk = 31
@@ -32,5 +31,5 @@ dependencies {
     implementation(project(":protocol"))
     implementation(libs.androidx.work.runtime.ktx)
     testImplementation(libs.junit)
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

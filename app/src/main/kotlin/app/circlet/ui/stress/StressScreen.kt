@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,7 +31,6 @@ import app.circlet.ui.design.words
 import app.circlet.ui.state.containerViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Day stress: the score, minutes per band, the timeline, and the last seven days. */
 @Composable
@@ -44,7 +44,7 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         DetailHeader(
             title = "Stress",
-            subtitle = date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())),
+            subtitle = date.format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0])),
             onBack = onBack,
         )
         ScreenColumn {
