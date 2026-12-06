@@ -652,7 +652,7 @@ val FloatingBarHeight = 96.dp
 
 val LocalBottomInset = staticCompositionLocalOf { 0.dp }
 
-/** WHOOP's floating bar: a frosted pill with a spring-sliding highlight, and the round workout orb beside it. */
+/** WHOOP's floating bar: a frosted pill of tabs, the selected one in white, and the round workout button beside it. */
 @Composable
 private fun FloatingBar(current: Tab, live: Boolean, onSelect: (Tab) -> Unit, onWorkout: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
@@ -674,22 +674,6 @@ private fun FloatingBar(current: Tab, live: Boolean, onSelect: (Tab) -> Unit, on
                 .border(1.dp, Palette.NavRim, RoundedCornerShape(24.dp))
                 .padding(5.dp),
         ) {
-            val slotWidth = maxWidth / Tab.entries.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = slotWidth * current.ordinal,
-                animationSpec = springGlide(),
-                label = "tabIndicator",
-            )
-            // Gliding active tab capsule
-            Box(
-                Modifier
-                    .offset(x = indicatorOffset)
-                    .width(slotWidth)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(19.dp))
-                    .background(Color(0x1CFFFFFF))
-                    .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(19.dp)),
-            )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 for (tab in Tab.entries) {
                     val on = tab == current
@@ -771,12 +755,6 @@ private fun CircletButton(live: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(38.dp)) {
-            if (live) {
-                drawCircle(
-                    brush = Brush.radialGradient(listOf(Palette.Teal.copy(alpha = 0.26f * glow), Color.Transparent)),
-                    radius = size.minDimension * 0.6f,
-                )
-            }
             val ring = Brush.sweepGradient(
                 if (live) listOf(Palette.Teal, Color(0xFF5EB8FF), Palette.Teal)
                 else listOf(Palette.Coach, Color(0xFF5EB8FF), Color(0xFF8FB4FF), Palette.Coach),

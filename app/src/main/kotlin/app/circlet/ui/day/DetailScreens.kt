@@ -474,7 +474,7 @@ fun StrainScreen(
         val strain = day.strain.score.value
         val target = day.targetStrain.score
         HeroDial(
-            "Day strain", Glyph.Bolt, Palette.Strain, strain?.decimal(), "", strain?.div(21.0)?.toFloat(),
+            "Strain", Glyph.Bolt, Palette.Strain, strain?.decimal(), "", strain?.div(21.0)?.toFloat(),
             when {
                 strain == null ->
                     "${(day.strain.score.absentReason ?: AbsentReason.NOT_ENOUGH_DATA).words()}. Strain runs from 0 to 21 and climbs as your heart works harder through the day."

@@ -420,29 +420,17 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
     }
 }
 
-/** A live status dot with an expanding radar pulse halo when [active]. */
+/** A small status dot that breathes while [active]. */
 @Composable
 fun LiveDot(color: Color, active: Boolean) {
-    val pulse = rememberInfiniteTransition(label = "liveDot")
-    val ringScale by pulse.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 2.1f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = EaseOutCubic), RepeatMode.Restart),
-        label = "ringScale",
+    val alpha by breathing()
+    Box(
+        Modifier
+            .size(7.dp)
+            .alpha(if (active) alpha else 1f)
+            .clip(Shapes.pill)
+            .background(color),
     )
-    val ringAlpha by pulse.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = EaseOutCubic), RepeatMode.Restart),
-        label = "ringAlpha",
-    )
-    Canvas(Modifier.size(12.dp)) {
-        val core = 3.2.dp.toPx()
-        if (active) {
-            drawCircle(color.copy(alpha = ringAlpha), radius = core * ringScale)
-        }
-        drawCircle(color, radius = core)
-    }
 }
 
 /** Thin bar that sweeps while work of unknown length is running. */

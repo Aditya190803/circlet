@@ -169,24 +169,13 @@ fun TrendMark(today: Double?, baseline: Double?, higherIsBetter: Boolean?) {
     }
 }
 
-/** The day's stress as a smooth band-coloured curve with gradient area fill, animated reveal, and a pulsing live dot. */
+/** The day's stress as a smooth band-coloured curve with gradient area fill, and an animated reveal. */
 @Composable
 fun StressLine(points: List<StressPoint>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val format = LocalTimeFormat.current
     val axis = TextStyle(fontFamily = app.circlet.ui.design.Barlow, fontSize = 9.sp, color = Palette.Faint)
     val reveal = rememberReveal(points.size to points.lastOrNull()?.at, durationMs = 720)
-    val pulse = rememberInfiniteTransition(label = "stressDot")
-    val haloScale by pulse.animateFloat(
-        1f, 2.5f,
-        infiniteRepeatable(tween(1600, easing = EaseOutCubic), RepeatMode.Restart),
-        label = "stressHaloScale",
-    )
-    val haloAlpha by pulse.animateFloat(
-        0.5f, 0f,
-        infiniteRepeatable(tween(1600, easing = EaseOutCubic), RepeatMode.Restart),
-        label = "stressHaloAlpha",
-    )
     Canvas(modifier.fillMaxWidth().height(140.dp)) {
         val left = 22.dp.toPx()
         val bottom = size.height - 18.dp.toPx()
@@ -229,8 +218,6 @@ fun StressLine(points: List<StressPoint>, modifier: Modifier = Modifier) {
         val last = points.last()
         val lastOffset = coords.last()
         if (reveal > 0.92f) {
-            val dotColor = Palette.stress(last.score)
-            drawCircle(dotColor.copy(alpha = haloAlpha), 3.4.dp.toPx() * haloScale, lastOffset)
             drawCircle(Palette.White, 3.2.dp.toPx(), lastOffset)
         }
         drawText(measurer, format.time(points.first().at), Offset(left, bottom + 4.dp.toPx()), axis)
@@ -303,13 +290,13 @@ fun StrainRecoveryChart(strain: List<Double?>, recovery: List<Int?>, days: List<
             val visible = x(i) <= clipRight
             if (visible && r != null && ry != null) {
                 val c = Palette.recovery(r)
-                dot(Offset(x(i), ry), c, glow = i == n - 1)
+                dot(Offset(x(i), ry), c)
                 val t = measurer.measure("$r%", value.copy(color = c))
                 val above = sy == null || ry <= sy
                 drawText(t, topLeft = Offset(x(i) - t.size.width / 2, if (above) ry - t.size.height - 4.dp.toPx() else ry + 5.dp.toPx()))
             }
             if (visible && s != null && sy != null) {
-                dot(Offset(x(i), sy), Palette.Strain, glow = i == n - 1)
+                dot(Offset(x(i), sy), Palette.Strain)
                 val t = measurer.measure(s.decimal(), value.copy(color = Palette.Strain))
                 val above = ry == null || sy < ry
                 drawText(t, topLeft = Offset(x(i) - t.size.width / 2, if (above) sy - t.size.height - 4.dp.toPx() else sy + 5.dp.toPx()))
@@ -352,10 +339,7 @@ private fun DrawScope.polyline(points: List<Offset?>, color: Color) {
     flush()
 }
 
-private fun DrawScope.dot(at: Offset, color: Color, glow: Boolean = false) {
-    if (glow) {
-        drawCircle(color.copy(alpha = 0.25f), 7.dp.toPx(), at)
-    }
+private fun DrawScope.dot(at: Offset, color: Color) {
     drawCircle(Palette.Card, 3.8.dp.toPx(), at)
     drawCircle(color, 3.8.dp.toPx(), at, style = Stroke(1.8.dp.toPx()))
 }

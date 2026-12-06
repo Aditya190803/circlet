@@ -70,10 +70,9 @@ fun Ring(
     marker: Float? = null,
     band: ClosedFloatingPointRange<Float>? = null,
     delayMs: Int = 0,
-    ambientGlow: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    AnimatedRing(fraction, color, size, stroke, modifier, loading, marker, band, delayMs, ambientGlow) { content() }
+    AnimatedRing(fraction, color, size, stroke, modifier, loading, marker, band, delayMs) { content() }
 }
 
 @Composable
@@ -87,7 +86,6 @@ private fun AnimatedRing(
     marker: Float? = null,
     band: ClosedFloatingPointRange<Float>? = null,
     delayMs: Int = 0,
-    ambientGlow: Boolean = false,
     content: @Composable (progress: Float) -> Unit,
 ) {
     val target = (fraction ?: 0f).coerceIn(0f, 1f)
@@ -120,19 +118,6 @@ private fun AnimatedRing(
             val w = stroke.toPx()
             val inset = Offset(w / 2, w / 2)
             val arc = Size(this.size.width - w, this.size.height - w)
-            if (ambientGlow && !loading && fraction != null && sweep > 0.01f) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            animatedColor.copy(alpha = 0.13f * (sweep / target.coerceAtLeast(0.01f)).coerceIn(0f, 1f)),
-                            Color.Transparent,
-                        ),
-                        center = center,
-                        radius = this.size.minDimension * 0.56f,
-                    ),
-                    radius = this.size.minDimension * 0.56f,
-                )
-            }
             when {
                 loading -> drawArc(
                     Palette.Track.copy(alpha = Palette.Track.alpha * breath),
@@ -166,27 +151,11 @@ private fun AnimatedRing(
                     }
                     if (sweep > 0f) {
                         val degrees = 360f * sweep
-                        // Soft outer glow halo behind the active ring.
-                        drawArc(
-                            animatedColor.copy(alpha = 0.18f),
-                            -90f, degrees, false, inset, arc,
-                            style = Stroke(w * 1.85f, cap = StrokeCap.Round),
-                        )
                         drawArc(
                             animatedColor,
                             -90f, degrees, false, inset, arc,
                             style = Stroke(w, cap = StrokeCap.Round),
                         )
-                        // Subtle bright cap highlight on the leading tip of the arc.
-                        if (sweep > 0.03f && sweep < 0.995f) {
-                            val endRad = Math.toRadians(-90.0 + degrees)
-                            val radius = arc.width / 2f
-                            val tip = Offset(
-                                center.x + (radius * cos(endRad)).toFloat(),
-                                center.y + (radius * sin(endRad)).toFloat(),
-                            )
-                            drawCircle(Color.White.copy(alpha = 0.55f), radius = w * 0.24f, center = tip)
-                        }
                     }
                 }
             }
@@ -269,7 +238,7 @@ fun MetricDial(
     }
 }
 
-/** The large dial that opens a detail screen, with ambient glow and one sentence under it. */
+/** The large dial at the top of a detail screen, with one sentence under it when there is no value. */
 @Composable
 fun HeroDial(
     caption: String,
@@ -288,7 +257,6 @@ fun HeroDial(
         AnimatedRing(
             if (value == null) null else fraction, color, 260.dp, 14.dp, loading = loading,
             marker = if (value == null) null else marker, band = if (value == null) null else band,
-            ambientGlow = true,
         ) { progress ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!loading) Text("CIRCLET", style = wordmark(16.sp, Palette.Faint))

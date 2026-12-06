@@ -1,5 +1,15 @@
 package app.circlet.ui.day
 
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -112,6 +122,10 @@ fun HomeScreen(
     onOpenAlarms: () -> Unit = {},
 ) {
     var adding by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val collapsed by remember { derivedStateOf { scroll.value > with(density) { 190.dp.toPx() } } }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap)
         val pull = rememberPullToRefreshState()
@@ -129,7 +143,7 @@ fun HomeScreen(
                 )
             },
         ) {
-            ScreenColumn {
+            ScreenColumn(scroll = scroll) {
                 val summary = state.day.valueOrNull
                 val loading = state.day is Loadable.Loading
                 Text(
@@ -171,6 +185,14 @@ fun HomeScreen(
                 StrainRecoveryCard(state)
             }
         }
+    }
+    AnimatedVisibility(
+        collapsed,
+        enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 2 },
+        exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 2 },
+    ) {
+        MiniDials(state.day.valueOrNull, onOpen)
+    }
     }
     if (adding) {
         Sheet("Add to your day", onDismiss = { adding = false }) {
@@ -227,6 +249,50 @@ private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) ->
             band = target?.let { ((it - 1.0) / 21.0).toFloat()..((it + 1.0) / 21.0).toFloat() },
             delayMs = 160,
         ) { onOpen(DayScreen.STRAIN) }
+    }
+}
+
+/** WHOOP's scrolled header: the three scores as small rings with their names, in place of the top bar. */
+@Composable
+private fun MiniDials(summary: DaySummary?, onOpen: (DayScreen) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .background(Palette.BgTop)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val sleep = summary?.sleepPerformance?.percent?.value
+        val recovery = summary?.recovery?.score?.value
+        val strain = summary?.strain?.score?.value
+        MiniDial("Sleep", Palette.Sleep, sleep?.div(100f)) { onOpen(DayScreen.SLEEP) }
+        MiniDial("Recovery", Palette.recovery(recovery), recovery?.div(100f)) { onOpen(DayScreen.RECOVERY) }
+        MiniDial("Strain", Palette.Strain, strain?.div(21.0)?.toFloat()) { onOpen(DayScreen.STRAIN) }
+    }
+}
+
+@Composable
+private fun MiniDial(title: String, color: Color, fraction: Float?, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(Shapes.chip)
+            .pressable(pressedScale = 0.94f, role = Role.Button, onClickLabel = "Open $title", onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(22.dp)) {
+            val w = 3.dp.toPx()
+            val inset = Offset(w / 2, w / 2)
+            val arc = Size(size.width - w, size.height - w)
+            drawArc(Palette.Track, 0f, 360f, false, inset, arc, style = Stroke(w))
+            if (fraction != null) {
+                drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, inset, arc, style = Stroke(w, cap = StrokeCap.Round))
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(title.uppercase(), style = caps(11.sp))
     }
 }
 
