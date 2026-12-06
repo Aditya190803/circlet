@@ -84,7 +84,7 @@ fun PrimaryButton(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text,
+            text.uppercase(),
             style = caps(12.sp, if (enabled) Palette.BgBottom else Palette.Faint),
             textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (loading) breath else 1f),
@@ -108,13 +108,13 @@ fun SecondaryButton(
             .clip(Shapes.control)
             .background(Palette.Button)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 12.dp),
+            .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (enabled) Palette.White else Palette.Faint
-        if (glyph != null) Icon(glyph, tint, 16.dp, Modifier.padding(end = 8.dp))
-        Text(text, style = caps(11.sp, tint), textAlign = TextAlign.Center)
+        if (glyph != null) Icon(glyph, tint, 15.dp, Modifier.padding(end = 7.dp))
+        Text(text.uppercase(), style = caps(10.5.sp, tint), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }
 
@@ -134,7 +134,7 @@ fun QuietButton(
             .clip(Shapes.control)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = caps(11.sp, if (enabled) color else Palette.Faint), textAlign = TextAlign.Center) }
+    ) { Text(text.uppercase(), style = caps(11.sp, if (enabled) color else Palette.Faint), textAlign = TextAlign.Center) }
 }
 
 /** The compact filled button at the end of a row, such as ALLOW. */
@@ -147,7 +147,7 @@ fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text,
+            text.uppercase(),
             style = caps(11.sp, if (enabled) Palette.BgBottom else Palette.Faint),
             modifier = Modifier
                 .clip(Shapes.pill)
@@ -269,7 +269,7 @@ fun Field(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = caps(10.sp))
+            Text(name.uppercase(), style = caps(10.sp))
             if (hint != null) Text(hint, style = body(12.sp, if (isError) Palette.Warn else Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(12.dp))

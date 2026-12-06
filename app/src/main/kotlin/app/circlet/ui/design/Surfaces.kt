@@ -46,7 +46,7 @@ fun Card(
     ) {
         if (title != null) {
             Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = caps(11.sp), modifier = Modifier.weight(1f))
+                Text(title.uppercase(), style = caps(11.sp), modifier = Modifier.weight(1f))
                 trailing?.invoke()
             }
             Spacer(Modifier.height(14.dp))
@@ -126,7 +126,7 @@ fun StatRow(
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, style = caps(10.sp))
+                Text(name.uppercase(), style = caps(10.sp))
                 if (tag != null) {
                     Spacer(Modifier.width(8.dp))
                     Tag(tag)
@@ -192,7 +192,7 @@ fun StatCell(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(vertical = 10.dp)) {
-        Text(name, style = caps(9.5.sp, Palette.Faint), maxLines = 1)
+        Text(name.uppercase(), style = caps(9.5.sp, Palette.Faint), maxLines = 1)
         Spacer(Modifier.height(4.dp))
         if (value == null) {
             AbsentDash(Modifier.padding(vertical = 11.dp))
@@ -226,7 +226,7 @@ fun Figure(
             value == null -> AbsentDash(Modifier.padding(vertical = 19.dp).size(width = 30.dp, height = 4.dp))
             else -> Text(value, style = number(30.sp, color))
         }
-        Text(caption, style = caps(9.5.sp, Palette.Dim))
+        Text(caption.uppercase(), style = caps(9.5.sp, Palette.Dim))
         if (value == null && absent != null && !loading) {
             Text(absent.words(), style = body(12.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
@@ -250,7 +250,7 @@ fun GhostRow(glyph: Glyph, title: String, text: String) {
         ) { Icon(glyph, Palette.Faint, 18.dp) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = caps(10.5.sp, Palette.Dim))
+            Text(title.uppercase(), style = caps(10.5.sp, Palette.Dim))
             Text(text, style = body(12.sp, Palette.Faint))
         }
     }
@@ -292,7 +292,7 @@ fun TileRow(
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = caps(10.5.sp))
+            Text(title.uppercase(), style = caps(10.5.sp))
             if (detail != null) Text(detail, style = label(10.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
         Text(
@@ -331,7 +331,7 @@ fun ListRow(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = caps(11.sp))
+            Text(title.uppercase(), style = caps(11.sp))
             if (subtitle != null) Text(subtitle, style = label(10.5.sp, Palette.Faint), modifier = Modifier.padding(top = 2.dp))
         }
         if (value != null) Text(value, style = label(12.sp, valueColor), modifier = Modifier.padding(start = 12.dp))
@@ -363,7 +363,7 @@ fun NoticeCard(
             Icon(glyph, tint, 20.dp, Modifier.padding(top = 2.dp))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(heading, style = caps(11.sp))
+                Text(heading.uppercase(), style = caps(11.sp))
                 Spacer(Modifier.height(6.dp))
                 Text(text, style = body(13.sp))
             }
@@ -395,7 +395,7 @@ fun EmptyState(glyph: Glyph, heading: String, text: String, modifier: Modifier =
             contentAlignment = Alignment.Center,
         ) { Icon(glyph, Palette.Faint, 24.dp) }
         Spacer(Modifier.height(12.dp))
-        Text(heading, style = caps(10.5.sp, Palette.Dim))
+        Text(heading.uppercase(), style = caps(10.5.sp, Palette.Dim))
         Spacer(Modifier.height(4.dp))
         Text(text, style = body(13.sp, Palette.Faint), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }

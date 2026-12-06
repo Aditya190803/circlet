@@ -29,6 +29,7 @@ import app.circlet.core.LinkState
 import app.circlet.core.MetricKind
 import app.circlet.core.celsius
 import app.circlet.ui.day.ScreenColumn
+import app.circlet.ui.stress.bandMinutes
 import app.circlet.ui.day.StressLine
 import app.circlet.ui.day.Vital
 import app.circlet.ui.day.vitals
@@ -96,7 +97,7 @@ fun HealthScreen(
                     }
                 }
                 Card("Stress monitor", modifier = Modifier.clickable(role = Role.Button, onClick = onOpenStress), trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
-                    val high = summary?.stress?.bandMinutes?.highMinutes
+                    val high = summary?.stress?.timeline?.let { bandMinutes(it).high }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(110.dp)) {
                             Text("TODAY'S HIGH STRESS", style = caps(9.sp, Palette.Dim))
