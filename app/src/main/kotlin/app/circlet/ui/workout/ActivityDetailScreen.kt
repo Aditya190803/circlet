@@ -83,6 +83,21 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.time.Duration
 import java.time.Instant
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import app.circlet.ui.design.AbsentDash
+import app.circlet.ui.design.Icon
+import app.circlet.ui.design.Glyph
+import app.circlet.ui.design.Shapes
+import app.circlet.ui.design.caps
+import app.circlet.ui.design.hoursMinutes
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -120,7 +135,7 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
     LaunchedEffect(vm) { vm.deleted.collect { onBack() } }
 
     Column(Modifier.fillMaxSize()) {
-        DetailHeader("Workout", subtitle = dateTitle(date, today), onBack = onBack)
+        DetailHeader(dateTitle(date, today), onBack = onBack)
         ScreenColumn {
             when (val current = state) {
                 Loadable.Loading -> Card("Activity") {
@@ -238,51 +253,127 @@ private fun RouteCard(activity: Activity, points: List<RoutePoint>, onExport: ()
 
 @Composable
 private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: TimeFormat) {
-    HeroDial(
-        caption = "${activity.sport.label()} strain",
-        glyph = activity.sport.glyph(),
-        color = Palette.Strain,
-        value = activity.strain.value?.decimal(),
-        unit = "",
-        fraction = activity.strain.value?.div(21.0)?.toFloat(),
-        message = "${format.range(activity.start, activity.end)}  ·  ${source(activity)}",
-    )
-    Card {
-        Row(Modifier.fillMaxWidth()) {
-            Figure(
-                value = Duration.between(activity.start, activity.end).hoursMinutes(),
-                caption = "Duration", modifier = Modifier.weight(1f),
-            )
-            Figure(
-                value = activity.calories.value?.grouped(), caption = "kcal",
-                absent = activity.calories.absentReason, modifier = Modifier.weight(1f),
-            )
-            Figure(
-                value = activity.averageHeartRateBpm.value?.toString(), caption = "Avg bpm",
-                absent = activity.averageHeartRateBpm.absentReason, alignEnd = true, modifier = Modifier.weight(1f),
-            )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(activity.sport.glyph(), Palette.White, 28.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(activity.sport.label().uppercase(), style = caps(12.sp))
+            Text(format.range(activity.start, activity.end), style = label(11.sp, Palette.Dim))
         }
+        Text(
+            source(activity),
+            style = label(11.sp, Palette.Dim),
+            modifier = Modifier
+                .border(1.dp, Palette.Ghost, Shapes.chip)
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+        )
     }
-    Card("Heart rate") {
-        if (heartRate.count { it != null } >= 2) {
+    Column {
+        val strain = activity.strain.value
+        if (strain == null) AbsentDash(Modifier.padding(vertical = 12.dp)) else Text(strain.decimal(), style = number(26.sp, Palette.Strain))
+        Text("ACTIVITY STRAIN", style = caps(10.sp, Palette.Dim))
+    }
+    if (heartRate.count { it != null } >= 2) {
+        Column {
             WorkoutHeartChart(heartRate)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(format.time(activity.start), style = label(10.sp, Palette.Faint))
-                Text(format.time(activity.end), style = label(10.sp, Palette.Faint))
+                Text(format.time(activity.start), style = number(10.sp))
+                Text(format.time(activity.end), style = number(10.sp))
             }
-            Spacer(Modifier.height(8.dp))
-        }
-        StatRow("Average", activity.averageHeartRateBpm.value?.toString(), "bpm", absent = activity.averageHeartRateBpm.absentReason)
-        Divider()
-        StatRow("Max", activity.maxHeartRateBpm.value?.toString(), "bpm", absent = activity.maxHeartRateBpm.absentReason)
-        // A null recovery means the minute after the activity was not sampled.
-        activity.heartRateRecovery?.dropBpm?.value?.let { drop ->
-            Divider()
-            StatRow("Drop in the minute after", drop.toString(), "bpm")
         }
     }
-    Card("Time in zones") {
-        ZoneBars(activity.zoneMinutes)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("TIME IN ZONES", style = caps(11.sp), modifier = Modifier.weight(1f))
+        Text("DURATION ", style = caps(10.sp, Palette.Dim))
+        Text(Duration.between(activity.start, activity.end).hoursMinutes(), style = number(15.sp))
+    }
+    ZoneRows(activity)
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Text("KEY STATISTICS", style = caps(11.sp), modifier = Modifier.weight(1f))
+    }
+    val stats = listOfNotNull(
+        Triple(Glyph.Flame, "Calories", activity.calories.value?.grouped()?.let { it to "cals" }),
+        Triple(Glyph.Heart, "Avg HR", activity.averageHeartRateBpm.value?.let { it.toString() to "bpm" }),
+        Triple(Glyph.Pulse, "Max HR", activity.maxHeartRateBpm.value?.let { it.toString() to "bpm" }),
+        activity.heartRateRecovery?.dropBpm?.value?.let { Triple(Glyph.Heart, "HR drop after", it.toString() to "bpm") },
+    )
+    stats.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { (glyph, name, value) -> KeyStat(glyph, name, value, Modifier.weight(1f)) }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun KeyStat(glyph: Glyph, name: String, value: Pair<String, String>?, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(Shapes.card)
+            .background(Palette.CardFill)
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(glyph, Palette.Dim, 18.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(name.uppercase(), style = caps(9.5.sp, Palette.Dim))
+        }
+        Spacer(Modifier.height(16.dp))
+        if (value == null) AbsentDash(Modifier.padding(vertical = 10.dp)) else Row(verticalAlignment = Alignment.Bottom) {
+            Text(value.first, style = number(28.sp))
+            Text(" ${value.second}", style = label(12.sp, Palette.White), modifier = Modifier.padding(bottom = 5.dp))
+        }
+    }
+}
+
+/** WHOOP's zone rows: top zone first, each a card with its share of the workout as a filled, hatched bar. */
+@Composable
+private fun ZoneRows(activity: Activity) {
+    val zones = activity.zoneMinutes?.minutes
+    val total = (zones?.sum() ?: 0).coerceAtLeast(1)
+    for (zone in 5 downTo 0) {
+        val minutes = zones?.getOrNull(zone)
+        val share = (minutes ?: 0).toFloat() / total
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .alpha(if ((minutes ?: 0) == 0) 0.4f else 1f)
+                .clip(Shapes.chip)
+                .background(Palette.Card)
+                .padding(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("ZONE $zone", style = caps(10.sp))
+                Spacer(Modifier.width(8.dp))
+                Text("${(share * 100).toInt()}%", style = number(9.5.sp, Palette.Zones[zone]), modifier = Modifier.weight(1f))
+                if (minutes == null) AbsentDash() else Text(hoursMinutes(minutes), style = number(14.sp))
+            }
+            Spacer(Modifier.height(9.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .clip(Shapes.bar)
+                    .drawBehind {
+                        val gap = 5.dp.toPx()
+                        var x = -size.height
+                        while (x < size.width) {
+                            drawLine(Color(0xFF3B4146), Offset(x, size.height), Offset(x + size.height, 0f), 1.5.dp.toPx())
+                            x += gap
+                        }
+                    },
+            ) {
+                if (share > 0f) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(share)
+                            .height(14.dp)
+                            .clip(Shapes.bar)
+                            .background(Palette.Zones[zone]),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -300,7 +391,7 @@ private fun WorkoutHeartChart(minutes: List<Int?>) {
     val valid = minutes.filterNotNull()
     val low = valid.min() - 5f
     val high = valid.max() + 5f
-    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
         val step = size.width / (minutes.size - 1).coerceAtLeast(1)
         fun y(bpm: Int) = size.height * (1f - (bpm - low) / (high - low))
         val line = Path()
@@ -313,7 +404,14 @@ private fun WorkoutHeartChart(minutes: List<Int?>) {
                 open = true
             }
         }
-        drawPath(line, Palette.Strain, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val area = Path().apply {
+            addPath(line)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(area, Brush.verticalGradient(listOf(Palette.Strain.copy(alpha = 0.35f), Color.Transparent)))
+        drawPath(line, Palette.Strain, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

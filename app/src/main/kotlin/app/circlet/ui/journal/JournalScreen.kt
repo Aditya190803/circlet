@@ -46,6 +46,22 @@ import app.circlet.ui.design.body
 import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.label
 import app.circlet.ui.state.containerViewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import app.circlet.ui.design.Icon
+import app.circlet.ui.design.Shapes
+import app.circlet.ui.design.caps
+import app.circlet.ui.design.title
+import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 
 private val DateSaver = Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
@@ -67,55 +83,46 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
     val noteDraft by vm.noteDraft.collectAsState()
     var managing by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize()) {
-        DetailHeader("Journal", onBack = onBack)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(JournalSky),
+    ) {
+        DetailHeader(
+            "Journal", onBack = onBack,
+            action = { IconButton(Glyph.Edit, "Manage tags") { managing = true } },
+        )
         ScreenColumn {
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        glyph = Glyph.ChevronLeft,
-                        description = "Previous day",
-                        onClick = { shown = shiftDay(shown, -1, today) },
-                    )
-                    Text(
-                        dateTitle(shown, today),
-                        style = label(13.sp, Palette.White),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(
-                        glyph = Glyph.ChevronRight,
-                        description = "Next day",
-                        enabled = shown < today,
-                        onClick = { shown = shiftDay(shown, 1, today) },
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                IconButton(Glyph.ChevronLeft, "Previous day") { shown = shiftDay(shown, -1, today) }
+                Text(dateTitle(shown, today).uppercase(), style = caps(11.sp), textAlign = TextAlign.Center, modifier = Modifier.width(140.dp))
+                IconButton(Glyph.ChevronRight, "Next day", tint = if (shown < today) Palette.White else Palette.Ghost, enabled = shown < today) {
+                    shown = shiftDay(shown, 1, today)
                 }
             }
-
+            Text(
+                "What happened on ${shown.format(DateTimeFormatter.ofPattern("MMMM d"))}?",
+                style = title(17.sp),
+                modifier = Modifier.padding(top = 6.dp),
+            )
             val current = day
             if (current == null) {
                 Skeleton()
                 Skeleton()
             } else {
-                Card("Tags") {
-                    if (tags.isEmpty()) {
-                        EmptyState(Glyph.Journal, "No tags yet", "Add a tag to log what shaped the day.")
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            tags.forEach { tag ->
-                                Chip(
-                                    text = tag.name,
-                                    selected = tag.id in current.tagIds,
-                                    onClick = { vm.toggle(tag.id) },
-                                )
-                            }
-                        }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(Shapes.card)
+                        .background(Color(0x1FFFFFFF))
+                        .padding(14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Glyph.Edit, Palette.White, 20.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Add a note", style = title(15.sp))
                     }
-                    Spacer(Modifier.height(4.dp))
-                    QuietButton("Manage tags") { managing = true }
-                }
-
-                Card("Note") {
+                    Spacer(Modifier.height(10.dp))
                     TextEntry(
                         value = noteDraft,
                         description = "Note for this day",
@@ -123,19 +130,40 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                         maxLength = MAX_NOTE,
                         onChange = vm::onNoteChange,
                     )
-                    Spacer(Modifier.height(12.dp))
                     val dirty = noteDraft.trim() != current.savedNote
-                    SecondaryButton("Save note", enabled = dirty) { vm.saveNote() }
+                    if (dirty) {
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton("Save note") { vm.saveNote() }
+                    }
                 }
-
-                Card("Insights") {
-                    ListRow(
-                        title = "What moves your numbers",
-                        glyph = Glyph.Trends,
-                        subtitle = "How each tag lines up with recovery, HRV and sleep",
-                        onClick = onOpenInsights,
-                    )
+                Text("BEHAVIORS", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(top = 14.dp))
+                if (tags.isEmpty()) {
+                    EmptyState(Glyph.Journal, "No behaviors yet", "Add one to log what shaped the day.")
                 }
+                tags.forEach { tag ->
+                    val on = tag.id in current.tagIds
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clip(Shapes.chip)
+                            .background(Color(0x12FFFFFF))
+                            .toggleable(value = on, role = Role.Checkbox) { vm.toggle(tag.id) }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(tag.name, style = label(13.sp, Palette.White), modifier = Modifier.weight(1f))
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .clip(Shapes.bar)
+                                .background(if (on) Palette.White else Color(0x1AFFFFFF)),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Glyph.Check, if (on) Palette.BgBottom else Palette.White, 15.dp) }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                SecondaryButton("Behavior insights", glyph = Glyph.Bulb, onClick = onOpenInsights)
             }
         }
     }
@@ -220,3 +248,9 @@ private fun RemoveTagButton(tag: JournalTag, onRequest: () -> Unit) {
         onClick = onRequest,
     )
 }
+
+/** WHOOP's journal sky: warm sand at the top fading into the app's night blue. */
+private val JournalSky = Brush.verticalGradient(
+    0f to Color(0xFFC8AC8B), 0.1f to Color(0xFFC2A888), 0.2f to Color(0xFF999083), 0.27f to Color(0xFF6C6D69),
+    0.34f to Color(0xFF4B565C), 0.42f to Color(0xFF2E414F), 0.55f to Color(0xFF1E2A31), 0.75f to Palette.BgBottom,
+)
