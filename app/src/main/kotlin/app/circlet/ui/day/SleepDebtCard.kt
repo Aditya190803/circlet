@@ -92,7 +92,7 @@ internal fun SleepTargetCard(need: SleepNeed, today: Boolean) {
             note = if (breakdown.baseline.confidence == Confidence.LOW) "Estimated baseline" else null,
             absent = breakdown.baseline.absentReason,
         )
-        StatRow("Debt before today’s naps", signedMinutes(breakdown.debt))
+        StatRow("Recent sleep debt", signedMinutes(breakdown.debt), note = "Half your debt, up to 2 hours")
         StatRow("Strain adjustment", signedMinutes(breakdown.strain))
         StatRow("Nap credit", signedMinutes(breakdown.napCredit.negated()))
         val uncapped = breakdown.baseline.value?.plus(breakdown.debt)?.plus(breakdown.strain)?.minus(breakdown.napCredit)

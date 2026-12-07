@@ -51,7 +51,7 @@ import kotlin.math.roundToInt
  * Version 11 scores skin temperature from the warm half of every night, on both strap families.
  * Version 13 records the sleep target breakdown and calculates the rolling sleep debt.
  */
-const val CIRCLET_ALGORITHM_VERSION: Int = 13
+const val CIRCLET_ALGORITHM_VERSION: Int = 14
 
 /** The [InsightEngine] the app passes to storage. The maths live in [CircletInsight]. */
 fun circletInsightEngine(): InsightEngine = CircletInsight()
@@ -116,7 +116,7 @@ class CircletDayEngine : DayEngine {
                 motion = movementMinutes(
                     input.samples, input.zone, input.date, input.now, null, history.size,
                 ),
-                stress = dayStress(input.samples, input.zone, input.date, input.now),
+                stress = dayStress(input.samples, input.zone, input.date, input.now, history, input.profile),
                 byMinute = heartRateByMinute(input.samples, input.zone, input.date, input.now),
                 skin = skinTemperatureOf(input, sleep.main.value),
             )
@@ -129,7 +129,7 @@ class CircletDayEngine : DayEngine {
             val fMotion = pool.submit<MotionDay> {
                 movementMinutes(input.samples, input.zone, input.date, input.now, null, history.size)
             }
-            val fStress = pool.submit<DayStress> { dayStress(input.samples, input.zone, input.date, input.now) }
+            val fStress = pool.submit<DayStress> { dayStress(input.samples, input.zone, input.date, input.now, history, input.profile) }
             val fByMinute = pool.submit<List<Int?>> {
                 heartRateByMinute(input.samples, input.zone, input.date, input.now)
             }

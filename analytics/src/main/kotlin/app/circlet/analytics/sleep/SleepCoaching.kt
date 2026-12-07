@@ -43,6 +43,13 @@ private val wakeInputs = listOf("sleep_need", "bedtime", "efficiency")
 internal fun strainSleepBonus(dayStrain: Double): Double =
     1.7 / (1.0 + exp((17.0 - dayStrain.coerceIn(0.0, 21.0)) / 3.5)) * 3600.0
 
+/**
+ * The part of a sleep debt balance that tonight's need carries, in seconds. WHOOP's model scales the
+ * carryover and caps it (US 11,627,946) without publishing either figure; half the balance up to two
+ * hours lets a bad week raise the need without one night having to repay all of it.
+ */
+internal fun debtSleepTerm(sleepDebtSec: Double): Double = (sleepDebtSec.coerceAtLeast(0.0) * 0.5).coerceAtMost(2 * 3600.0)
+
 fun sleepNeed(
     baselineNeedSec: Double,
     sleepDebtSec: Double,
@@ -50,7 +57,7 @@ fun sleepNeed(
     napCreditSec: Double,
 ): OsMetric<NeedSeconds> {
     val strainBonusSec = strainSleepBonus(dayStrain)
-    val adjusted = (baselineNeedSec + sleepDebtSec + strainBonusSec - napCreditSec)
+    val adjusted = (baselineNeedSec + debtSleepTerm(sleepDebtSec) + strainBonusSec - napCreditSec)
         .coerceIn(6 * 3600.0, 11 * 3600.0)
     return OsMetric(
         value = NeedSeconds(adjusted),

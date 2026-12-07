@@ -1,5 +1,6 @@
 package app.circlet.ui.stress
 
+import app.circlet.ui.design.stressOnThree
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,11 +62,11 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
 
                     Card(title = "Stress") {
                         HeroDial(
-                            caption = "Day stress",
+                            caption = "Stress",
                             glyph = Glyph.Stress,
                             color = if (value == null) Palette.Faint else Palette.stress(value),
-                            value = value?.toInt()?.toString(),
-                            unit = "/ 100",
+                            value = value?.let(::stressOnThree),
+                            unit = "",
                             fraction = value?.let { (it / 100.0).toFloat() },
                             message = if (value == null) {
                                 absentReason(score).words()
@@ -122,7 +123,7 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
                                 day.stress.score.value?.let { Palette.stress(it) } ?: Palette.Faint
                             },
                             captions = s.week.map { day ->
-                                day.stress.score.value?.let { it.toInt().toString() } ?: "-"
+                                day.stress.score.value?.let(::stressOnThree) ?: "-"
                             },
                         )
                     }

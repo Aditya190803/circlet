@@ -130,3 +130,6 @@ fun Sport.glyph(): Glyph = when (this) {
     Sport.HIKING, Sport.CLIMBING, Sport.SKIING, Sport.SNOWBOARDING, Sport.SKATING -> Glyph.Mountain
     Sport.ELLIPTICAL, Sport.STAIR_CLIMBER, Sport.JUMP_ROPE, Sport.OTHER -> Glyph.Bolt
 }
+
+/** A 0–100 stress score on WHOOP's 0–3 scale, to one decimal: 45 reads "1.4". */
+fun stressOnThree(score: Double): String = (score * 3.0 / 100.0).coerceIn(0.0, 3.0).decimal()

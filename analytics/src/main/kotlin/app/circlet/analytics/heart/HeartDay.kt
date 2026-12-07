@@ -191,7 +191,7 @@ private fun nightHeart(
         }
     }
     return DayHeart(
-        resting = RestingHeartRate(restingOf(series, window)),
+        resting = restingOf(series, window),
         hrv = Hrv(rmssd, sdnn, frequency),
         respiratoryRate = RespiratoryRate(respiratory),
         averageBpm = average,
@@ -199,7 +199,7 @@ private fun nightHeart(
     )
 }
 
-private fun restingOf(series: app.circlet.analytics.sleep.AlignedSeries, window: SessionWindow): Metric<Int> {
+private fun restingOf(series: app.circlet.analytics.sleep.AlignedSeries, window: SessionWindow): RestingHeartRate {
     val hr = ArrayList<Double>()
     val ts = ArrayList<Double>()
     for (i in series.hr.indices) {
@@ -210,8 +210,9 @@ private fun restingOf(series: app.circlet.analytics.sleep.AlignedSeries, window:
         }
     }
     val metric = nocturnalRhr(hr, ts)
-    val mean = metric.value?.low30Mean ?: return Metric.absent(reasonFromNote(metric.note))
-    return coreValue(roundHalfAwayFromZero(mean).toInt(), metric.confidence)
+    val mean = metric.value?.low30Mean ?: return RestingHeartRate(Metric.absent(reasonFromNote(metric.note)))
+    val lowestAt = metric.value.lowestMidSec?.let { java.time.Instant.ofEpochMilli((it * 1000).toLong()) }
+    return RestingHeartRate(coreValue(roundHalfAwayFromZero(mean).toInt(), metric.confidence), lowestAt)
 }
 
 private data class BeatSeries(val rr: List<Double>, val ts: List<Double>)

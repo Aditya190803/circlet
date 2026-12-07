@@ -342,7 +342,8 @@ private fun needOf(
     val debtDuration = debt.shortfall.value ?: Duration.ZERO
     val napCredit = naps.fold(Duration.ZERO) { total, nap -> total.plus(nap.timeAsleep) }
     val strain = strainSleepBonus(dayStrain ?: 0.0)
-    val breakdown = SleepNeedBreakdown(baseline, debtDuration, Duration.ofSeconds(strain.toLong()), napCredit)
+    val carried = Duration.ofSeconds(debtSleepTerm(debtDuration.seconds.toDouble()).toLong())
+    val breakdown = SleepNeedBreakdown(baseline, carried, Duration.ofSeconds(strain.toLong()), napCredit)
     val need = sleepNeed(
         requireNotNull(baseline.value).seconds.toDouble(),
         debtDuration.seconds.toDouble(),

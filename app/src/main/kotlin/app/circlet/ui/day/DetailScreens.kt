@@ -228,6 +228,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                     )
                 }
             }
+            HeartSettleCard(sleep, day.heart.resting.lowestAt)
         }
         NapsCard(day, state.date)
         SectionTitle("Weekly Trends")

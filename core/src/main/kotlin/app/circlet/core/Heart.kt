@@ -6,9 +6,11 @@ import java.time.Instant
 /**
  * Resting heart rate for a day, in beats per minute.
  * Taken from the slowest part of the main sleep when that sleep exists.
+ * [lowestAt] is the middle of that slowest half hour: how soon in the night the heart settled.
  */
 data class RestingHeartRate(
     val bpm: Metric<Int>,
+    val lowestAt: Instant? = null,
 )
 
 /**

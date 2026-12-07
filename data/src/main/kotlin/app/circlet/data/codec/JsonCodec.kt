@@ -409,6 +409,7 @@ private fun stress(json: JSONObject): DayStress = DayStress(
 
 private fun heartJson(heart: DayHeart): JSONObject = JSONObject().apply {
     put("resting", metricJson(heart.resting.bpm) { put("value", it) })
+    heart.resting.lowestAt?.let { put("restingLowestAt", it.toEpochMilli()) }
     put("hrv", hrvJson(heart.hrv))
     put("respiratory", metricJson(heart.respiratoryRate.breathsPerMinute) { put("value", it) })
     put("average", metricJson(heart.averageBpm) { put("value", it) })
@@ -416,7 +417,10 @@ private fun heartJson(heart: DayHeart): JSONObject = JSONObject().apply {
 }
 
 private fun heart(json: JSONObject): DayHeart = DayHeart(
-    resting = RestingHeartRate(json.readMetric("resting") { getInt("value") }),
+    resting = RestingHeartRate(
+        json.readMetric("resting") { getInt("value") },
+        if (json.has("restingLowestAt")) Instant.ofEpochMilli(json.getLong("restingLowestAt")) else null,
+    ),
     hrv = hrv(json.getJSONObject("hrv")),
     respiratoryRate = RespiratoryRate(json.readMetric("respiratory") { getDouble("value") }),
     averageBpm = json.readMetric("average") { getInt("value") },

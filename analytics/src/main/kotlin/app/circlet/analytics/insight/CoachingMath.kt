@@ -1,5 +1,6 @@
 package app.circlet.analytics.insight
 
+import app.circlet.analytics.sleep.debtSleepTerm
 import app.circlet.analytics.sleep.strainSleepBonus
 import app.circlet.analytics.support.Scored
 import app.circlet.analytics.support.median
@@ -25,7 +26,7 @@ internal fun sleepNeed(
     napCreditSec: Double,
 ): Scored<SleepNeedValue> {
     val strainBonus = strainSleepBonus(dayStrain)
-    val adjusted = (baselineNeedSec + sleepDebtSec + strainBonus - napCreditSec).coerceIn(6 * 3600.0, 11 * 3600.0)
+    val adjusted = (baselineNeedSec + debtSleepTerm(sleepDebtSec) + strainBonus - napCreditSec).coerceIn(6 * 3600.0, 11 * 3600.0)
     return Scored.of(SleepNeedValue(adjusted), 0.6, "baseline need adjusted by debt, strain, and naps")
 }
 

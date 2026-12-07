@@ -1,5 +1,6 @@
 package app.circlet.ui.day
 
+import app.circlet.ui.design.stressOnThree
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -319,7 +320,7 @@ private fun MonitorTiles(state: DayUiState, summary: DaySummary?, onOpenMonitor:
         val format = LocalTimeFormat.current
         MonitorTile(
             "Stress monitor", Modifier.weight(1f), onOpenStress,
-            badge = { Text(stress?.score?.toInt()?.toString() ?: "–", style = number(10.sp, color)) },
+            badge = { Text(stress?.score?.let(::stressOnThree) ?: "–", style = number(10.sp, color)) },
             badgeTint = color,
             headline = stress?.let { stressWord(it.score) } ?: "No data",
             headlineColor = color,

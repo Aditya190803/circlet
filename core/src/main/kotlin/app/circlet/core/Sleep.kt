@@ -78,6 +78,7 @@ data class SleepNeed(
     val breakdown: SleepNeedBreakdown? = null,
 )
 
+/** The parts of tonight's need. [debt] is the share of the debt balance carried into it, not the whole balance. */
 data class SleepNeedBreakdown(
     val baseline: Metric<Duration>,
     val debt: Duration,

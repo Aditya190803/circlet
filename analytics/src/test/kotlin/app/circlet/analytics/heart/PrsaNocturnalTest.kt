@@ -109,4 +109,13 @@ class PrsaNocturnalTest {
         assertEquals(0.0, m.confidence, 0.0)
         assertTrue(m.note!!.contains("$hrDipMinSamples"))
     }
+
+    @Test
+    fun theLowestWindowKeepsItsMiddleTime() {
+        // Three hours at 1 Hz: 60 bpm, with a 30-minute stretch at 50 bpm starting at the second hour.
+        val hr = List(3 * 3600) { if (it in 7200 until 9000) 50.0 else 60.0 }
+        val metric = nocturnalRhr(hr)
+        assertEquals(50.0, metric.value!!.low30Mean, 1e-9)
+        assertEquals(8099.5, metric.value!!.lowestMidSec!!, 1.0)
+    }
 }

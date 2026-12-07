@@ -12,10 +12,12 @@ import app.circlet.analytics.foundations.sampleCadenceSeconds
 import java.time.Duration
 import kotlin.math.ceil
 
+/** [lowestMidSec] is the middle of the lowest window, in the timestamps' seconds. */
 data class NocturnalRhr(
     val low30Mean: Double,
     val p1: Double,
     val validSamples: Int,
+    val lowestMidSec: Double? = null,
 ) {
     fun toJson(): Map<String, Any?> = linkedMapOf(
         "low30_mean_bpm" to round6(low30Mean),
@@ -72,6 +74,7 @@ fun nocturnalRhr(
     var count = 0
     var lo = 0
     var best: Double? = null
+    var bestMid: Double? = null
     for (hi in hr.indices) {
         if (hr[hi] > 0.0) {
             sum += hr[hi]
@@ -88,7 +91,10 @@ fun nocturnalRhr(
         // 0/0 would latch NaN as the trough for the rest of the night.
         if (ts[hi] < firstFullEnd || count < needValid || count == 0) continue
         val m = sum / count
-        if (best == null || m < best) best = m
+        if (best == null || m < best) {
+            best = m
+            bestMid = (ts[lo] + ts[hi]) / 2
+        }
     }
     if (best == null) {
         return OsMetric.absent(
@@ -101,7 +107,7 @@ fun nocturnalRhr(
     val p1 = percentile(valid, 1.0)!!
     val conf = (valid.size * cadence / 7200.0).coerceIn(0.4, 0.95)
     return OsMetric(
-        value = NocturnalRhr(best, p1, valid.size),
+        value = NocturnalRhr(best, p1, valid.size, bestMid),
         confidence = conf,
         tier = Tier.HIGH,
         inputsUsed = inputs,

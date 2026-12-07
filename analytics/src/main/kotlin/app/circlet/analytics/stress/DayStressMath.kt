@@ -1,5 +1,7 @@
 package app.circlet.analytics.stress
 
+import app.circlet.core.DaySummary
+import app.circlet.core.Profile
 import app.circlet.analytics.support.confidenceTier
 import app.circlet.analytics.support.median
 import app.circlet.core.AbsentReason
@@ -16,7 +18,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-// Ported from OpenStrap lib/src/onehz/clinical/stress_si.dart (Baevsky &
+// With four or more nights of history, each five-minute reading is scored against the
+// person's own baseline (PersonalStress.kt) and readings at workout heart rates are left out.
+// Before that, the fallback is ported from OpenStrap lib/src/onehz/clinical/stress_si.dart (Baevsky &
 // Berseneva 2008). Each surviving ~5-minute window is one timeline point.
 // The day score is the saturating map of the median window, half-scale at
 // Baevsky's normal/elevated boundary of 150. Windows whose RR range is under
@@ -24,7 +28,14 @@ import java.time.ZoneId
 
 private const val NORMAL_UPPER_SI = 150.0
 
-fun dayStress(samples: List<Sample>, zone: ZoneId, date: LocalDate, now: Instant): DayStress {
+fun dayStress(
+    samples: List<Sample>,
+    zone: ZoneId,
+    date: LocalDate,
+    now: Instant,
+    history: List<DaySummary> = emptyList(),
+    profile: Profile? = null,
+): DayStress {
     val nowSec = now.epochSecond
     val range = dayRange(date, zone)
     val clipped = ArrayList<Sample>()
@@ -36,6 +47,8 @@ fun dayStress(samples: List<Sample>, zone: ZoneId, date: LocalDate, now: Instant
         return DayStress(Metric.absent(AbsentReason.NOT_ENOUGH_DATA), emptyList())
     }
     val (nn, times) = beats
+    val baseline = profile?.let { stressBaseline(history, date, it) }
+    if (baseline != null) return personalDay(nn, times, baseline)
     val windows = stressWindows(nn, times) ?: return DayStress(
         Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
         emptyList(),
@@ -46,6 +59,17 @@ fun dayStress(samples: List<Sample>, zone: ZoneId, date: LocalDate, now: Instant
     val timeline = windows.map { StressPoint(Instant.ofEpochMilli(it.endTimeMs.toLong()), siToScore(it.si)) }
     val score = siToScore(median(windows.map { it.si })!!)
     val conf = (0.4 + windows.size / 60.0).coerceIn(0.4, 0.7)
+    return DayStress(Metric.of(score, confidenceTier(conf)), timeline, stressBandMinutes(timeline))
+}
+
+private fun personalDay(nn: List<Double>, times: List<Double>, baseline: StressBaseline): DayStress {
+    val readings = stressReadings(nn, times)
+    if (readings.isEmpty()) return DayStress(Metric.absent(AbsentReason.SIGNAL_TOO_NOISY), emptyList())
+    val resting = readings.filterNot(baseline::isExercise)
+    if (resting.isEmpty()) return DayStress(Metric.absent(AbsentReason.NOT_ENOUGH_DATA), emptyList())
+    val timeline = resting.map { StressPoint(Instant.ofEpochMilli(it.endMs), personalStressScore(it, baseline)) }
+    val score = median(timeline.map { it.score })!!
+    val conf = (0.5 + timeline.size / 60.0).coerceIn(0.5, 0.8)
     return DayStress(Metric.of(score, confidenceTier(conf)), timeline, stressBandMinutes(timeline))
 }
 
