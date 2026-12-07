@@ -115,6 +115,7 @@ import app.circlet.ui.more.AboutScreen
 import app.circlet.ui.more.DiagnosticsScreen
 import app.circlet.ui.more.MoreActions
 import app.circlet.ui.more.NotificationsScreen
+import app.circlet.ui.more.DeviceSettingsScreen
 import app.circlet.ui.more.MoreScreen
 import app.circlet.ui.more.PairScreen
 import app.circlet.ui.more.ProfileScreen
@@ -183,6 +184,7 @@ object Routes {
     const val HEALTH_MONITOR = "health/monitor"
     const val HEALTHSPAN = "health/healthspan"
     const val PROFILE = "more/profile"
+    const val DEVICE = "more/device"
     const val UNITS = "more/units"
     const val ABOUT = "more/about"
     const val PAIR = "more/pair"
@@ -421,7 +423,7 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                         },
                         onRetry = day::retry,
                         onProfile = { nav.navigate(Routes.PROFILE) },
-                        onStrap = { nav.select(Tab.MORE) },
+                        onStrap = { nav.navigate(Routes.DEVICE) },
                         onOpenActivity = { id -> nav.navigate(Routes.workout(id, state.date)) },
                         onOpenAllActivities = { nav.navigate(Routes.workouts(state.date)) },
                         live = liveWorkout,
@@ -502,7 +504,29 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                             breathe = { nav.navigate(Routes.BREATHE) },
                             diagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                             gallery =DebugHooks.gallery?.let { { nav.navigate(Routes.GALLERY) } },
+                            device = { nav.navigate(Routes.DEVICE) },
                         ),
+                    )
+                }
+                composable(Routes.DEVICE) {
+                    val more = moreViewModel(messenger)
+                    val strap by more.strapState.collectAsStateWithLifecycle()
+                    val settings by more.settings.collectAsStateWithLifecycle()
+                    val checks by more.checks.collectAsStateWithLifecycle()
+                    val busy by more.busy.collectAsStateWithLifecycle()
+                    DeviceSettingsScreen(
+                        strap, settings, checks, access, busy,
+                        MoreActions(
+                            sync = more::sync,
+                            buzz = more::buzz,
+                            find = more::find,
+                            rename = more::rename,
+                            forget = more::forget,
+                            setBroadcast = more::setBroadcast,
+                            setDoubleTap = { more.update(settings.copy(doubleTap = it)) },
+                            pair = { nav.navigate(Routes.PAIR) },
+                        ),
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable(Routes.PROFILE) {
