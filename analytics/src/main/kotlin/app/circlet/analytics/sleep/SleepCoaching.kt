@@ -3,6 +3,7 @@
 
 package app.circlet.analytics.sleep
 
+import kotlin.math.exp
 import app.circlet.analytics.foundations.OsMetric
 import app.circlet.analytics.foundations.Tier
 import app.circlet.analytics.foundations.round6
@@ -34,7 +35,13 @@ private val performanceInputs = listOf("sleep_sec", "need_sec")
 private val bedtimeInputs = listOf("sleep_need", "wake_time", "efficiency")
 private val wakeInputs = listOf("sleep_need", "bedtime", "efficiency")
 
-internal fun strainSleepBonus(dayStrain: Double): Double = (dayStrain.coerceIn(0.0, 21.0) / 21.0) * 45.0 * 60.0
+/**
+ * Extra sleep, in seconds, that a day's strain calls for: 1.7 / (1 + e^((17 − strain) / 3.5)) hours,
+ * the strain term of WHOOP's sleep need model (US 11,627,946, "Cycle-based sleep coaching").
+ * Little below strain 10, about half an hour at 14 and an hour and a quarter at 21.
+ */
+internal fun strainSleepBonus(dayStrain: Double): Double =
+    1.7 / (1.0 + exp((17.0 - dayStrain.coerceIn(0.0, 21.0)) / 3.5)) * 3600.0
 
 fun sleepNeed(
     baselineNeedSec: Double,

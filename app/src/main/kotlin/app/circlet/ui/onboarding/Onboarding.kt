@@ -245,7 +245,7 @@ fun ProfilePage(draft: ProfileDraft, unit: MassUnit, error: String?, onNext: () 
         "These set your heart rate zones and calorie estimates. They stay on this phone, are backed up if you connect Firebase, and you can change them later.",
         footer = { PrimaryButton("Continue", enabled = complete, onClick = onNext) },
     ) {
-        Card { ProfileFields(draft, unit, showMaxHeartRate = false) }
+        Card { ProfileFields(draft, unit, showOptional = false) }
         if (error != null) {
             Spacer(Modifier.height(12.dp))
             Text(error, style = body(13.sp, Palette.Warn))

@@ -155,4 +155,13 @@ class UiLogicTest {
         assertEquals(63.96, changed?.weightKg ?: 0.0, 0.01)
         assertNull(ProfileDraft("40", "168", "64", "90", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today))
     }
+
+    @Test
+    fun leanMassIsOptionalButMustBePlausible() {
+        val today = LocalDate.of(2026, 10, 10)
+        val base = FakeCirclet(SystemTimeSource).profile.value
+        assertNull(ProfileDraft("32", "168", "64", "", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today)?.leanMassPercent)
+        assertEquals(71.5, ProfileDraft("32", "168", "64", "", Sex.FEMALE, "71.5").toProfile(base, MassUnit.KILOGRAM, today)?.leanMassPercent ?: 0.0, 1e-9)
+        assertNull(ProfileDraft("32", "168", "64", "", Sex.FEMALE, "12").toProfile(base, MassUnit.KILOGRAM, today))
+    }
 }

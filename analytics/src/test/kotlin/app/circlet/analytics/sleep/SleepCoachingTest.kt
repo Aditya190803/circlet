@@ -9,7 +9,7 @@ import org.junit.Test
 /** sleepNeed, sleepPerformance, recommendedBedtime, recommendedWake. From coaching_test.dart. */
 class SleepCoachingTest {
     @Test
-    fun fullStrainAddsThe45MinuteBonus() {
+    fun fullStrainAddsWhoopsLogisticBonus() {
         val m = sleepNeed(
             baselineNeedSec = 28800.0,
             sleepDebtSec = 0.0,
@@ -19,7 +19,7 @@ class SleepCoachingTest {
         assertTrue(m.present)
         assertEquals(Tier.ESTIMATE, m.tier)
         assertEquals(0.6, m.confidence, 1e-9)
-        assertEquals(28800.0 + 2700.0, m.value!!.needSec, 1.0)
+        assertEquals(28800.0 + 1.7 / (1 + Math.exp(-4.0 / 3.5)) * 3600.0, m.value!!.needSec, 1.0)
     }
 
     @Test
@@ -30,7 +30,15 @@ class SleepCoachingTest {
             dayStrain = 10.5,
             napCreditSec = 1800.0,
         )
-        assertEquals(31950.0, m.value!!.needSec, 1e-6)
+        assertEquals(28800.0 + 3600.0 + 1.7 / (1 + Math.exp(6.5 / 3.5)) * 3600.0 - 1800.0, m.value!!.needSec, 1e-6)
+    }
+
+    @Test
+    fun strainBonusIsSmallBelowTenAndSteepAboveFourteen() {
+        assertEquals(12.0, strainSleepBonus(10.0) / 60, 1.0)
+        assertEquals(30.4, strainSleepBonus(14.0) / 60, 1.0)
+        assertEquals(77.3, strainSleepBonus(21.0) / 60, 1.0)
+        assertEquals(strainSleepBonus(21.0), strainSleepBonus(30.0), 1e-9)
     }
 
     @Test

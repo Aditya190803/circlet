@@ -62,7 +62,7 @@ fun ProfileScreen(
         DetailHeader("Profile", onBack = onBack)
         ScreenColumn {
             Card {
-                ProfileFields(draft, unit, showMaxHeartRate = true) { saved = false }
+                ProfileFields(draft, unit, showOptional = true) { saved = false }
             }
             Text(
                 "These set your heart rate zones, calories and strain. They stay on this phone and, if you connect Firebase, are backed up to your account.",

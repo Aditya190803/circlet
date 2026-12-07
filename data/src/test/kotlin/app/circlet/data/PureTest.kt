@@ -1,5 +1,8 @@
 package app.circlet.data
 
+import app.circlet.core.Profile
+import app.circlet.core.Sex
+import app.circlet.data.codec.ProfileCodec
 import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
@@ -59,6 +62,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PureTest {
+    @Test
+    fun profileKeepsLeanMassAndOlderProfilesReadWithoutIt() {
+        val profile = Profile(LocalDate.of(1996, 6, 1), null, Sex.MALE, 180.0, 78.0, null, emptyList(), leanMassPercent = 73.4)
+        assertEquals(profile, ProfileCodec.decode(ProfileCodec.encode(profile)))
+        val older = ProfileCodec.encode(profile.copy(leanMassPercent = null))
+        assertEquals(null, ProfileCodec.decode(older).leanMassPercent)
+    }
+
     private val zone = ZoneId.of("Asia/Kolkata")
     private val date = LocalDate.of(2026, 6, 15)
 

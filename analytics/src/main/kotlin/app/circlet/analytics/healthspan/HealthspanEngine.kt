@@ -48,7 +48,7 @@ object HealthspanEngine {
         val six = window(byDate, end, SIX_MONTHS)
         val thirty = window(byDate, end, THIRTY_DAYS)
         val tracked = six.count(::worn)
-        val contributors = if (chronological == null) emptyList() else contributors(six, thirty, chronological, profile.sex)
+        val contributors = if (chronological == null) emptyList() else contributors(six, thirty, chronological, profile)
         val ready = chronological != null && chronological >= 18.0 && tracked >= DAYS_NEEDED
         val age = if (ready) chronological!! + contributors.sumOf { it.years ?: 0.0 } else null
         return Healthspan(
@@ -73,7 +73,7 @@ object HealthspanEngine {
             val six = window(byDate, sunday, SIX_MONTHS)
             if (six.count(::worn) < DAYS_NEEDED) return@mapNotNull null
             val thirty = window(byDate, sunday, THIRTY_DAYS)
-            val years = contributors(six, thirty, chronological, profile.sex).sumOf { it.years ?: 0.0 }
+            val years = contributors(six, thirty, chronological, profile).sumOf { it.years ?: 0.0 }
             HealthspanPoint(sunday, chronological, chronological + years, pace(six, thirty, chronological, profile.sex))
         }
     }
@@ -81,15 +81,17 @@ object HealthspanEngine {
     private fun window(byDate: Map<LocalDate, DaySummary>, end: LocalDate, length: Int): List<DaySummary> =
         (length - 1 downTo 0).mapNotNull { byDate[end.minusDays(it.toLong())] }
 
-    private fun contributors(six: List<DaySummary>, thirty: List<DaySummary>, age: Double, sex: Sex): List<HealthspanContributor> =
+    /** Lean mass is one entered figure, so it stands for both windows. */
+    private fun contributors(six: List<DaySummary>, thirty: List<DaySummary>, age: Double, profile: Profile): List<HealthspanContributor> =
         HealthspanFactor.entries.map { factor ->
-            val sixMonth = mean(factor, six)
+            val entered = profile.leanMassPercent.takeIf { factor == HealthspanFactor.LEAN_BODY_MASS }
+            val sixMonth = entered ?: mean(factor, six)
             HealthspanContributor(
                 factor = factor,
                 sixMonth = sixMonth,
-                thirtyDay = mean(factor, thirty),
-                target = HealthspanCurves.target(factor, age, sex),
-                years = sixMonth?.let { HealthspanCurves.years(factor, it, age, sex) },
+                thirtyDay = entered ?: mean(factor, thirty),
+                target = HealthspanCurves.target(factor, age, profile.sex),
+                years = sixMonth?.let { HealthspanCurves.years(factor, it, age, profile.sex) },
                 lowerIsBetter = factor == HealthspanFactor.RESTING_HEART_RATE,
             )
         }
@@ -169,7 +171,7 @@ object HealthspanCurves {
         HealthspanFactor.STEPS -> if (age < 60) 8_000.0 else 5_600.0
         HealthspanFactor.VO2_MAX -> bySex(sex, vo2(VO2_FEMALE, age), vo2(VO2_MALE, age))
         HealthspanFactor.RESTING_HEART_RATE -> bySex(sex, 64.0, 60.0)
-        HealthspanFactor.LEAN_BODY_MASS -> null
+        HealthspanFactor.LEAN_BODY_MASS -> bySex(sex, byAge(age, 67.0, 62.0), byAge(age, 80.0, 75.0))
     }
 
     fun years(factor: HealthspanFactor, value: Double, age: Double, sex: Sex): Double? {
@@ -196,7 +198,9 @@ object HealthspanCurves {
             else -0.15 * (value - target).coerceAtMost(20.0)
             // Zhang 2016: 9% higher mortality per 10 bpm.
             HealthspanFactor.RESTING_HEART_RATE -> 0.117 * (value.coerceIn(40.0, 100.0) - target)
-            HealthspanFactor.LEAN_BODY_MASS -> null
+            // Jayedi 2022: 11% higher mortality per 10 points of body fat. Above the target, only a small reduction.
+            HealthspanFactor.LEAN_BODY_MASS -> if (value < target) ln(1.11) * (target - value.coerceAtLeast(40.0))
+            else -0.03 * (value - target).coerceAtMost(15.0)
         }
     }
 
@@ -206,7 +210,7 @@ object HealthspanCurves {
         return 10 * ln(hazard(minutes) / hazard(target))
     }
 
-    /** The paper lowers zone targets with age; this holds them until 40 and reaches the lower figure at 80. */
+    /** The paper lowers zone and lean-mass targets with age; this holds them until 40 and reaches the lower figure at 80. */
     private fun byAge(age: Double, young: Double, old: Double): Double =
         young + (old - young) * ((age - 40.0) / 40.0).coerceIn(0.0, 1.0)
 

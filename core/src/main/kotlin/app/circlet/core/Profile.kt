@@ -28,6 +28,7 @@ data class HeartRateZone(
  * [heightCm] is centimetres. [weightKg] is kilograms; the UI converts for display.
  * [maxHeartRateBpm] is an override in beats per minute. Null means "estimate it".
  * An empty [customZones] means the default reserve zones.
+ * [leanMassPercent] is lean mass as a percent of body weight, from a smart scale or a scan; null when not entered.
  */
 data class Profile(
     val birthDate: LocalDate?,
@@ -37,6 +38,7 @@ data class Profile(
     val weightKg: Double?,
     val maxHeartRateBpm: Int?,
     val customZones: List<HeartRateZone>,
+    val leanMassPercent: Double? = null,
 )
 
 /**
@@ -71,6 +73,9 @@ fun Profile.problems(): List<String> {
     }
     maxHeartRateBpm?.let { maxHr ->
         if (maxHr !in 120..230) problems += "max heart rate must be between 120 and 230 bpm"
+    }
+    leanMassPercent?.let { lean ->
+        if (lean !in 30.0..95.0) problems += "lean body mass must be between 30 and 95 percent"
     }
     if (customZones.isNotEmpty() && !zonesAreContiguous(customZones)) {
         problems += "custom zones must be five contiguous zones numbered 1 to 5"

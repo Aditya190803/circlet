@@ -13,8 +13,8 @@ android {
         applicationId = "app.circlet"
         minSdk = 31
         targetSdk = 35
-        versionCode = 47
-        versionName = "0.9.0"
+        versionCode = 48
+        versionName = "0.9.1"
     }
 
     buildTypes {

@@ -42,6 +42,17 @@ class HealthspanEngineTest {
         assertEquals(-0.5, years(HealthspanFactor.STEPS, 10_705.0), 0.1)
         assertEquals(-0.3, years(HealthspanFactor.VO2_MAX, 48.0), 0.1)
         assertEquals(0.7, years(HealthspanFactor.RESTING_HEART_RATE, 66.0), 0.1)
+        assertEquals(0.6, years(HealthspanFactor.LEAN_BODY_MASS, 73.4), 0.15)
+    }
+
+    @Test fun enteredLeanMassCountsInBothWindows() {
+        val days = (1..60).map { day(today.minusDays(it.toLong()), Habit()) }
+        val result = HealthspanEngine.compute(days, profile().copy(leanMassPercent = 70.0), today)
+        val lean = result.contributors.first { it.factor == HealthspanFactor.LEAN_BODY_MASS }
+        assertEquals(70.0, lean.sixMonth!!, 1e-9)
+        assertEquals(70.0, lean.thirtyDay!!, 1e-9)
+        assertEquals(result.chronologicalAge!! + lean.years!!, result.age!!, 0.05)
+        assertEquals(1.0, result.pace!!, 0.05)
     }
 
     @Test fun lookbackCoversTheOldestHistoryWeek() {

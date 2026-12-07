@@ -27,16 +27,18 @@ import kotlin.math.roundToInt
 private const val POUNDS_PER_KILOGRAM = 2.20462
 
 /** What the user has typed into the profile form, kept as text until it parses. */
-class ProfileDraft(age: String, height: String, weight: String, maxHeartRate: String, sex: Sex) {
+class ProfileDraft(age: String, height: String, weight: String, maxHeartRate: String, sex: Sex, leanMass: String = "") {
     var age by mutableStateOf(age)
     var height by mutableStateOf(height)
     var weight by mutableStateOf(weight)
     var maxHeartRate by mutableStateOf(maxHeartRate)
     var sex by mutableStateOf(sex)
+    var leanMass by mutableStateOf(leanMass)
 
     val parsedAge: Int? get() = age.toIntOrNull()?.takeIf { it in 10..100 }
     val parsedHeight: Double? get() = height.toDoubleOrNull()?.takeIf { it in 100.0..230.0 }
     val parsedMax: Int? get() = maxHeartRate.toIntOrNull()?.takeIf { it in 120..230 }
+    val parsedLeanMass: Double? get() = leanMass.toDoubleOrNull()?.takeIf { it in 30.0..95.0 }
 
     fun parsedWeightKg(unit: MassUnit): Double? {
         val typed = weight.toDoubleOrNull() ?: return null
@@ -53,6 +55,7 @@ class ProfileDraft(age: String, height: String, weight: String, maxHeartRate: St
         val centimetres = parsedHeight ?: return null
         val kilograms = parsedWeightKg(unit) ?: return null
         if (maxHeartRate.isNotBlank() && parsedMax == null) return null
+        if (leanMass.isNotBlank() && parsedLeanMass == null) return null
         val keepBirthDate = base.birthDate != null && base.ageOn(today) == years
         return base.copy(
             birthDate = if (keepBirthDate) base.birthDate else null,
@@ -61,13 +64,14 @@ class ProfileDraft(age: String, height: String, weight: String, maxHeartRate: St
             heightCm = centimetres,
             weightKg = kilograms,
             maxHeartRateBpm = parsedMax,
+            leanMassPercent = parsedLeanMass,
         )
     }
 
     companion object {
         val Saver = listSaver<ProfileDraft, String>(
-            save = { listOf(it.age, it.height, it.weight, it.maxHeartRate, it.sex.name) },
-            restore = { ProfileDraft(it[0], it[1], it[2], it[3], Sex.valueOf(it[4])) },
+            save = { listOf(it.age, it.height, it.weight, it.maxHeartRate, it.sex.name, it.leanMass) },
+            restore = { ProfileDraft(it[0], it[1], it[2], it[3], Sex.valueOf(it[4]), it[5]) },
         )
     }
 }
@@ -83,12 +87,13 @@ fun rememberProfileDraft(profile: Profile, unit: MassUnit, today: LocalDate): Pr
             weight = profile.weightKg?.let { if (unit == MassUnit.POUND) it * POUNDS_PER_KILOGRAM else it }?.trimmed().orEmpty(),
             maxHeartRate = profile.maxHeartRateBpm?.toString().orEmpty(),
             sex = profile.sex,
+            leanMass = profile.leanMassPercent?.trimmed().orEmpty(),
         )
     }
 
 /** The profile rows, to sit inside a card. [onEdit] fires on every change. */
 @Composable
-fun ProfileFields(draft: ProfileDraft, unit: MassUnit, showMaxHeartRate: Boolean, onEdit: () -> Unit = {}) {
+fun ProfileFields(draft: ProfileDraft, unit: MassUnit, showOptional: Boolean, onEdit: () -> Unit = {}) {
     val pounds = unit == MassUnit.POUND
     val ageWrong = draft.age.isNotEmpty() && draft.parsedAge == null
     Field("Age", draft.age, "Enter an age from 10 to 100".takeIf { ageWrong }, isError = ageWrong) {
@@ -111,7 +116,7 @@ fun ProfileFields(draft: ProfileDraft, unit: MassUnit, showMaxHeartRate: Boolean
         draft.weight = it
         onEdit()
     }
-    if (showMaxHeartRate) {
+    if (showOptional) {
         Divider()
         val wrong = draft.maxHeartRate.isNotBlank() && draft.parsedMax == null
         Field(
@@ -120,6 +125,16 @@ fun ProfileFields(draft: ProfileDraft, unit: MassUnit, showMaxHeartRate: Boolean
             isError = wrong,
         ) {
             draft.maxHeartRate = it
+            onEdit()
+        }
+        Divider()
+        val leanWrong = draft.leanMass.isNotBlank() && draft.parsedLeanMass == null
+        Field(
+            "Lean body mass (%)", draft.leanMass,
+            if (leanWrong) "Enter 30 to 95, or leave empty" else "Optional. From a smart scale or body scan. Used by Circlet Age.",
+            isError = leanWrong,
+        ) {
+            draft.leanMass = it
             onEdit()
         }
     }

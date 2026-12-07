@@ -294,7 +294,7 @@ private fun FactorRow(contributor: HealthspanContributor) {
                         }
                     } else {
                         Text(
-                            if (factor == HealthspanFactor.LEAN_BODY_MASS) "Circlet has no body-composition reading yet" else "Not enough data yet",
+                            if (factor == HealthspanFactor.LEAN_BODY_MASS) "Add it in Profile from a smart scale or body scan" else "Not enough data yet",
                             style = label(11.sp, Palette.Faint),
                             modifier = Modifier.padding(top = 10.dp),
                         )
