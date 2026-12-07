@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.circlet.core.Healthspan
 import app.circlet.core.LinkState
 import app.circlet.core.MetricKind
 import app.circlet.core.celsius
@@ -48,6 +49,7 @@ import app.circlet.ui.design.label
 import app.circlet.ui.design.number
 import app.circlet.ui.design.pressable
 import app.circlet.ui.state.DayUiState
+import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.valueOrNull
 
 /** The Health tab: last night's vitals at a glance, stress, heart rate, and the longer views. */
@@ -60,6 +62,9 @@ fun HealthScreen(
     onOpenRecap: () -> Unit,
     onOpenBreathe: () -> Unit,
     onOpenMetric: (MetricKind) -> Unit,
+    healthspan: Loadable<Healthspan> = Loadable.Loading,
+    onOpenHealthspan: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
 ) {
     val summary = state.day.valueOrNull
     Box(
@@ -70,6 +75,7 @@ fun HealthScreen(
         Column(Modifier.fillMaxSize()) {
             Text("HEALTH", style = caps(13.sp), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
             ScreenColumn {
+                HealthspanCard(healthspan, onOpenHealthspan, onOpenProfile)
                 Card("Health monitor", onClick = onOpenMonitor, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val list = summary?.let(::vitals).orEmpty()
                     Row(Modifier.fillMaxWidth()) {

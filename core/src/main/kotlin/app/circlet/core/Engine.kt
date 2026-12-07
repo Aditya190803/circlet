@@ -71,4 +71,7 @@ interface InsightEngine {
      * cannot be known from [history]. [history] is oldest first and may include today.
      */
     fun recommendedBedtime(history: List<DaySummary>, zone: ZoneId, now: Instant): Instant?
+
+    /** Circlet Age on [today] from the [HEALTHSPAN_LOOKBACK_DAYS] before it. [days] may have gaps. */
+    fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan
 }

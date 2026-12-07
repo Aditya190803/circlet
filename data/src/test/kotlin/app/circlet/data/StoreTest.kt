@@ -1,5 +1,6 @@
 package app.circlet.data
 
+import app.circlet.core.Healthspan
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -785,6 +786,8 @@ private class FakeDayEngine : DayEngine {
 }
 
 private class FakeInsights : InsightEngine {
+    override fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan = error("not used here")
+
     override fun trend(days: List<DaySummary>, metric: MetricKind): List<TrendPoint> = emptyList()
 
     override fun records(days: List<DaySummary>): List<PersonalRecord> = emptyList()

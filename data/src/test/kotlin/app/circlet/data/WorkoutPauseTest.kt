@@ -1,5 +1,7 @@
 package app.circlet.data
 
+import app.circlet.core.Healthspan
+import app.circlet.core.Profile
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -179,6 +181,8 @@ class WorkoutPauseTest {
 }
 
 internal class QuietInsights : InsightEngine {
+    override fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan = error("not used here")
+
     override fun trend(days: List<DaySummary>, metric: MetricKind): List<TrendPoint> = emptyList()
 
     override fun records(days: List<DaySummary>): List<PersonalRecord> = emptyList()

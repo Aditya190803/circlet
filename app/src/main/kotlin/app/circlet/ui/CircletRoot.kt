@@ -1,5 +1,7 @@
 package app.circlet.ui
 
+import app.circlet.ui.health.HealthspanScreen
+import app.circlet.ui.health.HealthspanViewModel
 import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -179,6 +181,7 @@ object Routes {
     const val RECOVERY = "recovery"
     const val STRAIN = "strain"
     const val HEALTH_MONITOR = "health/monitor"
+    const val HEALTHSPAN = "health/healthspan"
     const val PROFILE = "more/profile"
     const val UNITS = "more/units"
     const val ABOUT = "more/about"
@@ -433,6 +436,7 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                     )
                 }
                 composable(Tab.HEALTH.route) {
+                    val healthspan = containerViewModel { c, _ -> HealthspanViewModel(c.metrics) }
                     HealthScreen(
                         state,
                         onOpenMonitor = { nav.navigate(Routes.HEALTH_MONITOR) },
@@ -441,6 +445,17 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                         onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenBreathe = { nav.navigate(Routes.BREATHE) },
                         onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
+                        healthspan = healthspan.state.collectAsStateWithLifecycle().value,
+                        onOpenHealthspan = { nav.navigate(Routes.HEALTHSPAN) },
+                        onOpenProfile = { nav.navigate(Routes.PROFILE) },
+                    )
+                }
+                composable(Routes.HEALTHSPAN) {
+                    val healthspan = containerViewModel { c, _ -> HealthspanViewModel(c.metrics) }
+                    HealthspanScreen(
+                        healthspan.state.collectAsStateWithLifecycle().value,
+                        onBack = { nav.popBackStack() },
+                        onOpenProfile = { nav.navigate(Routes.PROFILE) },
                     )
                 }
                 composable(Routes.HEALTH_MONITOR) {

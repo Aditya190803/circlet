@@ -137,6 +137,9 @@ interface MetricsRepository {
     /** [weekStart] is the Monday that opens the week. The result covers seven days from that date. */
     suspend fun weeklyRecap(weekStart: LocalDate): Outcome<WeeklyRecap>
 
+    /** Circlet Age and Pace of Aging as of today. A backend without the history to compute it says so. */
+    suspend fun healthspan(): Outcome<Healthspan> = Outcome.Err(CoreError.Invalid("Healthspan needs stored history"))
+
     fun observeSpotChecks(date: LocalDate): Flow<List<HrvSpotCheck>>
 
     /** The user's correction for [date]'s night, or null when there is none. */

@@ -3,6 +3,8 @@ package app.circlet.data.repo
 import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
 import app.circlet.core.CoreError
 import app.circlet.core.DaySummary
+import app.circlet.core.Healthspan
+import app.circlet.core.HEALTHSPAN_LOOKBACK_DAYS
 import app.circlet.core.HrvSpotCheck
 import app.circlet.core.MetricKind
 import app.circlet.core.MetricsRepository
@@ -14,7 +16,9 @@ import app.circlet.core.TrendPoint
 import app.circlet.core.TrendRange
 import app.circlet.core.WeeklyRecap
 import app.circlet.core.rejectedSleepWindow
+import app.circlet.data.codec.ProfileCodec
 import app.circlet.data.codec.SpotCodec
+import app.circlet.data.codec.defaultProfile
 import app.circlet.data.pipeline.RecomputePipeline
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -81,6 +85,14 @@ internal class MetricsRepositoryImpl(
             settle()
             Outcome.Ok(store.insightEngine.weeklyRecap(weekStart, loadRange(weekStart, weekStart.plusDays(6))))
         }
+    }
+
+    override suspend fun healthspan(): Outcome<Healthspan> = storage {
+        val today = store.time.now().atZone(store.time.zone()).toLocalDate()
+        settle()
+        val profile = store.io { store.database.profile().get()?.let { ProfileCodec.decode(it.payload) } } ?: defaultProfile()
+        val days = loadRange(today.minusDays(HEALTHSPAN_LOOKBACK_DAYS.toLong()), today.minusDays(1))
+        Outcome.Ok(store.insightEngine.healthspan(days, profile, today))
     }
 
     override fun observeSpotChecks(date: LocalDate): Flow<List<HrvSpotCheck>> = store.generation.flatMapLatest {

@@ -1,5 +1,8 @@
 package app.circlet.analytics.insight
 
+import app.circlet.analytics.healthspan.HealthspanEngine
+import app.circlet.core.Healthspan
+import app.circlet.core.Profile
 import app.circlet.analytics.support.median
 import app.circlet.core.DaySummary
 import app.circlet.core.InsightEngine
@@ -65,4 +68,7 @@ class CircletInsight : InsightEngine {
         val wakeDate = if (nowMin >= wakeMinute) localNow.toLocalDate().plusDays(1) else localNow.toLocalDate()
         return app.circlet.analytics.insight.recommendedBedtime(need, efficiency, zone, wakeDate, wakeMinute)
     }
+
+    override fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan =
+        HealthspanEngine.compute(days, profile, today)
 }
