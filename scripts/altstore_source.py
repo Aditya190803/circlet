@@ -19,9 +19,9 @@ BUNDLE_IDENTIFIER = "app.circlet"
 DEVELOPER_NAME = "Aditya190803"
 APP_SUBTITLE = "Local WHOOP 4.0 & 5.0 companion"
 APP_DESCRIPTION = (
-    "Circlet connects directly to your WHOOP 4.0 or WHOOP 5.0 / MG strap over "
-    "Bluetooth LE, stores everything on your phone, and computes sleep, recovery, "
-    "and strain locally with no account or subscription."
+    "Preview: Circlet for iPhone is being ported from Android. This build shows a "
+    "placeholder screen; connecting your WHOOP 4.0 or 5.0 / MG strap and the sleep, "
+    "recovery and strain screens arrive in later updates through this source."
 )
 ICON_URL = (
     f"https://raw.githubusercontent.com/{REPO}/master/"

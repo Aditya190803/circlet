@@ -60,11 +60,11 @@ Skin temperature and reference ranges. Both are computed by the day pipeline and
 
 The iPhone app is currently a placeholder screen (`:ioskit` Compose Multiplatform static framework hosted in `iosApp/`) while the shared modules and UI are ported in later stages.
 
-GitHub Actions (`.github/workflows/ios.yml`) builds an unsigned `Circlet-<version>.ipa` and an AltStore v2 source manifest (`altstore-source.json`) on macOS whenever a GitHub release is published (or via manual `workflow_dispatch`), and attaches both to the release.
+GitHub Actions (`.github/workflows/ios.yml`) builds an unsigned `Circlet-<version>.ipa` and an AltStore v2 source manifest (`altstore-source.json`) on macOS whenever a GitHub release is published (or via manual `workflow_dispatch`), and attaches the IPA to that release. Once the IPA is uploaded it replaces `altstore-source.json` on the fixed `altstore` pre-release, so the feed URL never changes and never points at a missing build.
 
 To install on an iPhone without a Mac:
 1. Install AltServer on your Windows PC and AltStore on your iPhone.
 2. In AltStore, open **Sources** -> **+** and add:
-   `https://github.com/Aditya190803/circlet/releases/latest/download/altstore-source.json`
+   `https://github.com/Aditya190803/circlet/releases/download/altstore/altstore-source.json`
 3. Install **Circlet** from the source. AltStore re-signs the unsigned IPA with your Apple ID.
 4. With a free Apple ID, sideloaded apps expire after 7 days. Keep AltServer running on the PC (same Wi-Fi or USB) and AltStore refreshes the signature automatically (or tap **Refresh All**).

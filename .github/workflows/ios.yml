@@ -16,15 +16,15 @@ permissions:
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    # The AltStore feed lives on its own pre-release; only version tags build an app.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: xcode-27
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Resolve release metadata
+      - name: Resolve release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.tag }}
@@ -33,28 +33,55 @@ jobs:
           if [ "$EVENT_NAME" = "release" ]; then
             TAG="$EVENT_TAG"
           elif [ -z "$INPUT_TAG" ] || [ "$INPUT_TAG" = "latest" ]; then
-            TAG=$(gh release view -R "${{ github.repository }}" --json tagName -q .tagName)
+            TAG=$(gh release view -R "$REPO" --json tagName -q .tagName)
           else
             TAG="$INPUT_TAG"
           fi
-
-          VERSION_NAME=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          VERSION_CODE=$(sed -n 's/^ *versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts)
-          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
-            echo "Could not read versionName/versionCode from app/build.gradle.kts" >&2
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Refusing tag '$TAG': expected vX.Y.Z" >&2
             exit 1
           fi
-
-          PUBLISHED_AT=$(gh release view "$TAG" -R "${{ github.repository }}" --json publishedAt -q .publishedAt)
-          gh release view "$TAG" -R "${{ github.repository }}" --json body -q .body > "${RUNNER_TEMP}/release-notes.txt"
-
+          PUBLISHED_AT=$(gh release view "$TAG" -R "$REPO" --json publishedAt -q .publishedAt)
+          gh release view "$TAG" -R "$REPO" --json body -q .body > "$RUNNER_TEMP/release-notes.txt"
           {
             echo "tag=$TAG"
+            echo "published_at=$PUBLISHED_AT"
+          } >> "$GITHUB_OUTPUT"
+
+      # Build exactly the commit the release was tagged at, whichever way the workflow started.
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+
+      - name: Read and check the version
+        id: version
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ ! -f iosApp/project.yml ]; then
+            echo "$TAG predates the iPhone app; nothing to build." >&2
+            exit 1
+          fi
+          VERSION_NAME=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          VERSION_CODE=$(sed -n 's/^ *versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts)
+          if [ "v$VERSION_NAME" != "$TAG" ] || [ -z "$VERSION_CODE" ]; then
+            echo "Tag $TAG does not match versionName '$VERSION_NAME' (code '$VERSION_CODE')" >&2
+            exit 1
+          fi
+          {
             echo "version_name=$VERSION_NAME"
             echo "version_code=$VERSION_CODE"
-            echo "published_at=$PUBLISHED_AT"
-            echo "ipa_name=Circlet-${VERSION_NAME}.ipa"
+            echo "ipa_name=Circlet-$VERSION_NAME.ipa"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Select Xcode 27
+        run: |
+          set -euo pipefail
+          XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -93,6 +120,8 @@ jobs:
       - name: Archive unsigned iOS app
         env:
           CIRCLET_SKIP_GRADLE: "1"
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           set -euo pipefail
           xcodebuild \
@@ -100,55 +129,68 @@ jobs:
             -scheme Circlet \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "${RUNNER_TEMP}/Circlet.xcarchive" \
+            -archivePath "$RUNNER_TEMP/Circlet.xcarchive" \
             CIRCLET_SKIP_GRADLE=1 \
-            MARKETING_VERSION="${{ steps.release.outputs.version_name }}" \
-            CURRENT_PROJECT_VERSION="${{ steps.release.outputs.version_code }}" \
+            MARKETING_VERSION="$VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$VERSION_CODE" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             archive
 
       - name: Package unsigned IPA
+        env:
+          IPA_NAME: ${{ steps.version.outputs.ipa_name }}
         run: |
           set -euo pipefail
-          APP_PATH="${RUNNER_TEMP}/Circlet.xcarchive/Products/Applications/Circlet.app"
+          APP_PATH="$RUNNER_TEMP/Circlet.xcarchive/Products/Applications/Circlet.app"
           if [ ! -d "$APP_PATH" ]; then
             echo "Expected app bundle not found at $APP_PATH" >&2
             exit 1
           fi
-          STAGE_DIR="${RUNNER_TEMP}/ipa-stage"
+          STAGE_DIR="$RUNNER_TEMP/ipa-stage"
           rm -rf "$STAGE_DIR"
           mkdir -p "$STAGE_DIR/Payload"
           cp -R "$APP_PATH" "$STAGE_DIR/Payload/Circlet.app"
-          IPA_PATH="${RUNNER_TEMP}/${{ steps.release.outputs.ipa_name }}"
-          (cd "$STAGE_DIR" && zip -r -y "$IPA_PATH" Payload)
+          (cd "$STAGE_DIR" && zip -r -y "$RUNNER_TEMP/$IPA_NAME" Payload)
 
       - name: Generate AltStore source
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+          IPA_NAME: ${{ steps.version.outputs.ipa_name }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.release.outputs.tag }}"
-          IPA_NAME="${{ steps.release.outputs.ipa_name }}"
-          IPA_PATH="${RUNNER_TEMP}/${IPA_NAME}"
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${IPA_NAME}"
           python3 scripts/altstore_source.py \
-            --version "${{ steps.release.outputs.version_name }}" \
-            --build-version "${{ steps.release.outputs.version_code }}" \
-            --date "${{ steps.release.outputs.published_at }}" \
-            --download-url "$DOWNLOAD_URL" \
-            --ipa "$IPA_PATH" \
-            --release-notes-file "${RUNNER_TEMP}/release-notes.txt" \
-            --output "${RUNNER_TEMP}/altstore-source.json"
+            --version "$VERSION_NAME" \
+            --build-version "$VERSION_CODE" \
+            --date "$PUBLISHED_AT" \
+            --download-url "https://github.com/$REPO/releases/download/$TAG/$IPA_NAME" \
+            --ipa "$RUNNER_TEMP/$IPA_NAME" \
+            --release-notes-file "$RUNNER_TEMP/release-notes.txt" \
+            --output "$RUNNER_TEMP/altstore-source.json"
 
-      - name: Upload IPA and AltStore source to GitHub Release
+      - name: Attach the IPA to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+          IPA_NAME: ${{ steps.version.outputs.ipa_name }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/$IPA_NAME" -R "$REPO" --clobber
+
+      # The feed URL never changes and only moves once the IPA it points at exists.
+      # A pre-release is never "latest", so the Android updater ignores it.
+      - name: Publish the AltStore feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.release.outputs.tag }}"
-          IPA_PATH="${RUNNER_TEMP}/${{ steps.release.outputs.ipa_name }}"
-          gh release upload "$TAG" \
-            "$IPA_PATH" \
-            "${RUNNER_TEMP}/altstore-source.json" \
-            -R "${{ github.repository }}" \
-            --clobber
+          if ! gh release view altstore -R "$REPO" >/dev/null 2>&1; then
+            gh release create altstore -R "$REPO" --prerelease --title "AltStore source" \
+              --notes "The AltStore feed for Circlet on iPhone. Add https://github.com/$REPO/releases/download/altstore/altstore-source.json in AltStore."
+          fi
+          gh release upload altstore "$RUNNER_TEMP/altstore-source.json" -R "$REPO" --clobber
