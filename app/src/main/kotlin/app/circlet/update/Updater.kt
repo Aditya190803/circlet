@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.provider.Settings
 import app.circlet.BuildConfig
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -30,6 +32,8 @@ class Updater private constructor(private val context: Context) {
         data object Checking : State
         data class UpToDate(val checkedAt: Instant) : State
         data class Available(val release: Release) : State
+        /** Android has not yet been told to allow installs from Circlet. */
+        data class NeedsPermission(val release: Release) : State
         data class Downloading(val release: Release, val fraction: Float?) : State
         data class Installing(val release: Release) : State
         data class Failed(val message: String, val release: Release?) : State
@@ -97,15 +101,31 @@ class Updater private constructor(private val context: Context) {
     fun install(release: Release) {
         if (job?.isActive == true) return
         _prompt.value = null
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            _state.value = State.NeedsPermission(release)
+            return
+        }
         job = scope.launch {
             _state.value = State.Downloading(release, null)
             _state.value = try {
                 commit(release)
                 State.Installing(release)
+            } catch (failed: UpdateFailure) {
+                State.Failed(failed.message.orEmpty(), release)
             } catch (failed: IOException) {
-                State.Failed(failed.message ?: "The download stopped. Try again on a steadier connection.", release)
+                State.Failed("The download stopped. Try again on a steadier connection.", release)
             }
         }
+    }
+
+    /** Android's page for allowing installs from Circlet. */
+    fun permissionSettings(): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+
+    /** Carries on with the update once the user is back from [permissionSettings] having allowed it. */
+    fun resumeAfterPermission() {
+        val waiting = state.value as? State.NeedsPermission ?: return
+        if (context.packageManager.canRequestPackageInstalls()) install(waiting.release)
     }
 
     /** Called by [InstallResultReceiver] with the installer's verdict. */
@@ -147,7 +167,7 @@ class Updater private constructor(private val context: Context) {
         try {
             val connection = open(release.apkUrl)
             try {
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("The download failed (${connection.responseCode}).")
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) throw UpdateFailure("GitHub didn't send the update (${connection.responseCode}). Try again later.")
                 val total = connection.contentLengthLong.takeIf { it > 0 } ?: release.apkBytes.takeIf { it > 0 }
                 val digest = MessageDigest.getInstance("SHA-256")
                 session.openWrite("circlet.apk", 0, total ?: -1).use { out ->
@@ -166,7 +186,7 @@ class Updater private constructor(private val context: Context) {
                     session.fsync(out)
                 }
                 val hash = digest.digest().joinToString("") { "%02x".format(it) }
-                if (release.sha256 != null && hash != release.sha256) throw IOException("The download was damaged on the way. Try again.")
+                if (release.sha256 != null && hash != release.sha256) throw UpdateFailure("The download was damaged on the way. Try again.")
             } finally {
                 connection.disconnect()
             }
@@ -192,6 +212,9 @@ class Updater private constructor(private val context: Context) {
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Circlet-Android")
         }
+
+    /** A failure whose message is written for the user. */
+    private class UpdateFailure(message: String) : IOException(message)
 
     companion object {
         private const val KEY_AUTOMATIC = "automatic"

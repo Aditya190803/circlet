@@ -33,6 +33,7 @@ import app.circlet.update.Updater.State
 /** The More row's second line. */
 fun updateSummary(installed: String, state: State): String = when (state) {
     is State.Available -> "Version $installed · ${state.release.version} is ready to install"
+    is State.NeedsPermission -> "Version $installed · ${state.release.version} is ready to install"
     is State.Downloading, is State.Installing -> "Version $installed · updating"
     else -> "Version $installed"
 }
@@ -46,6 +47,7 @@ fun UpdatesScreen(
     onCheck: () -> Unit,
     onInstall: (Release) -> Unit,
     onAutomatic: (Boolean) -> Unit,
+    onAllow: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -55,6 +57,7 @@ fun UpdatesScreen(
                 StatRow("Installed", installed)
                 val latest = when (state) {
                     is State.Available -> state.release.version
+                    is State.NeedsPermission -> state.release.version
                     is State.Downloading -> state.release.version
                     is State.Installing -> state.release.version
                     is State.UpToDate -> installed
@@ -64,7 +67,7 @@ fun UpdatesScreen(
                 Spacer(Modifier.height(12.dp))
                 when {
                     !supported -> Text("This is a test build. Updates are only offered in the release build.", style = body(14.sp, Palette.Dim))
-                    else -> UpdateStatus(state, onCheck, onInstall)
+                    else -> UpdateStatus(state, onCheck, onInstall, onAllow)
                 }
             }
             if (supported) {
@@ -88,7 +91,7 @@ fun UpdatesScreen(
 }
 
 @Composable
-private fun UpdateStatus(state: State, onCheck: () -> Unit, onInstall: (Release) -> Unit) {
+private fun UpdateStatus(state: State, onCheck: () -> Unit, onInstall: (Release) -> Unit, onAllow: () -> Unit) {
     val format = LocalTimeFormat.current
     when (state) {
         State.Idle -> SecondaryButton("Check for updates", onClick = onCheck)
@@ -103,9 +106,14 @@ private fun UpdateStatus(state: State, onCheck: () -> Unit, onInstall: (Release)
             Spacer(Modifier.height(12.dp))
             PrimaryButton("Update to ${state.release.version}") { onInstall(state.release) }
         }
+        is State.NeedsPermission -> {
+            Text("Android needs your OK once before Circlet can install updates. Turn on \"Allow from this source\", then come back and the update carries on.", style = body(14.sp, Palette.Dim))
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton("Allow updates from Circlet", onClick = onAllow)
+        }
         is State.Downloading -> PrimaryButton(state.fraction?.let { "Downloading ${(it * 100).toInt()}%" } ?: "Downloading", loading = true) {}
         is State.Installing -> {
-            Text("Confirm the install on Android's screen. The first time, Android asks you to allow updates from Circlet.", style = body(14.sp, Palette.Dim))
+            Text("Confirm the install on Android's screen.", style = body(14.sp, Palette.Dim))
             Spacer(Modifier.height(10.dp))
             SecondaryButton("Start again") { onInstall(state.release) }
         }

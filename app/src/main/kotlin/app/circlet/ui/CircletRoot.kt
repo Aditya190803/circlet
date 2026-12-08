@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -591,11 +592,16 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                 composable(Routes.DIAGNOSTICS) { DiagnosticsScreen { nav.popBackStack() } }
                 composable(Routes.UPDATES) {
                     val automatic by updater.automatic.collectAsStateWithLifecycle()
+                    LifecycleResumeEffect(updater) {
+                        updater.resumeAfterPermission()
+                        onPauseOrDispose {}
+                    }
                     UpdatesScreen(
                         updater.installed, updater.supported, updateState, automatic,
                         onCheck = { updater.check() },
                         onInstall = updater::install,
                         onAutomatic = updater::setAutomatic,
+                        onAllow = { runCatching { context.startActivity(updater.permissionSettings()) } },
                         onBack = { nav.popBackStack() },
                     )
                 }
