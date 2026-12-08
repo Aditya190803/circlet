@@ -1,18 +1,20 @@
 // Ported from OpenStrap protocol/lib/src/band.dart — BandProfile, GattProfile.
 package app.circlet.protocol
 
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
+@OptIn(ExperimentalUuidApi::class)
 enum class BandProfile(val headerLength: Int, val sizeOffset: Int, prefix: String, suffix: String) {
     Gen4(4, 1, "6108", "8d6d-82b8-614a-1c8cb0f8dcc6"),
     Gen5(8, 2, "fd4b", "cce1-4033-93ce-002d5875f58a"),
     ;
 
-    val service: UUID = UUID.fromString("${prefix}0001-$suffix")
-    val commandTo: UUID = UUID.fromString("${prefix}0002-$suffix")
-    val commandFrom: UUID = UUID.fromString("${prefix}0003-$suffix")
-    val events: UUID = UUID.fromString("${prefix}0004-$suffix")
-    val data: UUID = UUID.fromString("${prefix}0005-$suffix")
+    val service: Uuid = Uuid.parse("${prefix}0001-$suffix")
+    val commandTo: Uuid = Uuid.parse("${prefix}0002-$suffix")
+    val commandFrom: Uuid = Uuid.parse("${prefix}0003-$suffix")
+    val events: Uuid = Uuid.parse("${prefix}0004-$suffix")
+    val data: Uuid = Uuid.parse("${prefix}0005-$suffix")
 
     internal fun header(declared: Int): ByteArray = ByteArray(headerLength).also { out ->
         out[0] = 0xAA.toByte()
@@ -36,6 +38,6 @@ enum class BandProfile(val headerLength: Int, val sizeOffset: Int, prefix: Strin
     }
 
     companion object {
-        fun fromService(uuid: UUID): BandProfile? = entries.firstOrNull { it.service == uuid }
+        fun fromService(uuid: Uuid): BandProfile? = entries.firstOrNull { it.service == uuid }
     }
 }

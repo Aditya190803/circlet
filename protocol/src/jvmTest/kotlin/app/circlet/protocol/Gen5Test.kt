@@ -4,7 +4,8 @@ package app.circlet.protocol
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -20,9 +21,10 @@ class Gen5Test {
             commands.historyAck(0, bytes("41b6010010000000")))
     }
 
+    @OptIn(ExperimentalUuidApi::class)
     @Test fun uuidsAndLegacyDefault() {
-        assertEquals(profile, BandProfile.fromService(UUID.fromString("fd4b0001-cce1-4033-93ce-002d5875f58a")))
-        assertNull(BandProfile.fromService(UUID.randomUUID()))
+        assertEquals(profile, BandProfile.fromService(Uuid.parse("fd4b0001-cce1-4033-93ce-002d5875f58a")))
+        assertNull(BandProfile.fromService(Uuid.random()))
         assertEquals("fd4b0002-cce1-4033-93ce-002d5875f58a", profile.commandTo.toString())
         assertEquals("fd4b0003-cce1-4033-93ce-002d5875f58a", profile.commandFrom.toString())
         assertEquals("fd4b0004-cce1-4033-93ce-002d5875f58a", profile.events.toString())

@@ -22,7 +22,7 @@ fun gen5Hello(body: ByteArray): Gen5Hello? {
     if (body.size < 104) return null
     val serialBytes = body.copyOfRange(14, 25).takeWhile { it != 0.toByte() }
     val serial = if (serialBytes.all { (it.toInt() and 255) in 0x20..0x7E }) {
-        serialBytes.toByteArray().toString(Charsets.US_ASCII)
+        CharArray(serialBytes.size) { (serialBytes[it].toInt() and 0xFF).toChar() }.concatToString()
     } else ""
     return Gen5Hello(
         revision = u8(body, 0),

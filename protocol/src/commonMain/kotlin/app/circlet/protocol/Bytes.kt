@@ -41,7 +41,7 @@ internal fun hex(b: ByteArray): String {
         out[i * 2] = digits[v ushr 4]
         out[i * 2 + 1] = digits[v and 0x0F]
     }
-    return String(out)
+    return out.concatToString()
 }
 
 /**

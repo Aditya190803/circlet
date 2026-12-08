@@ -35,11 +35,21 @@ internal fun crc8(b0: Int, b1: Int): Int {
     return crc
 }
 
+private val CRC32_TABLE = IntArray(256) { index ->
+    var c = index
+    repeat(8) {
+        c = if ((c and 1) != 0) (c ushr 1) xor 0xEDB88320.toInt() else c ushr 1
+    }
+    c
+}
+
 /** zlib/IEEE CRC-32 over the padded inner. */
 internal fun crc32(data: ByteArray): Long {
-    val crc = java.util.zip.CRC32()
-    crc.update(data)
-    return crc.value
+    var crc = -1
+    for (b in data) {
+        crc = (crc ushr 8) xor CRC32_TABLE[(crc xor (b.toInt() and 0xFF)) and 0xFF]
+    }
+    return (crc.inv()).toLong() and 0xFFFF_FFFFL
 }
 
 internal fun crc16Modbus(data: ByteArray): Int {
