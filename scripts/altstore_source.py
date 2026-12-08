@@ -13,11 +13,11 @@ from typing import Any
 REPO = "Aditya190803/circlet"
 SOURCE_NAME = "Circlet"
 SOURCE_IDENTIFIER = "app.circlet.source"
-SOURCE_SUBTITLE = "Local WHOOP 4.0 and 5.0 companion with no account or cloud."
+SOURCE_SUBTITLE = "Preview of Circlet for iPhone, a local WHOOP companion."
 APP_NAME = "Circlet"
 BUNDLE_IDENTIFIER = "app.circlet"
 DEVELOPER_NAME = "Aditya190803"
-APP_SUBTITLE = "Local WHOOP 4.0 & 5.0 companion"
+APP_SUBTITLE = "iPhone preview, strap support coming"
 APP_DESCRIPTION = (
     "Preview: Circlet for iPhone is being ported from Android. This build shows a "
     "placeholder screen; connecting your WHOOP 4.0 or 5.0 / MG strap and the sleep, "
