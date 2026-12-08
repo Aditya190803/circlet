@@ -23,8 +23,6 @@ internal class IosHost(
 
     override fun notify(state: StrapState) = Unit
 
-    internal fun pairedIdentifier(): String? = defaults.stringForKey(KEY_PAIRED_IDENTIFIER)
-
     private companion object {
         const val KEY_PAIRED_IDENTIFIER = "circlet_strap.paired_peripheral_id"
     }

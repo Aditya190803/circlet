@@ -1,10 +1,10 @@
 package app.circlet.strap.notify
 
 import app.circlet.core.StrapState
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LowBatteryAlertPolicyTest {
     private fun step(armed: Boolean, percent: Double?, charging: Boolean? = false, enabled: Boolean = true, quiet: Boolean = false) =
