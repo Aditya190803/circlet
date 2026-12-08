@@ -11,8 +11,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.time.Duration
-import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +19,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /**
  * Finds newer releases on GitHub and installs them over this app with Android's package installer.
@@ -64,10 +65,10 @@ class Updater private constructor(private val context: Context) {
     }
 
     /** Checks at most once a day, and only when automatic checks are on. */
-    fun checkIfDue(now: Instant = Instant.now()) {
+    fun checkIfDue(now: Instant = Clock.System.now()) {
         if (!supported || !_automatic.value) return
-        val last = Instant.ofEpochMilli(prefs.getLong(KEY_LAST_CHECK, 0))
-        if (Duration.between(last, now) < CHECK_EVERY) return
+        val last = Instant.fromEpochMilliseconds(prefs.getLong(KEY_LAST_CHECK, 0))
+        if (now - last < CHECK_EVERY) return
         check(fromUser = false)
     }
 
@@ -82,7 +83,7 @@ class Updater private constructor(private val context: Context) {
                     if (!fromUser && prefs.getString(KEY_DISMISSED, null) != release.version) _prompt.value = release
                     State.Available(release)
                 } else {
-                    State.UpToDate(Instant.now())
+                    State.UpToDate(Clock.System.now())
                 }
             } catch (failed: IOException) {
                 if (fromUser) State.Failed("Couldn't reach GitHub. Check your connection and try again.", null) else State.Idle
@@ -132,7 +133,7 @@ class Updater private constructor(private val context: Context) {
     internal fun onInstallResult(status: Int, detail: String?) {
         val release = (state.value as? State.Installing)?.release
         _state.value = when (status) {
-            PackageInstaller.STATUS_SUCCESS -> State.UpToDate(Instant.now())
+            PackageInstaller.STATUS_SUCCESS -> State.UpToDate(Clock.System.now())
             PackageInstaller.STATUS_FAILURE_ABORTED -> release?.let { State.Available(it) } ?: State.Idle
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, PackageInstaller.STATUS_FAILURE_CONFLICT ->
                 State.Failed("Android refused the update because it is signed differently from the app you have. Install it by hand from GitHub.", release)
@@ -220,7 +221,7 @@ class Updater private constructor(private val context: Context) {
         private const val KEY_AUTOMATIC = "automatic"
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_DISMISSED = "dismissed_version"
-        private val CHECK_EVERY: Duration = Duration.ofHours(20)
+        private val CHECK_EVERY = 20.hours
 
         @Volatile private var instance: Updater? = null
 
