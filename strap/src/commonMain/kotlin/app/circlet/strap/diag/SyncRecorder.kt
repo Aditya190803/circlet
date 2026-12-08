@@ -17,7 +17,8 @@ internal interface SyncRecorder {
     fun samples(count: Int)
 
     /** An exception was caught and not rethrown. Only its class name is kept. */
-    fun swallowed(where: String, failure: Throwable) = log("swallowed where=$where type=${failure.javaClass.simpleName}")
+    fun swallowed(where: String, failure: Throwable) =
+        log("swallowed where=$where type=${failure::class.simpleName ?: "Throwable"}")
 
     object None : SyncRecorder {
         override fun log(message: String) = Unit
@@ -32,10 +33,16 @@ internal interface CounterStore {
     fun add(key: String, delta: Long)
 }
 
+/** Persistent append-only diagnostic line store. */
+internal interface LogStore {
+    fun append(line: String)
+    fun lines(): List<String>
+}
+
 /** Counters in [store], lines in [log]. Every line starts with a UTC timestamp. */
 internal class StoredSyncDiagnostics(
     private val store: CounterStore,
-    private val log: RotatingLog,
+    private val log: LogStore,
     private val now: () -> Instant = { Clock.System.now() },
 ) : SyncRecorder, SyncDiagnostics {
     override fun log(message: String) = log.append("${now()} $message")

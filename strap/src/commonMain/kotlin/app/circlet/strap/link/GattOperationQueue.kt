@@ -28,7 +28,7 @@ class GattOperationQueue(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Throwable) {
-            QueueOutcome.Failed(failed.message ?: failed.javaClass.simpleName)
+            QueueOutcome.Failed(failed.message ?: failed::class.simpleName ?: "Throwable")
         }
     }
 }

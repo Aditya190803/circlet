@@ -17,8 +17,11 @@ import app.circlet.core.WorkoutStore
 import app.circlet.core.ZoneBuzzPolicy
 import app.circlet.core.ZoneMinutes
 import app.circlet.core.rejectedActivityWindow
-import java.util.UUID
+import app.circlet.strap.createPlatformLock
+import app.circlet.strap.withLock
 import kotlin.math.roundToInt
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -41,7 +44,7 @@ internal class StrapWorkouts(
     private val liveState = MutableStateFlow<LiveWorkout?>(null)
     private val beats = ArrayList<Int>()
     private val gate = Mutex()
-    private val heartLock = Any()
+    private val heartLock = createPlatformLock()
 
     override val live: StateFlow<LiveWorkout?> = liveState
 
@@ -65,7 +68,7 @@ internal class StrapWorkouts(
                 averageHeartRateBpm = null,
                 maxHeartRateBpm = null,
             )
-            synchronized(heartLock) {
+            heartLock.withLock {
                 beats.clear()
                 buzzState = ZoneBuzzState()
                 liveState.value = workout
@@ -82,8 +85,8 @@ internal class StrapWorkouts(
         val saved = store.currentLive() ?: return
         if (!gate.tryLock()) return
         try {
-            synchronized(heartLock) {
-                if (liveState.value != null) return@synchronized
+            heartLock.withLock {
+                if (liveState.value != null) return@withLock
                 beats.clear()
                 buzzState = ZoneBuzzState()
                 beats.addAll(saved.beats)
@@ -102,7 +105,7 @@ internal class StrapWorkouts(
     override suspend fun pause(): Outcome<Unit> {
         if (!gate.tryLock()) return busy()
         try {
-            val saved = synchronized(heartLock) {
+            val saved = heartLock.withLock {
                 val session = liveState.value ?: return invalid("no workout is running")
                 if (session.paused) return invalid("workout is already paused")
                 val paused = session.copy(pausedAt = time.now())
@@ -119,7 +122,7 @@ internal class StrapWorkouts(
     override suspend fun resume(): Outcome<Unit> {
         if (!gate.tryLock()) return busy()
         try {
-            val saved = synchronized(heartLock) {
+            val saved = heartLock.withLock {
                 val session = liveState.value ?: return invalid("no workout is running")
                 if (!session.paused) return invalid("workout is not paused")
                 val running = session.closingPause(time.now())
@@ -138,7 +141,7 @@ internal class StrapWorkouts(
         try {
             if (liveState.value == null) return invalid("No workout is being recorded")
             heart.setWorkout(false)
-            val activity = synchronized(heartLock) {
+            val activity = heartLock.withLock {
                 val session = liveState.value ?: return invalid("No workout is being recorded")
                 val end = time.now()
                 val closed = session.closingPause(end)
@@ -148,7 +151,7 @@ internal class StrapWorkouts(
                 buzzState = ZoneBuzzState()
                 liveState.value = null
                 Activity(
-                    id = UUID.randomUUID().toString(),
+                    id = randomActivityId(),
                     source = ActivitySource.MANUAL,
                     sport = closed.sport,
                     sportConfidence = null,
@@ -209,7 +212,7 @@ internal class StrapWorkouts(
         val zones = found.map { it.zoneMinutes }.reduce { left, right -> left.plus(right) }
         val sport = found.map { it.sport }.distinct().singleOrNull() ?: Sport.OTHER
         val merged = Activity(
-            id = UUID.randomUUID().toString(),
+            id = randomActivityId(),
             source = ActivitySource.MANUAL,
             sport = sport,
             sportConfidence = null,
@@ -228,7 +231,7 @@ internal class StrapWorkouts(
     }
 
     private fun onHeart(bpm: Int?) {
-        synchronized(heartLock) {
+        heartLock.withLock {
             val current = liveState.value ?: return
             val measured = bpm?.takeIf { it in 25..230 }
             val step = stepZoneBuzz(
@@ -263,6 +266,9 @@ internal class StrapWorkouts(
 
     private fun List<Int>.averageOrNull(): Int? =
         if (isEmpty()) null else (sum().toDouble() / size).roundToInt()
+
+    @OptIn(ExperimentalUuidApi::class)
+    private fun randomActivityId(): String = Uuid.random().toString()
 
     private fun <T> busy(): Outcome<T> = Outcome.Err(CoreError.Busy)
     private fun <T> invalid(detail: String): Outcome<T> = Outcome.Err(CoreError.Invalid(detail))

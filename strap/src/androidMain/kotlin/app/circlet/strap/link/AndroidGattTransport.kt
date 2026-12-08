@@ -28,6 +28,9 @@ import app.circlet.strap.diag.SyncRecorder
 import app.circlet.strap.wire.StrapUuids
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.toJavaUuid
+import kotlin.uuid.toKotlinUuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
  * Callbacks arrive on the main looper. The operation queue is what keeps
  * writes, discovery, and descriptor writes from overlapping.
  */
+@OptIn(ExperimentalUuidApi::class)
 @SuppressLint("MissingPermission")
 internal class AndroidGattTransport(
     private val context: Context,
@@ -70,6 +74,8 @@ internal class AndroidGattTransport(
     @Volatile
     override var connectionGeneration: Long = 0
         private set
+    @Volatile
+    private var negotiatedMtu: Int = 23
     private var wasUp = false
     private var connectWaiter: CompletableDeferred<ConnectStatus>? = null
     private var pending: kotlinx.coroutines.CancellableContinuation<Int>? = null
@@ -100,7 +106,12 @@ internal class AndroidGattTransport(
             }
         }
 
-        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) = resume(gatt, GattOperation.MTU, null, status)
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            if (gatt === this@AndroidGattTransport.gatt && status == BluetoothGatt.GATT_SUCCESS) {
+                negotiatedMtu = mtu
+            }
+            resume(gatt, GattOperation.MTU, null, status)
+        }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = resume(gatt, GattOperation.DISCOVER, null, status)
 
@@ -135,7 +146,9 @@ internal class AndroidGattTransport(
             val advertised = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() }
                 ?: device.name?.takeIf { it.isNotBlank() }
                 ?: "WHOOP"
-            val generation = result.scanRecord?.serviceUuids?.firstNotNullOfOrNull { StrapUuids.generation(it.uuid) }
+            val generation = result.scanRecord?.serviceUuids?.firstNotNullOfOrNull {
+                StrapUuids.generation(it.uuid.toKotlinUuid())
+            }
             hits.tryEmit(FoundStrap(address, advertised, result.rssi, generation))
         }
     }
@@ -168,7 +181,7 @@ internal class AndroidGattTransport(
     override suspend fun startScan() {
         val scanner = adapter()?.bluetoothLeScanner ?: error("Bluetooth is off")
         withContext(Dispatchers.Main.immediate) {
-            val filters = StrapUuids.SERVICES.map { ScanFilter.Builder().setServiceUuid(ParcelUuid(it)).build() }
+            val filters = StrapUuids.SERVICES.map { ScanFilter.Builder().setServiceUuid(ParcelUuid(it.toJavaUuid())).build() }
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
             scanner.startScan(filters, settings, scanCallback)
         }
@@ -250,26 +263,34 @@ internal class AndroidGattTransport(
     override suspend fun discover(): Boolean {
         val status = awaitStatus(GattOperation.DISCOVER) { gatt?.discoverServices() == true }
         if (status != BluetoothGatt.GATT_SUCCESS) return false
-        val service = StrapUuids.SERVICES.firstNotNullOfOrNull { gatt?.getService(it) } ?: return false
-        strapGeneration = StrapUuids.generation(service.uuid) ?: return false
+        val service = StrapUuids.SERVICES.firstNotNullOfOrNull { gatt?.getService(it.toJavaUuid()) } ?: return false
+        strapGeneration = StrapUuids.generation(service.uuid.toKotlinUuid()) ?: return false
         gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
         return listOf(profile.commandTo, profile.commandFrom, profile.events, profile.data)
-            .all { service.getCharacteristic(it) != null }
+            .all { service.getCharacteristic(it.toJavaUuid()) != null }
     }
 
     override suspend fun subscribe(role: NotifyRole) {
         val characteristic = characteristic(uuid(role)) ?: error("missing ${role.name}")
         if (gatt?.setCharacteristicNotification(characteristic, true) != true) error("notify ${role.name}")
-        val descriptor = characteristic.getDescriptor(StrapUuids.CCCD) ?: error("missing cccd")
+        val descriptor = characteristic.getDescriptor(StrapUuids.CCCD.toJavaUuid()) ?: error("missing cccd")
         val status = writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
         if (status != BluetoothGatt.GATT_SUCCESS) error("cccd $status")
     }
 
     override suspend fun write(frame: ByteArray) {
-        val characteristic = characteristic(profile.commandTo) ?: error("missing command characteristic")
-        val status = writeCharacteristic(characteristic, frame)
+        val characteristic = characteristic(profile.commandTo.toJavaUuid()) ?: error("missing command characteristic")
+        val status = writeCharacteristic(characteristic, frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
         if (status != BluetoothGatt.GATT_SUCCESS) error("write $status")
     }
+
+    override suspend fun writeWithoutResponse(frame: ByteArray) {
+        val characteristic = characteristic(profile.commandTo.toJavaUuid()) ?: error("missing command characteristic")
+        val status = writeCharacteristic(characteristic, frame, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+        if (status != BluetoothGatt.GATT_SUCCESS) error("write $status")
+    }
+
+    override fun maxWriteLength(withResponse: Boolean): Int = (negotiatedMtu - 3).coerceAtLeast(DEFAULT_MAX_WRITE_LENGTH)
 
     // The strap or the phone can renegotiate a slower interval after connect, so this is asked again per drain.
     override suspend fun boostLink() {
@@ -366,6 +387,7 @@ internal class AndroidGattTransport(
         if (waiter?.isActive == true) waiter.resumeWith(Result.failure(IllegalStateException("Bluetooth disconnected")))
         val up = wasUp
         wasUp = false
+        negotiatedMtu = 23
         finishConnect(ConnectStatus.Down(0))
         val current = gatt
         gatt = null
@@ -380,17 +402,21 @@ internal class AndroidGattTransport(
         if (emitDown && up) connectionEvents.tryEmit(ConnectionEvent.Down(0))
     }
 
-    private suspend fun writeCharacteristic(characteristic: BluetoothGattCharacteristic, value: ByteArray): Int =
+    private suspend fun writeCharacteristic(
+        characteristic: BluetoothGattCharacteristic,
+        value: ByteArray,
+        writeType: Int,
+    ): Int =
         awaitStatus(GattOperation.WRITE, characteristic.uuid) {
             val current = gatt ?: return@awaitStatus false
             if (Build.VERSION.SDK_INT >= 33) {
                 current.writeCharacteristic(
                     characteristic,
                     value,
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+                    writeType,
                 ) == BluetoothStatusCodes.SUCCESS
             } else {
-                characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                characteristic.writeType = writeType
                 @Suppress("DEPRECATION")
                 characteristic.value = value
                 @Suppress("DEPRECATION")
@@ -455,7 +481,7 @@ internal class AndroidGattTransport(
         notices.trySend(GattNotice(role, value.copyOf(), connectionGeneration))
     }
 
-    private fun roleOf(uuid: UUID): NotifyRole? = when (uuid) {
+    private fun roleOf(uuid: UUID): NotifyRole? = when (uuid.toKotlinUuid()) {
         profile.commandFrom -> NotifyRole.COMMANDS
         profile.events -> NotifyRole.EVENTS
         profile.data -> NotifyRole.DATA
@@ -463,13 +489,13 @@ internal class AndroidGattTransport(
     }
 
     private fun uuid(role: NotifyRole): UUID = when (role) {
-        NotifyRole.COMMANDS -> profile.commandFrom
-        NotifyRole.EVENTS -> profile.events
-        NotifyRole.DATA -> profile.data
+        NotifyRole.COMMANDS -> profile.commandFrom.toJavaUuid()
+        NotifyRole.EVENTS -> profile.events.toJavaUuid()
+        NotifyRole.DATA -> profile.data.toJavaUuid()
     }
 
     private fun characteristic(uuid: UUID): BluetoothGattCharacteristic? =
-        gatt?.getService(profile.service)?.getCharacteristic(uuid)
+        gatt?.getService(profile.service.toJavaUuid())?.getCharacteristic(uuid)
 
     private fun adapter() = context.getSystemService(BluetoothManager::class.java)?.adapter
 

@@ -38,8 +38,8 @@ sealed interface ConnectionEvent {
 }
 
 /**
- * The Bluetooth calls. Production uses [app.circlet.strap.link.AndroidGattTransport].
- * Tests use a fake, so the session and the queue never touch Android Bluetooth.
+ * Platform-neutral BLE transport. Android uses BluetoothGatt, iOS uses CoreBluetooth,
+ * and tests use a fake so the session and the queue never touch platform Bluetooth stacks.
  */
 interface GattTransport {
     val strapGeneration: app.circlet.core.StrapGeneration get() = app.circlet.core.StrapGeneration.GEN4
@@ -72,6 +72,12 @@ interface GattTransport {
     /** Write with response. Completes when the stack acknowledges the write. */
     suspend fun write(frame: ByteArray)
 
+    /** Write without response, respecting flow control when the stack reports backpressure. */
+    suspend fun writeWithoutResponse(frame: ByteArray) = write(frame)
+
+    /** Maximum single-write payload length supported by the current link. */
+    fun maxWriteLength(withResponse: Boolean = true): Int = DEFAULT_MAX_WRITE_LENGTH
+
     /** Asks for the fastest link the radio allows before a history drain. A radio may ignore it. */
     suspend fun boostLink() = Unit
 
@@ -79,6 +85,9 @@ interface GattTransport {
 
     suspend fun bond(address: String): BondStatus
 }
+
+/** ATT default payload length (MTU 23 minus 3-byte ATT header). */
+const val DEFAULT_MAX_WRITE_LENGTH = 20
 
 /** 133 is the Android GATT failure WHOOP links return when another app already holds the strap. */
 const val GATT_HELD_BY_OTHER = 133

@@ -2,13 +2,9 @@ package app.circlet.strap
 
 import android.content.Context
 import android.util.Log
-import app.circlet.core.AlarmController
 import app.circlet.core.Haptic
-import app.circlet.core.StrapController
 import app.circlet.core.StrapPorts
-import app.circlet.core.SyncDiagnostics
 import app.circlet.core.TimeSource
-import app.circlet.core.WorkoutController
 import app.circlet.strap.alarm.StrapAlarms
 import app.circlet.strap.bg.AndroidHost
 import app.circlet.strap.bg.StrapCompanion
@@ -28,17 +24,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-
-/**
- * The controllers the application puts on its container.
- * [strap] is the Bluetooth link, [alarms] the on-strap wake alarm, [workouts] the live session.
- */
-data class StrapBindings(
-    val strap: StrapController,
-    val alarms: AlarmController,
-    val workouts: WorkoutController,
-    val diagnostics: SyncDiagnostics,
-)
 
 /**
  * Opens the process-wide strap link.

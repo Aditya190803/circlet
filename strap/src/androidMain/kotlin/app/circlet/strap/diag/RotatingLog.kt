@@ -11,12 +11,12 @@ import java.io.IOException
 internal class RotatingLog(
     private val dir: File,
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
-) {
+) : LogStore {
     private val current get() = File(dir, "sync.log")
     private val previous get() = File(dir, "sync.log.1")
 
     @Synchronized
-    fun append(line: String) {
+    override fun append(line: String) {
         try {
             dir.mkdirs()
             if (current.length() >= maxBytes) {
@@ -31,7 +31,7 @@ internal class RotatingLog(
 
     /** Every retained line, oldest first. */
     @Synchronized
-    fun lines(): List<String> = try {
+    override fun lines(): List<String> = try {
         listOf(previous, current).filter { it.exists() }.flatMap { it.readLines() }
     } catch (_: IOException) {
         emptyList()
