@@ -17,6 +17,9 @@ import app.circlet.data.health.healthWrites
 import app.circlet.data.health.writeMeasured
 import app.circlet.data.repo.Store
 import app.circlet.data.repo.assemble
+import kotlin.concurrent.Volatile
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -40,7 +43,7 @@ internal class RecomputePipeline(
     private val quiet = QuietPeriod(store.debounceMs)
 
     @Volatile
-    private var samplesCommittedAt = 0L
+    private var samplesCommittedMark: TimeMark? = null
 
     fun start() {
         store.scope.launch {
@@ -67,15 +70,14 @@ internal class RecomputePipeline(
 
     /** Samples were committed. Recompute after the drain goes quiet, not between its batches. */
     fun nudgeAfterSamples() {
-        samplesCommittedAt = System.nanoTime()
+        samplesCommittedMark = TimeSource.Monotonic.markNow()
         nudge()
     }
 
     private suspend fun awaitSamplesQuiet() {
         while (true) {
-            val committed = samplesCommittedAt
-            if (committed == 0L) return
-            val wait = store.sampleQuietMs - (System.nanoTime() - committed) / 1_000_000
+            val committed = samplesCommittedMark ?: return
+            val wait = store.sampleQuietMs - committed.elapsedNow().inWholeMilliseconds
             if (wait <= 0) return
             delay(wait)
         }
@@ -218,7 +220,7 @@ internal class RecomputePipeline(
                 manualActivities = manual,
                 sleepEdit = store.database.sleepEdits().get(iso)?.toEdit(),
                 now = store.time.now(),
-                phoneSteps = readPhoneSteps(phoneStepsDir(store.context.filesDir), date),
+                phoneSteps = store.platform.readPhoneSteps(date),
             ),
         )
     }

@@ -18,14 +18,21 @@ import app.circlet.data.backup.CircletDataHolder
 import app.circlet.data.db.CircletDatabase
 import app.circlet.data.db.Keys
 import app.circlet.data.db.KvEntity
+import app.circlet.data.db.openDatabase
 import app.circlet.data.health.HealthConnectGateway
+import app.circlet.data.health.HealthGateway
+import app.circlet.data.health.HealthRecordClient
 import app.circlet.data.pipeline.RecomputePipeline
 import app.circlet.data.repo.AlarmControllerImpl
+import app.circlet.data.repo.AndroidCloudBridge
+import app.circlet.data.repo.AndroidPlatformDataHooks
+import app.circlet.data.repo.CloudBridge
 import app.circlet.data.repo.DataPortabilityImpl
 import app.circlet.data.repo.JournalRepositoryImpl
 import app.circlet.data.repo.Memory
 import app.circlet.data.repo.MetricsRepositoryImpl
 import app.circlet.data.repo.OnboardingStateImpl
+import app.circlet.data.repo.PlatformDataHooks
 import app.circlet.data.repo.ProfileLiveLoad
 import app.circlet.data.repo.ProfileRepositoryImpl
 import app.circlet.data.repo.SampleSinkImpl
@@ -39,7 +46,6 @@ import app.circlet.data.repo.StrapPrefsImpl
 import app.circlet.data.repo.WorkoutControllerImpl
 import app.circlet.data.repo.WorkoutStoreImpl
 import app.circlet.data.repo.applyRetention
-import app.circlet.data.repo.documentStore
 import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -104,84 +110,117 @@ object DataModule {
         io: CoroutineDispatcher,
         debounceMs: Long,
         startPipeline: Boolean,
-        healthExportClient: app.circlet.data.health.HealthRecordClient? = null,
+        healthExportClient: HealthRecordClient? = null,
         sampleQuietMs: Long = debounceMs,
         cloudSession: app.circlet.data.cloud.FirebaseCloudSession? = null,
     ): CircletData {
-        val job = SupervisorJob()
-        val effective = if (scope == null) {
-            CoroutineScope(job + Dispatchers.Default)
-        } else {
-            CoroutineScope(scope.coroutineContext + job)
-        }
-        val store = Store(
-            context = context.applicationContext,
-            time = time,
+        val appContext = context.applicationContext
+        val db = database ?: openDatabase(appContext)
+        return openDataModule(
+            database = db,
+            platform = AndroidPlatformDataHooks(appContext),
+            health = HealthConnectGateway(appContext),
             dayEngine = dayEngine,
             insightEngine = insightEngine,
-            scope = effective,
+            time = time,
+            scope = scope,
             io = io,
             debounceMs = debounceMs,
-            database = database,
+            startPipeline = startPipeline,
+            healthExportClient = healthExportClient,
             sampleQuietMs = sampleQuietMs,
-            cloudSession = cloudSession,
+            cloud = cloudSession?.let { AndroidCloudBridge(db, it) },
         )
-        val memory = Memory(store)
-        val configurationReady = kotlinx.coroutines.CompletableDeferred<Unit>()
-        if (cloudSession == null) configurationReady.complete(Unit)
-        store.cloud?.onReload = {
-            memory.reload()
-            store.generation.value = store.generation.value + 1
-            configurationReady.complete(Unit)
-        }
-        val gateway = HealthConnectGateway(context.applicationContext)
-        val pipeline = RecomputePipeline(store, healthExportClient ?: gateway)
-        val metrics = MetricsRepositoryImpl(store, pipeline)
-        val portability = DataPortabilityImpl(store, memory, gateway, documentStore(context.applicationContext), pipeline)
-        val data = CircletData(
-            job = job,
-            store = store,
-            memory = memory,
-            pipeline = pipeline,
-            portabilityImpl = portability,
-            metrics = metrics,
-            journal = JournalRepositoryImpl(store, memory, metrics),
-            profile = ProfileRepositoryImpl(store, memory, pipeline),
-            settings = SettingsRepositoryImpl(store, memory),
-            onboarding = OnboardingStateImpl(store, memory),
-            alarms = AlarmControllerImpl(store, memory),
-            workouts = WorkoutControllerImpl(store, memory, pipeline),
-            ports = StrapPorts(
-                samples = SampleSinkImpl(store, pipeline),
-                events = StrapEventSinkImpl(store),
-                prefs = StrapPrefsImpl(store, memory),
-                workouts = WorkoutStoreImpl(store, pipeline),
-                sleepStage = StoredSleepStage(store),
-                doubleTap = SettingsDoubleTap(memory),
-                liveLoad = ProfileLiveLoad(store, memory),
-                settings = { memory.settings.value },
-                zoneBuzz = SettingsZoneBuzz(memory),
-                awaitConfiguration = { configurationReady.await() },
-            ),
-        )
-        CircletDataHolder.current = data
-        effective.launch {
-            try {
-                kotlinx.coroutines.withContext(io) { store.cloud?.initialize() }
-                // Only a signed-in phone that started empty waits, and not forever, for its cloud history.
-                if (store.cloud?.needsRestore != true) configurationReady.complete(Unit)
-                else effective.launch { kotlinx.coroutines.delay(60_000); configurationReady.complete(Unit) }
-                memory.reload()
-                portability.refreshHealth()
-                store.ready.complete(Unit)
-                cloudSession?.startWorker()
-            } catch (error: Throwable) {
-                store.ready.completeExceptionally(error)
-            }
-        }
-        if (startPipeline) pipeline.start()
-        return data
     }
+}
+
+internal fun openDataModule(
+    database: CircletDatabase,
+    platform: PlatformDataHooks,
+    health: HealthGateway,
+    dayEngine: DayEngine,
+    insightEngine: InsightEngine,
+    time: TimeSource,
+    scope: CoroutineScope? = null,
+    io: CoroutineDispatcher = Dispatchers.IO,
+    debounceMs: Long = DataModule.DEBOUNCE_MS,
+    startPipeline: Boolean = true,
+    healthExportClient: HealthRecordClient? = null,
+    sampleQuietMs: Long = DataModule.SAMPLE_QUIET_MS,
+    cloud: CloudBridge? = null,
+): CircletData {
+    val job = SupervisorJob()
+    val effective = if (scope == null) {
+        CoroutineScope(job + Dispatchers.Default)
+    } else {
+        CoroutineScope(scope.coroutineContext + job)
+    }
+    val store = Store(
+        platform = platform,
+        time = time,
+        dayEngine = dayEngine,
+        insightEngine = insightEngine,
+        scope = effective,
+        io = io,
+        debounceMs = debounceMs,
+        database = database,
+        sampleQuietMs = sampleQuietMs,
+        cloud = cloud,
+    )
+    val memory = Memory(store)
+    val configurationReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+    if (cloud == null) configurationReady.complete(Unit)
+    store.cloud?.onReload = {
+        memory.reload()
+        store.generation.value = store.generation.value + 1
+        configurationReady.complete(Unit)
+    }
+    val pipeline = RecomputePipeline(store, healthExportClient ?: health)
+    val metrics = MetricsRepositoryImpl(store, pipeline)
+    val portability = DataPortabilityImpl(store, memory, health, platform.portability, pipeline)
+    val data = CircletData(
+        job = job,
+        store = store,
+        memory = memory,
+        pipeline = pipeline,
+        portabilityImpl = portability,
+        metrics = metrics,
+        journal = JournalRepositoryImpl(store, memory, metrics),
+        profile = ProfileRepositoryImpl(store, memory, pipeline),
+        settings = SettingsRepositoryImpl(store, memory),
+        onboarding = OnboardingStateImpl(store, memory),
+        alarms = AlarmControllerImpl(store, memory),
+        workouts = WorkoutControllerImpl(store, memory, pipeline),
+        ports = StrapPorts(
+            samples = SampleSinkImpl(store, pipeline),
+            events = StrapEventSinkImpl(store),
+            prefs = StrapPrefsImpl(store, memory),
+            workouts = WorkoutStoreImpl(store, pipeline),
+            sleepStage = StoredSleepStage(store),
+            doubleTap = SettingsDoubleTap(memory),
+            liveLoad = ProfileLiveLoad(store, memory),
+            settings = { memory.settings.value },
+            zoneBuzz = SettingsZoneBuzz(memory),
+            awaitConfiguration = { configurationReady.await() },
+        ),
+    )
+    CircletDataHolder.current = data
+    effective.launch {
+        try {
+            kotlinx.coroutines.withContext(io) { store.cloud?.initialize() }
+            // Only a signed-in phone that started empty waits, and not forever, for its cloud history.
+            if (store.cloud?.needsRestore != true) configurationReady.complete(Unit)
+            else effective.launch { kotlinx.coroutines.delay(60_000); configurationReady.complete(Unit) }
+            memory.reload()
+            portability.refreshHealth()
+            store.ready.complete(Unit)
+            store.cloud?.startWorker()
+        } catch (error: Throwable) {
+            store.ready.completeExceptionally(error)
+        }
+    }
+    if (startPipeline) pipeline.start()
+    return data
 }
 
 class CircletData internal constructor(
@@ -201,7 +240,7 @@ class CircletData internal constructor(
 ) {
     val portability: DataPortability = portabilityImpl
     val cloud: app.circlet.core.CloudSyncController get() =
-        if (store.cloud == null) app.circlet.core.NoCloudSync else app.circlet.data.cloud.FirebaseCloud.get(store.context)
+        store.cloud?.controller ?: app.circlet.core.NoCloudSync
 
     internal val database: CircletDatabase get() = store.database
 

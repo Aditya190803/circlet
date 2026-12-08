@@ -6,14 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 
-internal data class DevicePermissionChecks(
-    val scan: Boolean,
-    val connect: Boolean,
-    val notifications: Boolean,
-    val battery: Boolean,
-    val companion: Boolean,
-)
-
 internal fun readDeviceChecks(context: Context): DevicePermissionChecks {
     fun granted(permission: String): Boolean =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

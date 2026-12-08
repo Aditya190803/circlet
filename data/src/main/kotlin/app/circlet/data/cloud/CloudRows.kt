@@ -9,17 +9,6 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import org.json.JSONObject
 
-internal data class CloudRow(val table: String, val key: String, val payload: String?)
-internal fun cloudKey(text: String): String {
-    val digits = "0123456789abcdef"
-    val bytes = text.toByteArray(Charsets.UTF_8)
-    return buildString(bytes.size * 2) {
-        for (byte in bytes) {
-            val value = byte.toInt() and 255
-            append(digits[value ushr 4]); append(digits[value and 15])
-        }
-    }
-}
 internal data class CloudTable(val name: String, val columns: List<String>, val primaryKey: String) {
     fun keySql(prefix: String = ""): String = "lower(hex(CAST($prefix\"$primaryKey\" AS BLOB)))"
 }

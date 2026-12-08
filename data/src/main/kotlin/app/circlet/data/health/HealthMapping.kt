@@ -186,3 +186,17 @@ internal interface HealthRecordClient {
     suspend fun delete(kind: HealthKind, clientRecordIds: List<String>)
     suspend fun insert(writes: List<HealthWrite>)
 }
+
+internal interface HealthGateway : HealthRecordClient {
+    fun writePermissions(): Set<String> = emptySet()
+    suspend fun revokeGranted() = Unit
+}
+
+internal object UnavailableHealthGateway : HealthGateway {
+    override suspend fun status(enabled: Boolean): app.circlet.core.HealthConnectStatus =
+        app.circlet.core.HealthConnectStatus(available = false, enabled = false, granted = emptySet())
+
+    override suspend fun delete(kind: HealthKind, clientRecordIds: List<String>) = Unit
+
+    override suspend fun insert(writes: List<HealthWrite>) = Unit
+}

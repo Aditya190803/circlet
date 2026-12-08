@@ -1,6 +1,5 @@
 package app.circlet.data.repo
 
-import android.content.Context
 import app.circlet.core.BackupSettings
 import app.circlet.core.CallSource
 import app.circlet.core.ClockStyle
@@ -23,7 +22,6 @@ import app.circlet.data.codec.ProfileCodec
 import app.circlet.data.codec.defaultProfile
 import app.circlet.data.db.CircletDatabase
 import app.circlet.data.db.Keys
-import app.circlet.data.db.openDatabase
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -39,23 +37,21 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 
 internal class Store(
-    val context: Context,
+    val platform: PlatformDataHooks,
     val time: TimeSource,
     val dayEngine: DayEngine,
     val insightEngine: InsightEngine,
     val scope: CoroutineScope,
     val io: CoroutineDispatcher,
     val debounceMs: Long,
-    database: CircletDatabase? = null,
+    val database: CircletDatabase,
     /** Recompute waits this long after the last sample commit, so a history drain is not slowed by it. */
     val sampleQuietMs: Long = debounceMs,
-    cloudSession: app.circlet.data.cloud.FirebaseCloudSession? = null,
+    val cloud: CloudBridge? = null,
 ) {
-    val database: CircletDatabase = database ?: openDatabase(context)
     val generation = MutableStateFlow(0)
     val lock = Mutex()
     val ready = CompletableDeferred<Unit>()
-    val cloud = cloudSession?.let { app.circlet.data.cloud.CloudMirror(this.database, it) }
 
     suspend fun <T> io(block: suspend () -> T): T = withContext(io) { if (cloud == null) block() else cloud.local(block) }
     suspend fun ensureCloudSamples(date: LocalDate): Boolean = withContext(io) { cloud?.ensureSamples(date, time.zone()) ?: true }
@@ -131,7 +127,7 @@ internal class Memory(private val store: Store) {
 
     fun refreshChecks() {
         val today = store.time.now().toLocalDateTime(store.time.zone()).date
-        val device = readDeviceChecks(store.context)
+        val device = store.platform.readDeviceChecks()
         val body = profile.value
         checks.value = OnboardingChecks(
             bluetoothScan = device.scan,

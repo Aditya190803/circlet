@@ -22,14 +22,14 @@ import java.time.ZoneOffset
 import kotlin.reflect.KClass
 import kotlin.time.toJavaInstant
 
-internal class HealthConnectGateway(private val context: Context) : HealthRecordClient {
+internal class HealthConnectGateway(private val context: Context) : HealthGateway {
     override suspend fun status(enabled: Boolean): HealthConnectStatus {
         val available = sdkAvailable()
         val granted = if (available) grantedKinds() else emptySet()
         return HealthConnectStatus(available = available, enabled = enabled, granted = granted)
     }
 
-    fun writePermissions(): Set<String> = try {
+    override fun writePermissions(): Set<String> = try {
         KIND_BY_TYPE.keys.map { HealthPermission.getWritePermission(it) }.toSet()
     } catch (error: Throwable) {
         emptySet()
@@ -47,7 +47,7 @@ internal class HealthConnectGateway(private val context: Context) : HealthRecord
     }
 
     /** Best-effort. The platform may not allow an app to drop grants on its own. */
-    suspend fun revokeGranted() {
+    override suspend fun revokeGranted() {
         if (!sdkAvailable()) return
         client().permissionController.revokeAllPermissions()
     }

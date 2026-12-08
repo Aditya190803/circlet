@@ -8,12 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.circlet.core.BackupSettings
 import app.circlet.core.Outcome
-import app.circlet.data.CircletData
 import java.util.concurrent.TimeUnit
-
-internal const val BACKUP_WORK = "circlet-backup"
-internal const val BACKUP_KEEP = 7
-internal const val BACKUP_PREFIX = "circlet-backup-"
 
 internal fun scheduleBackup(context: Context, backup: BackupSettings) {
     try {
@@ -41,9 +36,4 @@ class CircletBackupWorker(
             is Outcome.Err -> Result.retry()
         }
     }
-}
-
-internal object CircletDataHolder {
-    @Volatile
-    var current: CircletData? = null
 }

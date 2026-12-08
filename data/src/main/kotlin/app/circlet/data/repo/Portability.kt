@@ -1,49 +1,36 @@
 package app.circlet.data.repo
 
 import androidx.room.withTransaction
-import app.circlet.core.ImportResult
-import app.circlet.data.codec.DayCodec
-import app.circlet.data.db.DaySummaryEntity
-import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
-import app.circlet.data.importer.cyclesCsvFrom
-import app.circlet.data.importer.parseWhoopCycles
-import android.content.Context
-import android.net.Uri
-import app.circlet.data.export.csvZip
-import java.io.File
-import java.io.IOException
 import app.circlet.core.BackupSettings
 import app.circlet.core.CoreError
 import app.circlet.core.DataPortability
 import app.circlet.core.ExportResult
 import app.circlet.core.HealthConnectStatus
-import app.circlet.core.HealthKind
+import app.circlet.core.ImportResult
 import app.circlet.core.Outcome
-import app.circlet.data.backup.DocumentStore
 import app.circlet.data.backup.BACKUP_KEEP
 import app.circlet.data.backup.BACKUP_PREFIX
-import app.circlet.data.backup.restoreSnapshot
-import app.circlet.data.backup.rotate
-import app.circlet.data.backup.scheduleBackup
-import app.circlet.data.backup.snapshotFile
-import app.circlet.data.backup.validateSnapshot
+import app.circlet.data.codec.DayCodec
+import app.circlet.data.db.DaySummaryEntity
 import app.circlet.data.db.Keys
 import app.circlet.data.db.KvEntity
-import app.circlet.data.health.HealthConnectGateway
+import app.circlet.data.export.csvZip
+import app.circlet.data.health.HealthGateway
+import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
+import app.circlet.data.importer.cyclesCsvFrom
+import app.circlet.data.importer.parseWhoopCycles
 import app.circlet.data.pipeline.RecomputePipeline
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 internal class DataPortabilityImpl(
     private val store: Store,
     private val memory: Memory,
-    private val health: HealthConnectGateway,
-    private val documents: DocumentStore,
+    private val health: HealthGateway,
+    private val platform: PlatformPortability,
     private val pipeline: RecomputePipeline,
 ) : DataPortability {
     override val healthConnect: StateFlow<HealthConnectStatus> = memory.health
@@ -53,13 +40,13 @@ internal class DataPortabilityImpl(
 
     override suspend fun exportDatabase(): Outcome<ExportResult> = catchStorage {
         store.prepareCloudExport()
-        val snapshot = store.lock.withLock { store.io { snapshotFile(store.database, store.context) } }
+        val snapshot = store.lock.withLock { store.io { platform.captureSnapshot(store.database) } }
         val name = "circlet-${stamp()}.db"
         try {
-            val uri = store.io { documents.write(store.context.cacheDir.absolutePath, name, snapshot) }
-            ExportResult(displayName = name, uri = uri, byteCount = snapshot.length())
+            val uri = store.io { snapshot.writeToCache(name) }
+            ExportResult(displayName = name, uri = uri, byteCount = snapshot.byteCount)
         } finally {
-            snapshot.delete()
+            snapshot.cleanup()
         }
     }
 
@@ -70,9 +57,7 @@ internal class DataPortabilityImpl(
         store.io {
             val days = store.database.days().all().map { DayCodec.decode(it.payload) }
             val bytes = csvZip(days, today, zone)
-            val output = store.context.contentResolver.openOutputStream(Uri.parse(uri), "wt")
-                ?: throw IOException("cannot write there")
-            output.use { it.write(bytes) }
+            platform.writeCsvZip(uri, bytes)
         }
     }
 
@@ -97,45 +82,44 @@ internal class DataPortabilityImpl(
                 else kv.put(KvEntity(Keys.LAST_BACKUP, last.toEpochMilliseconds().toString()))
             }
         }
-        backup.folderUri?.let { documents.rememberPermission(it) }
+        backup.folderUri?.let { platform.rememberBackupPermission(it) }
         memory.backup.value = backup
-        scheduleBackup(store.context, backup)
+        platform.scheduleBackup(backup)
         return Outcome.Ok(Unit)
     }
 
     override suspend fun restore(uri: String): Outcome<Unit> {
         // A backup can be larger than the app's heap, so it is streamed to a file and attached from there.
-        val incoming = store.io { File.createTempFile("circlet-incoming", ".db", store.context.cacheDir) }
+        val staged = try {
+            store.io { platform.stageRestore(uri) }
+        } catch (error: Exception) {
+            return Outcome.Err(CoreError.Storage(error.message ?: "unreadable"))
+        }
         try {
-            try {
-                store.io { documents.copyTo(uri, incoming) }
-            } catch (error: Exception) {
-                return Outcome.Err(CoreError.Storage(error.message ?: "unreadable"))
-            }
             val problem = try {
-                store.io { validateSnapshot(incoming) }
+                store.io { staged.validate() }
             } catch (error: Exception) {
                 return Outcome.Err(CoreError.Storage(error.message ?: "Invalid backup"))
             }
             if (problem != null) return Outcome.Err(CoreError.Storage(problem))
             return catchStorage {
                 store.lock.withLock {
-                    store.io { restoreSnapshot(store.database, incoming, store.context) }
+                    store.io { staged.apply(store.database) }
                     memory.readIntoMemory()
                 }
                 store.generation.value = store.generation.value + 1
                 refreshHealth()
-                scheduleBackup(store.context, memory.backup.value)
+                platform.scheduleBackup(memory.backup.value)
                 pipeline.nudge()
             }
         } finally {
-            incoming.delete()
+            staged.cleanup()
         }
     }
 
     override suspend fun importWhoopExport(uri: String): Outcome<ImportResult> {
         val bytes = try {
-            store.io { documents.read(uri) }
+            store.io { platform.readDocument(uri) }
         } catch (error: Exception) {
             return Outcome.Err(CoreError.Storage(error.message ?: "unreadable"))
         }
@@ -231,27 +215,35 @@ internal class DataPortabilityImpl(
     }
 
     private suspend fun writeBackup(folder: String): Outcome<Unit> = catchStorage {
-        val snapshot = store.lock.withLock { store.io { snapshotFile(store.database, store.context) } }
+        val snapshot = store.lock.withLock { store.io { platform.captureSnapshot(store.database) } }
         val at = store.time.now()
         val name = "$BACKUP_PREFIX${at.toEpochMilliseconds().toString().padStart(13, '0')}.db"
         try {
             store.io {
-                documents.write(folder, name, snapshot)
-                rotate(documents, folder, BACKUP_PREFIX, BACKUP_KEEP)
+                snapshot.writeToFolderAndRotate(folder, name, BACKUP_PREFIX, BACKUP_KEEP)
             }
         } finally {
-            snapshot.delete()
+            snapshot.cleanup()
         }
         store.io { store.database.kv().put(KvEntity(Keys.LAST_BACKUP, at.toEpochMilliseconds().toString())) }
         memory.backup.value = memory.backup.value.copy(lastBackup = at)
     }
 
-    private fun stamp(): String = STAMP.format(store.time.now().toJavaInstant())
+    private fun stamp(): String {
+        val now = store.time.now()
+        val dt = now.toLocalDateTime(TimeZone.UTC)
+        val millis = (now.nanosecondsOfSecond / 1_000_000).toString().padStart(3, '0')
+        return buildString(17) {
+            append(dt.year.toString().padStart(4, '0'))
+            append((dt.month.ordinal + 1).toString().padStart(2, '0'))
+            append(dt.day.toString().padStart(2, '0'))
+            append(dt.hour.toString().padStart(2, '0'))
+            append(dt.minute.toString().padStart(2, '0'))
+            append(dt.second.toString().padStart(2, '0'))
+            append(millis)
+        }
+    }
 }
-
-internal fun documentStore(context: Context): DocumentStore = DocumentStore(context)
-
-private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS").withZone(ZoneOffset.UTC)
 
 private suspend inline fun <T> catchStorage(block: suspend () -> T): Outcome<T> = try {
     Outcome.Ok(block())
