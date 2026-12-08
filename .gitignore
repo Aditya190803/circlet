@@ -10,5 +10,8 @@ captures/
 *.apk
 *.ap_
 *.aab
+*.ipa
 *.hprof
 app/google-services.json
+iosApp/*.xcodeproj/
+__pycache__/
