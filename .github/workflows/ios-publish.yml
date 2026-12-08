@@ -24,6 +24,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      RUN_EVENT: ${{ github.event.workflow_run.event }}
+      RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Check out the default branch
         uses: actions/checkout@v4
@@ -52,6 +54,12 @@ jobs:
           [ "v$VERSION_NAME" = "$TAG" ] || { echo "$TAG does not match version $VERSION_NAME" >&2; exit 1; }
           IPA_NAME="Circlet-$VERSION_NAME.ipa"
           [ -s "$BUILD/$IPA_NAME" ] || { echo "$IPA_NAME is missing from the build" >&2; exit 1; }
+          python3 scripts/check_ipa.py "$BUILD/$IPA_NAME" "$VERSION_NAME" "$VERSION_CODE"
+          # A release-triggered build must describe the commit GitHub started it for.
+          if [ "$RUN_EVENT" = release ] && [ "$SHA" != "$RUN_HEAD_SHA" ]; then
+            echo "The build says $SHA, but it was started for $RUN_HEAD_SHA" >&2
+            exit 1
+          fi
           # The tag must still point at the built commit, and that commit must be on the default branch.
           [ "$(gh api "repos/$REPO/commits/$TAG" -q .sha)" = "$SHA" ] || { echo "$TAG has moved since it was built" >&2; exit 1; }
           STATUS=$(gh api "repos/$REPO/compare/$SHA...$DEFAULT_BRANCH" -q .status)
@@ -81,16 +89,18 @@ jobs:
             gh release upload "$TAG" "$RUNNER_TEMP/build/$IPA_NAME" -R "$REPO"
           fi
 
+      # Checks whatever the release now serves, including an IPA kept from an earlier run.
       - name: Check the IPA downloads publicly
         run: |
           set -euo pipefail
           URL="https://github.com/$REPO/releases/download/$TAG/$IPA_NAME"
           SIZE=$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$IPA_NAME" '.assets[] | select(.name == $name and .state == "uploaded") | .size')
-          ACTUAL=$(curl -fsSL --retry 5 --retry-all-errors -o /dev/null -w '%{size_download}' "$URL")
+          ACTUAL=$(curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/published.ipa" -w '%{size_download}' "$URL")
           if [ -z "$SIZE" ] || [ "$ACTUAL" != "$SIZE" ]; then
             echo "Downloaded $ACTUAL bytes from $URL, the release lists '$SIZE'" >&2
             exit 1
           fi
+          python3 scripts/check_ipa.py "$RUNNER_TEMP/published.ipa" "$VERSION_NAME" "$VERSION_CODE"
           echo "IPA_SIZE=$SIZE" >> "$GITHUB_ENV"
           echo "IPA_URL=$URL" >> "$GITHUB_ENV"
 
