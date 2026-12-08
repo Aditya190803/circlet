@@ -7,8 +7,15 @@ import app.circlet.core.HealthKind
 import app.circlet.core.SleepSession
 import app.circlet.core.SleepStage
 import app.circlet.core.Sport
-import java.time.Instant
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.offsetIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 
 /**
  * One Health Connect row derived from a stored day.
@@ -43,7 +50,7 @@ data class HealthStage(
  * Active energy is the sum of activity calories, not the day's total.
  * Records that would end in the future are clipped to [now]; a row that is entirely in the future is omitted.
  */
-fun healthWrites(day: DaySummary, zone: ZoneId, now: Instant): List<HealthWrite> {
+fun healthWrites(day: DaySummary, zone: TimeZone, now: Instant): List<HealthWrite> {
     val writes = ArrayList<HealthWrite>()
     day.sleep.value?.let { session -> sleepWrite(session, zone, now)?.let(writes::add) }
     day.naps.forEach { session -> sleepWrite(session, zone, now)?.let(writes::add) }
@@ -65,13 +72,13 @@ fun healthWrites(day: DaySummary, zone: ZoneId, now: Instant): List<HealthWrite>
     return writes
 }
 
-private fun sleepWrite(session: SleepSession, zone: ZoneId, now: Instant): HealthWrite? {
+private fun sleepWrite(session: SleepSession, zone: TimeZone, now: Instant): HealthWrite? {
     val range = clip(session.start, session.end, now) ?: return null
     val stages = session.epochs.mapNotNull { epoch ->
-        val end = epoch.start.plus(epoch.duration)
-        val clipped = clip(maxOf(epoch.start, range.first), minOf(end, range.second), range.second.plusMillis(1))
+        val end = epoch.start + epoch.duration
+        val clipped = clip(maxOf(epoch.start, range.first), minOf(end, range.second), range.second + 1.milliseconds)
             ?: return@mapNotNull null
-        if (clipped.first.isBefore(range.first) || clipped.second.isAfter(range.second)) return@mapNotNull null
+        if (clipped.first < range.first || clipped.second > range.second) return@mapNotNull null
         HealthStage(clipped.first, clipped.second, epoch.stage)
     }
     return HealthWrite(
@@ -84,7 +91,7 @@ private fun sleepWrite(session: SleepSession, zone: ZoneId, now: Instant): Healt
     )
 }
 
-private fun energyWrite(day: DaySummary, zone: ZoneId, now: Instant): HealthWrite? {
+private fun energyWrite(day: DaySummary, zone: TimeZone, now: Instant): HealthWrite? {
     val measured = day.activities.mapNotNull { activity ->
         activity.calories.value?.let { activity to it }
     }
@@ -102,7 +109,7 @@ private fun energyWrite(day: DaySummary, zone: ZoneId, now: Instant): HealthWrit
     )
 }
 
-private fun workoutWrite(activity: Activity, zone: ZoneId, now: Instant): HealthWrite? {
+private fun workoutWrite(activity: Activity, zone: TimeZone, now: Instant): HealthWrite? {
     val range = clip(activity.start, activity.end, now) ?: return null
     return HealthWrite(
         kind = HealthKind.WORKOUTS,
@@ -115,10 +122,10 @@ private fun workoutWrite(activity: Activity, zone: ZoneId, now: Instant): Health
     )
 }
 
-private fun stepsWrite(day: DaySummary, zone: ZoneId, now: Instant): HealthWrite? {
+private fun stepsWrite(day: DaySummary, zone: TimeZone, now: Instant): HealthWrite? {
     val count = day.steps.count.value ?: return null
-    val start = day.date.atStartOfDay(zone).toInstant()
-    val end = day.date.plusDays(1).atStartOfDay(zone).toInstant()
+    val start = day.date.atStartOfDayIn(zone)
+    val end = day.date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
     val range = clip(start, end, now) ?: return null
     return HealthWrite(
         kind = HealthKind.STEPS,
@@ -134,7 +141,7 @@ private fun point(
     kind: HealthKind,
     id: String,
     at: Instant,
-    zone: ZoneId,
+    zone: TimeZone,
     bpm: Long? = null,
     hrvRmssdMs: Double? = null,
     breathsPerMinute: Double? = null,
@@ -142,32 +149,32 @@ private fun point(
     kind = kind,
     clientRecordId = id,
     start = at,
-    end = at.plusMillis(1),
+    end = at + 1.milliseconds,
     offsetTotalSeconds = offset(zone, at),
     bpm = bpm,
     hrvRmssdMs = hrvRmssdMs,
     breathsPerMinute = breathsPerMinute,
 )
 
-private fun pointTime(day: DaySummary, zone: ZoneId, now: Instant): Instant? {
-    val dayStart = day.date.atStartOfDay(zone).toInstant()
-    val candidate = day.sleep.value?.end ?: day.date.atTime(12, 0).atZone(zone).toInstant()
-    val stamped = if (candidate.isBefore(now)) candidate else now.minusMillis(1)
-    if (stamped.isBefore(dayStart) || !stamped.isBefore(now)) return null
+private fun pointTime(day: DaySummary, zone: TimeZone, now: Instant): Instant? {
+    val dayStart = day.date.atStartOfDayIn(zone)
+    val candidate = day.sleep.value?.end ?: LocalDateTime(day.date.year, day.date.month, day.date.day, 12, 0).toInstant(zone)
+    val stamped = if (candidate < now) candidate else now - 1.milliseconds
+    if (stamped < dayStart || stamped >= now) return null
     return stamped
 }
 
 private fun clip(start: Instant, end: Instant, now: Instant): Pair<Instant, Instant>? {
-    val capped = if (end.isAfter(now)) now else end
-    if (!start.isBefore(capped)) return null
+    val capped = if (end > now) now else end
+    if (start >= capped) return null
     return start to capped
 }
 
-private fun offset(zone: ZoneId, instant: Instant): Int = zone.rules.getOffset(instant).totalSeconds
+private fun offset(zone: TimeZone, instant: Instant): Int = instant.offsetIn(zone).totalSeconds
 
-private fun maxOf(left: Instant, right: Instant): Instant = if (left.isAfter(right)) left else right
+private fun maxOf(left: Instant, right: Instant): Instant = if (left > right) left else right
 
-private fun minOf(left: Instant, right: Instant): Instant = if (left.isBefore(right)) left else right
+private fun minOf(left: Instant, right: Instant): Instant = if (left < right) left else right
 
 /** Health Connect upserts stable client IDs using their monotonically increasing version. */
 internal suspend fun writeMeasured(client: HealthRecordClient, writes: List<HealthWrite>) {

@@ -32,9 +32,11 @@ import app.circlet.data.health.HealthConnectGateway
 import app.circlet.data.pipeline.RecomputePipeline
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.toLocalDateTime
 
 internal class DataPortabilityImpl(
     private val store: Store,
@@ -63,7 +65,7 @@ internal class DataPortabilityImpl(
     override suspend fun exportCsv(uri: String): Outcome<Unit> = catchStorage {
         store.prepareCloudExport()
         val zone = store.time.zone()
-        val today = store.time.now().atZone(zone).toLocalDate()
+        val today = store.time.now().toLocalDateTime(zone).date
         store.io {
             val days = store.database.days().all().map { DayCodec.decode(it.payload) }
             val bytes = csvZip(days, today, zone)
@@ -77,7 +79,7 @@ internal class DataPortabilityImpl(
         if (backup.enabled && backup.folderUri.isNullOrBlank()) {
             return Outcome.Err(CoreError.Invalid("backup needs a folder"))
         }
-        if (backup.interval.toMinutes() < 15) {
+        if (backup.interval.inWholeMinutes < 15) {
             return Outcome.Err(CoreError.Invalid("backup interval is at least 15 minutes"))
         }
         store.ready.await()
@@ -85,13 +87,13 @@ internal class DataPortabilityImpl(
             store.io {
                 val kv = store.database.kv()
                 kv.put(KvEntity(Keys.BACKUP_ENABLED, backup.enabled.toString()))
-                kv.put(KvEntity(Keys.BACKUP_INTERVAL, backup.interval.toMillis().toString()))
+                kv.put(KvEntity(Keys.BACKUP_INTERVAL, backup.interval.inWholeMilliseconds.toString()))
                 val folder = backup.folderUri
                 if (folder.isNullOrBlank()) kv.delete(Keys.BACKUP_FOLDER)
                 else kv.put(KvEntity(Keys.BACKUP_FOLDER, folder))
                 val last = backup.lastBackup
                 if (last == null) kv.delete(Keys.LAST_BACKUP)
-                else kv.put(KvEntity(Keys.LAST_BACKUP, last.toEpochMilli().toString()))
+                else kv.put(KvEntity(Keys.LAST_BACKUP, last.toEpochMilliseconds().toString()))
             }
         }
         backup.folderUri?.let { documents.rememberPermission(it) }
@@ -158,7 +160,7 @@ internal class DataPortabilityImpl(
                                 DaySummaryEntity(
                                     date = iso,
                                     algorithmVersion = IMPORTED_ALGORITHM_VERSION,
-                                    computedAtMillis = store.time.now().toEpochMilli(),
+                                    computedAtMillis = store.time.now().toEpochMilliseconds(),
                                     payload = DayCodec.encode(day),
                                 ),
                             )
@@ -223,14 +225,14 @@ internal class DataPortabilityImpl(
             return Outcome.Err(CoreError.Invalid("backup is off"))
         }
         val last = settings.lastBackup
-        if (last != null && last.plus(settings.interval).isAfter(store.time.now())) return Outcome.Ok(Unit)
+        if (last != null && last + settings.interval > store.time.now()) return Outcome.Ok(Unit)
         return writeBackup(folder)
     }
 
     private suspend fun writeBackup(folder: String): Outcome<Unit> = catchStorage {
         val snapshot = store.lock.withLock { store.io { snapshotFile(store.database, store.context) } }
         val at = store.time.now()
-        val name = "$BACKUP_PREFIX${at.toEpochMilli().toString().padStart(13, '0')}.db"
+        val name = "$BACKUP_PREFIX${at.toEpochMilliseconds().toString().padStart(13, '0')}.db"
         try {
             store.io {
                 documents.write(folder, name, snapshot)
@@ -239,11 +241,11 @@ internal class DataPortabilityImpl(
         } finally {
             snapshot.delete()
         }
-        store.io { store.database.kv().put(KvEntity(Keys.LAST_BACKUP, at.toEpochMilli().toString())) }
+        store.io { store.database.kv().put(KvEntity(Keys.LAST_BACKUP, at.toEpochMilliseconds().toString())) }
         memory.backup.value = memory.backup.value.copy(lastBackup = at)
     }
 
-    private fun stamp(): String = STAMP.format(store.time.now())
+    private fun stamp(): String = STAMP.format(store.time.now().toJavaInstant())
 }
 
 internal fun documentStore(context: Context): DocumentStore = DocumentStore(context)

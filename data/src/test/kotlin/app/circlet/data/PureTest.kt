@@ -43,12 +43,19 @@ import app.circlet.data.health.healthWrites
 import app.circlet.data.health.writeMeasured
 import app.circlet.data.pipeline.affectedDates
 import app.circlet.data.pipeline.sampleWindow
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZoneOffset
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
@@ -64,14 +71,14 @@ import org.robolectric.annotation.Config
 class PureTest {
     @Test
     fun profileKeepsLeanMassAndOlderProfilesReadWithoutIt() {
-        val profile = Profile(LocalDate.of(1996, 6, 1), null, Sex.MALE, 180.0, 78.0, null, emptyList(), leanMassPercent = 73.4)
+        val profile = Profile(LocalDate(1996, 6, 1), null, Sex.MALE, 180.0, 78.0, null, emptyList(), leanMassPercent = 73.4)
         assertEquals(profile, ProfileCodec.decode(ProfileCodec.encode(profile)))
         val older = ProfileCodec.encode(profile.copy(leanMassPercent = null))
         assertEquals(null, ProfileCodec.decode(older).leanMassPercent)
     }
 
-    private val zone = ZoneId.of("Asia/Kolkata")
-    private val date = LocalDate.of(2026, 6, 15)
+    private val zone = TimeZone.of("Asia/Kolkata")
+    private val date = LocalDate(2026, 6, 15)
 
     @Test
     fun rrAndGravityRoundTrip() {
@@ -85,13 +92,14 @@ class PureTest {
 
     @Test
     fun eveningSampleDirtiesTheNextMorningToo() {
-        val evening = date.atTime(18, 0).atZone(zone).toEpochSecond()
-        val before = date.atTime(17, 59).atZone(zone).toEpochSecond()
-        assertEquals(setOf(date, date.plusDays(1)), affectedDates(listOf(evening), zone))
+        val evening = LocalDateTime(date.year, date.month, date.day, 18, 0).toInstant(zone).epochSeconds
+        val before = LocalDateTime(date.year, date.month, date.day, 17, 59).toInstant(zone).epochSeconds
+        assertEquals(setOf(date, date.plus(1, DateTimeUnit.DAY)), affectedDates(listOf(evening), zone))
         assertEquals(setOf(date), affectedDates(listOf(before), zone))
         val window = sampleWindow(date, zone)
-        assertEquals(date.minusDays(1).atTime(18, 0).atZone(zone).toEpochSecond(), window.first)
-        assertEquals(date.plusDays(1).atStartOfDay(zone).toEpochSecond() - 1, window.last)
+        val prev = date.minus(1, DateTimeUnit.DAY)
+        assertEquals(LocalDateTime(prev.year, prev.month, prev.day, 18, 0).toInstant(zone).epochSeconds, window.first)
+        assertEquals(date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).epochSeconds - 1, window.last)
     }
 
     @Test
@@ -104,19 +112,19 @@ class PureTest {
     fun dayCodecRoundTripsAbsenceAndASession() {
         val absent = emptyDay(date, AbsentReason.NOT_WORN)
         assertEquals(absent, DayCodec.decode(DayCodec.encode(absent)))
-        val start = date.atTime(23, 0).atZone(zone).toInstant()
+        val start = LocalDateTime(date.year, date.month, date.day, 23, 0).toInstant(zone)
         val session = SleepSession(
             id = "night",
             kind = SleepKind.MAIN,
             start = start,
-            end = start.plus(Duration.ofHours(2)),
-            epochs = listOf(SleepEpoch(start, SleepStage.REM, Duration.ofHours(2))),
-            cycles = listOf(SleepCycle(1, start, start.plus(Duration.ofHours(2)))),
-            latency = Duration.ofMinutes(12),
+            end = start + 2.hours,
+            epochs = listOf(SleepEpoch(start, SleepStage.REM, 2.hours)),
+            cycles = listOf(SleepCycle(1, start, start + 2.hours)),
+            latency = 12.minutes,
             efficiency = Metric.of(91, Confidence.HIGH),
             wakeEvents = emptyList(),
-            timeInBed = Duration.ofHours(2),
-            timeAsleep = Duration.ofHours(2),
+            timeInBed = 2.hours,
+            timeAsleep = 2.hours,
         )
         val activity = Activity(
             id = "run",
@@ -124,7 +132,7 @@ class PureTest {
             sport = Sport.RUNNING,
             sportConfidence = Confidence.MEDIUM,
             start = start,
-            end = start.plus(Duration.ofMinutes(30)),
+            end = start + 30.minutes,
             strain = Metric.of(8.5, Confidence.MEDIUM),
             averageHeartRateBpm = Metric.of(150, Confidence.HIGH),
             maxHeartRateBpm = Metric.of(172, Confidence.HIGH),
@@ -135,16 +143,16 @@ class PureTest {
         val day = absent.copy(
             sleep = Metric.of(session, Confidence.HIGH),
             sleepNeed = app.circlet.core.SleepNeed(
-                Metric.of(Duration.ofHours(11), Confidence.LOW),
+                Metric.of(11.hours, Confidence.LOW),
                 session.start,
                 app.circlet.core.SleepNeedBreakdown(
-                    Metric.of(Duration.ofHours(8), Confidence.LOW),
-                    Duration.ofHours(6),
-                    Duration.ofMinutes(15),
-                    Duration.ofMinutes(20),
+                    Metric.of(8.hours, Confidence.LOW),
+                    6.hours,
+                    15.minutes,
+                    20.minutes,
                 ),
             ),
-            sleepDebt = app.circlet.core.SleepDebt(Metric.of(Duration.ofMinutes(340), Confidence.LOW), 1),
+            sleepDebt = app.circlet.core.SleepDebt(Metric.of(340.minutes, Confidence.LOW), 1),
             calories = Metric.of(240, Confidence.LOW),
             activities = listOf(activity),
             heartRateByMinute = listOf(null, 60, null),
@@ -208,8 +216,8 @@ class PureTest {
         assertTrue(healthWrites(emptyDay(date, AbsentReason.NOT_WORN), zone, now).isEmpty())
 
         val day = measuredDay()
-        val writes = healthWrites(day, ZoneOffset.UTC, now)
-        assertEquals(writes.map { it.clientRecordId }, healthWrites(day, ZoneOffset.UTC, now).map { it.clientRecordId })
+        val writes = healthWrites(day, TimeZone.UTC, now)
+        assertEquals(writes.map { it.clientRecordId }, healthWrites(day, TimeZone.UTC, now).map { it.clientRecordId })
         assertEquals(
             setOf(
                 HealthKind.SLEEP,
@@ -229,19 +237,19 @@ class PureTest {
         assertEquals(8000L, writes.single { it.kind == HealthKind.STEPS }.steps)
 
         val caloriesOnly = emptyDay(date, AbsentReason.NOT_ENOUGH_DATA).copy(calories = Metric.of(900, Confidence.LOW))
-        assertTrue(healthWrites(caloriesOnly, ZoneOffset.UTC, now).none { it.kind == HealthKind.ACTIVE_ENERGY })
+        assertTrue(healthWrites(caloriesOnly, TimeZone.UTC, now).none { it.kind == HealthKind.ACTIVE_ENERGY })
 
         val future = day.activities.single().copy(
-            start = now.plus(Duration.ofHours(1)),
-            end = now.plus(Duration.ofHours(2)),
+            start = now + 1.hours,
+            end = now + 2.hours,
         )
-        assertTrue(healthWrites(day.copy(activities = listOf(future)), ZoneOffset.UTC, now).none { it.kind == HealthKind.WORKOUTS })
+        assertTrue(healthWrites(day.copy(activities = listOf(future)), TimeZone.UTC, now).none { it.kind == HealthKind.WORKOUTS })
     }
 
     @Test
     fun healthExportUpsertsWithoutDeletingExistingRecords() = runBlocking {
         val client = RecordingClient()
-        val writes = healthWrites(measuredDay(), ZoneOffset.UTC, Instant.parse("2026-06-16T18:00:00Z"))
+        val writes = healthWrites(measuredDay(), TimeZone.UTC, Instant.parse("2026-06-16T18:00:00Z"))
         writeMeasured(client, writes)
         writeMeasured(client, writes)
         assertTrue(client.deleted.isEmpty())
@@ -256,7 +264,7 @@ class PureTest {
             override suspend fun delete(kind: HealthKind, clientRecordIds: List<String>) { deletes++ }
             override suspend fun insert(writes: List<HealthWrite>) { error("provider unavailable") }
         }
-        val writes = healthWrites(measuredDay(), ZoneOffset.UTC, Instant.parse("2026-06-16T18:00:00Z"))
+        val writes = healthWrites(measuredDay(), TimeZone.UTC, Instant.parse("2026-06-16T18:00:00Z"))
         val failure = runCatching { writeMeasured(client, writes) }.exceptionOrNull()
         assertNotNull(failure)
         assertEquals(0, client.deletes)
@@ -265,7 +273,7 @@ class PureTest {
     @Test
     fun pauseFieldsRoundTripAndOldRowsDecodeWithoutThem() {
         val start = Instant.parse("2026-06-15T12:00:00Z")
-        val pause = WorkoutPause(start.plusSeconds(10), start.plusSeconds(40))
+        val pause = WorkoutPause(start + 10.seconds, start + 40.seconds)
         val live = LiveWorkout(
             sport = Sport.YOGA,
             startedAt = start,
@@ -275,16 +283,16 @@ class PureTest {
             zoneMinutes = ZoneMinutes.ZERO,
             averageHeartRateBpm = 100,
             maxHeartRateBpm = 110,
-            pausedAt = start.plusSeconds(50),
+            pausedAt = start + 50.seconds,
             pausedSeconds = 30,
             pauses = listOf(pause),
         )
-        val stored = LiveCodec.decode(LiveCodec.encode(live, 2, start.toEpochMilli(), listOf(100, 110)))
+        val stored = LiveCodec.decode(LiveCodec.encode(live, 2, start.toEpochMilliseconds(), listOf(100, 110)))
         assertEquals(live, stored.workout)
         assertEquals(listOf(100, 110), stored.beats)
         assertEquals(2, stored.samples)
 
-        val oldLive = """{"sport":"YOGA","startedAt":${start.toEpochMilli()},"strain":1.5,"calories":12,"zones":[0,0,0,0,0,0],"samples":4,"lastTick":${start.toEpochMilli()}}"""
+        val oldLive = """{"sport":"YOGA","startedAt":${start.toEpochMilliseconds()},"strain":1.5,"calories":12,"zones":[0,0,0,0,0,0],"samples":4,"lastTick":${start.toEpochMilliseconds()}}"""
         val legacy = LiveCodec.decode(oldLive)
         assertNull(legacy.workout.pausedAt)
         assertEquals(0L, legacy.workout.pausedSeconds)
@@ -298,7 +306,7 @@ class PureTest {
             sport = Sport.YOGA,
             sportConfidence = null,
             start = start,
-            end = start.plusSeconds(120),
+            end = start + 120.seconds,
             strain = Metric.of(2.0, Confidence.LOW),
             averageHeartRateBpm = Metric.of(100, Confidence.LOW),
             maxHeartRateBpm = Metric.of(110, Confidence.LOW),
@@ -310,7 +318,7 @@ class PureTest {
         )
         assertEquals(activity, ActivityCodec.decode(ActivityCodec.encode(activity)))
 
-        val oldActivity = """{"id":"old","source":"MANUAL","sport":"YOGA","start":${start.toEpochMilli()},"end":${start.plusSeconds(60).toEpochMilli()},"strain":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"average":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"max":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"calories":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"zones":[0,0,0,0,0,0]}"""
+        val oldActivity = """{"id":"old","source":"MANUAL","sport":"YOGA","start":${start.toEpochMilliseconds()},"end":${(start + 60.seconds).toEpochMilliseconds()},"strain":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"average":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"max":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"calories":{"confidence":"LOW","absent":"NOT_ENOUGH_DATA"},"zones":[0,0,0,0,0,0]}"""
         val decoded = ActivityCodec.decode(oldActivity)
         assertEquals(0L, decoded.pausedSeconds)
         assertTrue(decoded.pauses.isEmpty())
@@ -323,18 +331,18 @@ class PureTest {
             id = "night",
             kind = SleepKind.MAIN,
             start = start,
-            end = start.plus(Duration.ofHours(8)),
+            end = start + 8.hours,
             epochs = listOf(
-                SleepEpoch(start, SleepStage.LIGHT, Duration.ofHours(3)),
-                SleepEpoch(start.plus(Duration.ofHours(3)), SleepStage.DEEP, Duration.ofHours(2)),
-                SleepEpoch(start.plus(Duration.ofHours(5)), SleepStage.REM, Duration.ofHours(3)),
+                SleepEpoch(start, SleepStage.LIGHT, 3.hours),
+                SleepEpoch(start + 3.hours, SleepStage.DEEP, 2.hours),
+                SleepEpoch(start + 5.hours, SleepStage.REM, 3.hours),
             ),
             cycles = emptyList(),
-            latency = Duration.ofMinutes(15),
+            latency = 15.minutes,
             efficiency = Metric.of(90, Confidence.HIGH),
             wakeEvents = emptyList(),
-            timeInBed = Duration.ofHours(8),
-            timeAsleep = Duration.ofHours(8),
+            timeInBed = 8.hours,
+            timeAsleep = 8.hours,
         )
         val activity = Activity(
             id = "run",
@@ -350,7 +358,7 @@ class PureTest {
             zoneMinutes = ZoneMinutes.ZERO,
             heartRateRecovery = null,
         )
-        emptyDay(LocalDate.of(2026, 6, 16), AbsentReason.NOT_ENOUGH_DATA).copy(
+        emptyDay(LocalDate(2026, 6, 16), AbsentReason.NOT_ENOUGH_DATA).copy(
             sleep = Metric.of(session, Confidence.HIGH),
             heart = app.circlet.core.DayHeart(
                 resting = app.circlet.core.RestingHeartRate(Metric.of(48, Confidence.HIGH)),

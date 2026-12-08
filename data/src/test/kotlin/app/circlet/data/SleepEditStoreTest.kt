@@ -23,14 +23,17 @@ import app.circlet.data.db.DaySummaryEntity
 import app.circlet.data.db.CircletMigrations
 import app.circlet.data.db.openMemoryDatabase
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,10 +45,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class SleepEditStoreTest {
-    private val zone = ZoneId.of("UTC")
+    private val zone = TimeZone.UTC
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val time = ManualTimeSource(Instant.parse("2026-06-15T12:00:00Z"), zone)
-    private val date = LocalDate.of(2026, 6, 15)
+    private val date = LocalDate(2026, 6, 15)
 
     @Test(timeout = 60_000)
     fun migrationTwoToThreeAddsAnEmptySleepEditsTable() {
@@ -97,7 +100,7 @@ class SleepEditStoreTest {
             assertTrue(opened.data.database.dirty().dates().isEmpty())
 
             val crossing = SleepEdit(start = Instant.parse("2026-06-14T23:00:00Z"), end = Instant.parse("2026-06-15T06:00:00Z"))
-            assertTrue(opened.data.metrics.saveSleepEdit(LocalDate.of(2026, 6, 14), crossing) is Outcome.Ok)
+            assertTrue(opened.data.metrics.saveSleepEdit(LocalDate(2026, 6, 14), crossing) is Outcome.Ok)
             assertEquals(listOf("2026-06-14", "2026-06-15"), opened.data.database.dirty().dates())
         } finally {
             opened.close()
@@ -116,7 +119,7 @@ class SleepEditStoreTest {
                     DayCodec.encode(emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)),
                 ),
             )
-            val earlier = date.minusDays(2)
+            val earlier = date.minus(2, DateTimeUnit.DAY)
             assertTrue(opened.data.metrics.saveSleepEdit(earlier, SleepEdit(deleted = true)) is Outcome.Ok)
             assertEquals(listOf(earlier.toString(), date.toString()), opened.data.database.dirty().dates())
             opened.data.recomputeNow()
@@ -153,11 +156,11 @@ class SleepEditStoreTest {
             )
             assertEquals(
                 "Wake time cannot be in the future.",
-                invalid(metrics.saveSleepEdit(date, SleepEdit(start = bed, end = time.now().plusSeconds(1)))),
+                invalid(metrics.saveSleepEdit(date, SleepEdit(start = bed, end = time.now() + 1.seconds))),
             )
             assertEquals(
                 "Sleep has to be shorter than 24 hours.",
-                invalid(metrics.saveSleepEdit(date, SleepEdit(start = time.now().minusSeconds(24 * 3600), end = time.now()))),
+                invalid(metrics.saveSleepEdit(date, SleepEdit(start = time.now() - (24 * 3600).seconds, end = time.now()))),
             )
             assertNull(opened.data.database.sleepEdits().get(date.toString()))
             assertTrue(opened.data.database.dirty().dates().isEmpty())

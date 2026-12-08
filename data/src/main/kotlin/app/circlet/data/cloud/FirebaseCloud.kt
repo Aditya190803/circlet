@@ -6,7 +6,8 @@ import app.circlet.core.CloudSyncController
 import app.circlet.core.CloudSyncState
 import app.circlet.core.CoreError
 import app.circlet.core.Outcome
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ internal class FirebaseCloudSession(
         bundledProject = bundledProject,
         signedIn = preferences.getBoolean("session_saved", false),
         email = preferences.getString("email", null),
-        lastUpload = preferences.getLong("last_upload", 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli),
+        lastUpload = preferences.getLong("last_upload", 0).takeIf { it > 0 }?.let(Instant::fromEpochMilliseconds),
     ))
 
     internal fun config(): CloudConfig = CloudConfig(
@@ -182,7 +183,7 @@ internal class FirebaseCloudSession(
     }
 
     private fun uploaded() {
-        state.update { it.copy(pending = pendingCount(), lastUpload = Instant.now()) }
+        state.update { it.copy(pending = pendingCount(), lastUpload = Clock.System.now()) }
         check(preferences.edit().putLong("last_upload", System.currentTimeMillis()).commit())
     }
 

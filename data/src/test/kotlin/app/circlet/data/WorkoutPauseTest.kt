@@ -23,14 +23,16 @@ import app.circlet.core.TrendPoint
 import app.circlet.core.WeeklyRecap
 import app.circlet.core.emptyDay
 import app.circlet.data.db.openMemoryDatabase
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,7 +44,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class WorkoutPauseTest {
-    private val zone = ZoneId.of("UTC")
+    private val zone = TimeZone.UTC
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     @Test
@@ -57,7 +59,7 @@ class WorkoutPauseTest {
             val pausedAt = time.now()
             assertTrue(workouts.pause() is Outcome.Ok)
             assertEquals("workout is already paused", invalid(workouts.pause()))
-            time.advance(Duration.ofSeconds(15))
+            time.advance(15.seconds)
             val saved = opened.data.ports.workouts.currentLive()
             assertEquals(pausedAt, saved!!.workout.pausedAt)
             assertEquals(0L, saved.workout.pausedSeconds)
@@ -82,11 +84,11 @@ class WorkoutPauseTest {
             val start = time.now()
             assertTrue(workouts.start(Sport.YOGA) is Outcome.Ok)
             assertTrue(workouts.pause() is Outcome.Ok)
-            time.advance(Duration.ofSeconds(30))
+            time.advance(30.seconds)
             val activity = workouts.stop().valueOrFail()
             assertEquals(start, activity.start)
             assertEquals(time.now(), activity.end)
-            assertEquals(30L, Duration.between(activity.start, activity.end).seconds)
+            assertEquals(30L, (activity.end - activity.start).inWholeSeconds)
             assertEquals(30L, activity.pausedSeconds)
             assertEquals(start, activity.pauses.single().start)
             assertEquals(time.now(), activity.pauses.single().end)
@@ -108,23 +110,23 @@ class WorkoutPauseTest {
         try {
             val workouts = opened.data.workouts
             assertTrue(workouts.start(Sport.YOGA) is Outcome.Ok)
-            time.advance(Duration.ofMinutes(1))
+            time.advance(1.minutes)
             val activity = workouts.stop().valueOrFail()
             assertEquals("The activity has to end after it starts.", invalid(workouts.edit(activity.copy(end = activity.start))))
             assertEquals(
                 "The activity cannot end in the future.",
-                invalid(workouts.edit(activity.copy(end = time.now().plusSeconds(1)))),
+                invalid(workouts.edit(activity.copy(end = time.now() + 1.seconds))),
             )
             val tooLongEnd = time.now()
             assertEquals(
                 "An activity cannot be longer than 24 hours.",
-                invalid(workouts.edit(activity.copy(start = tooLongEnd.minus(Duration.ofHours(24)).minusSeconds(1), end = tooLongEnd))),
+                invalid(workouts.edit(activity.copy(start = tooLongEnd - 24.hours - 1.seconds, end = tooLongEnd))),
             )
             assertEquals(activity.end, opened.data.ports.workouts.get(activity.id)!!.end)
 
-            time.advance(Duration.ofHours(2))
-            val start = activity.start.plus(Duration.ofMinutes(20))
-            val end = start.plus(Duration.ofMinutes(25))
+            time.advance(2.hours)
+            val start = activity.start + 20.minutes
+            val end = start + 25.minutes
             assertTrue(workouts.edit(activity.copy(start = start, end = end)) is Outcome.Ok)
             opened.data.recomputeNow()
             val seen = opened.engine.manuals.single()
@@ -203,5 +205,5 @@ internal class QuietInsights : InsightEngine {
         entries: List<JournalEntry>,
     ): List<TagCorrelation> = emptyList()
 
-    override fun recommendedBedtime(history: List<DaySummary>, zone: ZoneId, now: Instant): Instant? = null
+    override fun recommendedBedtime(history: List<DaySummary>, zone: TimeZone, now: Instant): Instant? = null
 }

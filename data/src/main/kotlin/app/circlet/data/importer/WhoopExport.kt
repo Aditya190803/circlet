@@ -17,14 +17,18 @@ import app.circlet.core.SleepPerformance
 import app.circlet.core.SleepSession
 import app.circlet.core.emptyDay
 import java.io.ByteArrayInputStream
-import java.time.Duration
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipInputStream
 import kotlin.math.roundToInt
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toKotlinDuration
+import kotlin.time.toKotlinInstant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toKotlinLocalDate
 
 // Reads the "physiological_cycles.csv" file from WHOOP's own data export (Settings, Data
 // export in the official app), either on its own or inside the export zip. Each row is
@@ -135,11 +139,11 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
         val zone = zoneOf(text(cZone))
         val onset = stamp(text(cOnset))
         val wake = stamp(text(cWake))
-        val date = (wake ?: start.plusHours(12)).toLocalDate()
+        val date = (wake ?: start.plusHours(12)).toLocalDate().toKotlinLocalDate()
 
         val recovery = number(cRecovery)?.roundToInt()?.takeIf { it in 0..100 }
         val strain = number(cStrain)?.takeIf { it in 0.0..21.0 }
-        val asleep = number(cAsleep)?.takeIf { it > 0 }?.let { Duration.ofMinutes(it.toLong()) }
+        val asleep = number(cAsleep)?.takeIf { it > 0 }?.let { it.toLong().minutes }
         if (recovery == null && strain == null && asleep == null) continue
 
         val base = emptyDay(date, AbsentReason.NOT_ENOUGH_DATA, CalibrationStatus.READY)
@@ -147,14 +151,14 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
             SleepSession(
                 id = "whoop-$date",
                 kind = SleepKind.MAIN,
-                start = onset.atZone(zone).toInstant(),
-                end = wake.atZone(zone).toInstant(),
+                start = onset.atZone(zone).toInstant().toKotlinInstant(),
+                end = wake.atZone(zone).toInstant().toKotlinInstant(),
                 epochs = emptyList(),
                 cycles = emptyList(),
                 latency = Duration.ZERO,
                 efficiency = metric(number(cEfficiency)?.roundToInt()?.takeIf { it in 0..100 }),
                 wakeEvents = emptyList(),
-                timeInBed = number(cInBed)?.let { Duration.ofMinutes(it.toLong()) } ?: Duration.between(onset, wake),
+                timeInBed = number(cInBed)?.let { it.toLong().minutes } ?: java.time.Duration.between(onset, wake).toKotlinDuration(),
                 timeAsleep = asleep,
             )
         } else {
@@ -181,7 +185,7 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
                 maxBpm = metric(number(cMaxHr)?.roundToInt()?.takeIf { it in 25..230 }),
             ),
             calories = metric(number(cEnergy)?.roundToInt()?.takeIf { it > 0 }),
-            sleepNeed = SleepNeed(metric(number(cNeed)?.takeIf { it > 0 }?.let { Duration.ofMinutes(it.toLong()) }), null),
+            sleepNeed = SleepNeed(metric(number(cNeed)?.takeIf { it > 0 }?.let { it.toLong().minutes }), null),
             sleepDebt = SleepDebt(Metric.absent(AbsentReason.NOT_ENOUGH_DATA)),
             sleepPerformance = SleepPerformance(metric(number(cPerformance)?.roundToInt()?.takeIf { it in 0..100 })),
             sleepConsistency = SleepConsistency(metric(number(cConsistency)?.takeIf { it in 0.0..100.0 })),

@@ -48,17 +48,28 @@ import app.circlet.data.repo.MetricsRepositoryImpl
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -71,7 +82,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class StoreTest {
-    private val zone = ZoneId.of("UTC")
+    private val zone = TimeZone.UTC
     private val time = app.circlet.core.ManualTimeSource(Instant.parse("2026-06-15T12:00:00Z"), zone)
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -79,14 +90,14 @@ class StoreTest {
     fun archivedBaselineSurvivesUnpairRepairAndAlgorithmUpgrade() = runBlocking {
         val filename = "baseline-repair-${System.nanoTime()}.db"
         val first = open(fileName = filename)
-        val today = time.now().atZone(zone).toLocalDate()
+        val today = time.now().toLocalDateTime(zone).date
         val saved = (14 downTo 1).map { ago ->
-            val date = today.minusDays(ago.toLong())
+            val date = today.minus(ago, DateTimeUnit.DAY)
             val summary = emptyDay(date, AbsentReason.NOT_ENOUGH_DATA).copy(
                 recovery = app.circlet.core.Recovery(Metric.of(70, Confidence.HIGH),
                     app.circlet.core.CalibrationStatus.READY, emptyList()),
             )
-            app.circlet.data.db.DaySummaryEntity(date.toString(), 1, time.now().toEpochMilli(), DayCodec.encode(summary))
+            app.circlet.data.db.DaySummaryEntity(date.toString(), 1, time.now().toEpochMilliseconds(), DayCodec.encode(summary))
         }
         saved.forEach { first.data.database.days().upsert(it) }
         first.data.ports.prefs.setPairedAddress("AA:BB:CC:DD:EE:01")
@@ -103,7 +114,7 @@ class StoreTest {
             saved.forEach { row -> assertEquals(row, second.data.database.days().get(row.date)) }
             assertTrue(second.engine.calls.isEmpty())
             assertTrue(second.data.database.dirty().dates().isEmpty())
-            second.data.ports.samples.commit(listOf(sample(time.now().epochSecond, 70, listOf(800))), emptyList())
+            second.data.ports.samples.commit(listOf(sample(time.now().epochSeconds, 70, listOf(800))), emptyList())
             second.data.recomputeNow()
             assertEquals(14, second.engine.histories.getValue(today).count { it.recovery.score.present })
         } finally { second.close() }
@@ -113,10 +124,10 @@ class StoreTest {
     fun algorithmUpgradeRecomputesEveryStaleDayOldestFirst() = runBlocking {
         val opened = open()
         try {
-            val today = time.now().atZone(zone).toLocalDate()
-            val days = (2L downTo 0L).map { today.minusDays(it) }
+            val today = time.now().toLocalDateTime(zone).date
+            val days = (2L downTo 0L).map { today.minus(it, DateTimeUnit.DAY) }
             opened.data.ports.samples.commit(
-                days.map { sample(it.atTime(3, 0).atZone(zone).toEpochSecond(), 60, listOf(1000)) },
+                days.map { sample(LocalDateTime(it.year, it.month, it.day, 3, 0).toInstant(zone).epochSeconds, 60, listOf(1000)) },
                 emptyList(),
             )
             opened.data.recomputeNow()
@@ -134,7 +145,7 @@ class StoreTest {
     fun gen5SamplesAndPacketKindsRoundTripWithoutMixingTemperatureUnits() = runBlocking {
         val opened = open()
         try {
-            val epoch = time.now().epochSecond
+            val epoch = time.now().epochSeconds
             val row = sample(epoch, 70, listOf(800)).copy(
                 generation = app.circlet.core.StrapGeneration.GEN5,
                 skinTemperatureCentiC = 3057,
@@ -226,8 +237,8 @@ class StoreTest {
     fun fullDayBatchedInsertAndRangeRead() = runBlocking {
         val opened = open()
         try {
-            val date = LocalDate.of(2026, 6, 14)
-            val start = date.atStartOfDay(zone).toEpochSecond()
+            val date = LocalDate(2026, 6, 14)
+            val start = date.atStartOfDayIn(zone).epochSeconds
             val samples = List(86_400) { index ->
                 sample(start + index, heart = 50 + index % 15, rr = if (index == 12_345) listOf(812, 906) else emptyList())
             }
@@ -240,7 +251,7 @@ class StoreTest {
             assertEquals(start + 86_399, all.last().epochSecond)
             assertEquals(listOf(812, 906), app.circlet.data.codec.unpackRr(all[12_345].rr))
             // Midnight through 23:59 includes the 18:00 boundary, so the next morning is dirty too.
-            assertEquals(setOf(date.toString(), date.plusDays(1).toString()), db.dirty().dates().toSet())
+            assertEquals(setOf(date.toString(), date.plus(1, DateTimeUnit.DAY).toString()), db.dirty().dates().toSet())
         } finally {
             opened.close()
         }
@@ -250,7 +261,7 @@ class StoreTest {
     fun commitIsDurableAndKeepsTheExplicitRawBytes() = runBlocking {
         val opened = open()
         try {
-            val epoch = LocalDate.of(2026, 6, 15).atTime(12, 0).atZone(zone).toEpochSecond()
+            val epoch = LocalDateTime(2026, 6, 15, 12, 0).toInstant(zone).epochSeconds
             val row = sample(epoch, 61, listOf(1000)).copy(rawRecord = listOf(1, 2, 3))
             opened.data.ports.samples.commit(listOf(row), listOf(RawRecord(epoch, byteArrayOf(9, 9))))
             val db = opened.data.database
@@ -267,13 +278,13 @@ class StoreTest {
     fun recomputeRunsOldestFirstAndKeepsUserEdits() = runBlocking {
         val opened = open()
         try {
-            val dates = listOf(LocalDate.of(2026, 6, 13), LocalDate.of(2026, 6, 11), LocalDate.of(2026, 6, 12))
-            val samples = dates.map { sample(it.atTime(12, 0).atZone(zone).toEpochSecond(), 70, emptyList()) }
+            val dates = listOf(LocalDate(2026, 6, 13), LocalDate(2026, 6, 11), LocalDate(2026, 6, 12))
+            val samples = dates.map { sample(LocalDateTime(it.year, it.month, it.day, 12, 0).toInstant(zone).epochSeconds, 70, emptyList()) }
             opened.data.ports.samples.commit(samples, emptyList())
             opened.data.recomputeNow()
             assertEquals(dates.sorted(), opened.engine.calls.toList())
 
-            val kept = LocalDate.of(2026, 6, 11)
+            val kept = LocalDate(2026, 6, 11)
             val auto = opened.data.ports.workouts.get("auto-$kept")
             assertNotNull(auto)
             opened.data.ports.workouts.update(auto!!.copy(sport = Sport.CYCLING))
@@ -289,7 +300,7 @@ class StoreTest {
             opened.data.recomputeNow()
             assertNull(opened.data.ports.workouts.get("auto-$kept"))
 
-            val manual = manual(LocalDate.of(2026, 6, 12))
+            val manual = manual(LocalDate(2026, 6, 12))
             opened.data.ports.workouts.insert(manual)
             opened.data.recomputeNow()
             assertTrue(opened.engine.manuals.contains(manual.id))
@@ -304,8 +315,8 @@ class StoreTest {
         val opened = open()
         try {
             opened.engine.fail = true
-            val date = LocalDate.of(2026, 6, 15)
-            opened.data.ports.samples.commit(listOf(sample(date.atTime(12, 0).atZone(zone).toEpochSecond(), 60, emptyList())), emptyList())
+            val date = LocalDate(2026, 6, 15)
+            opened.data.ports.samples.commit(listOf(sample(LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(zone).epochSeconds, 60, emptyList())), emptyList())
             opened.data.recomputeNow()
             assertEquals(0, opened.engine.calls.size)
             assertTrue(opened.data.database.dirty().dates().isNotEmpty())
@@ -321,8 +332,8 @@ class StoreTest {
     fun debounceCollapsesABurst() = runBlocking {
         val opened = open(debounceMs = 1_500, startPipeline = true)
         try {
-            val first = LocalDate.of(2026, 6, 10)
-            val second = LocalDate.of(2026, 6, 12)
+            val first = LocalDate(2026, 6, 10)
+            val second = LocalDate(2026, 6, 12)
             opened.data.ports.samples.commit(listOf(noon(first)), emptyList())
             opened.data.ports.samples.commit(listOf(noon(second)), emptyList())
             Thread.sleep(200)
@@ -341,7 +352,7 @@ class StoreTest {
     fun aDrainKeepsRecomputeWaitingUntilSampleCommitsGoQuiet() = runBlocking {
         val opened = open(debounceMs = 50, startPipeline = true, sampleQuietMs = 1_200)
         try {
-            val day = LocalDate.of(2026, 6, 10)
+            val day = LocalDate(2026, 6, 10)
             repeat(4) {
                 opened.data.ports.samples.commit(listOf(noon(day)), emptyList())
                 Thread.sleep(400)
@@ -359,8 +370,8 @@ class StoreTest {
     fun retentionDropsRawRecordsBeforeSamples() = runBlocking {
         val opened = open()
         try {
-            val recent = time.now().epochSecond
-            val old = time.now().minus(Duration.ofDays(20)).epochSecond
+            val recent = time.now().epochSeconds
+            val old = (time.now() - 20.days).epochSeconds
             opened.data.ports.samples.commit(
                 listOf(sample(recent, 60, emptyList()), sample(old, 60, emptyList())),
                 listOf(RawRecord(recent, byteArrayOf(1)), RawRecord(old, byteArrayOf(2))),
@@ -385,7 +396,7 @@ class StoreTest {
             val data = opened.data
             assertTrue(data.journal.deleteTag("alcohol") is Outcome.Err)
             assertTrue(data.journal.saveTag(JournalTag("sauna", "Sauna", builtIn = false)) is Outcome.Ok)
-            val today = LocalDate.of(2026, 6, 15)
+            val today = LocalDate(2026, 6, 15)
             assertTrue(data.journal.saveEntry(JournalEntry(today, setOf("sauna"), "hot")) is Outcome.Ok)
             assertEquals("hot", data.database.journal().entry(today.toString())!!.note)
             val bad = Profile(null, 0, Sex.MALE, 180.0, 75.0, null, emptyList())
@@ -395,21 +406,21 @@ class StoreTest {
             val settings = data.settings.settings.value.copy(doubleTap = DoubleTapAction.MARK_MOMENT)
             data.settings.update(settings)
             assertEquals(DoubleTapAction.MARK_MOMENT, data.ports.doubleTap.current())
-            val load = data.ports.liveLoad.load(Duration.ofMinutes(30), List(1_800) { 160 })
+            val load = data.ports.liveLoad.load(30.minutes, List(1_800) { 160 })
             assertTrue(load.strain.value!! > 0.0)
             assertNotNull(load.calories.value)
             data.ports.prefs.setPairedAddress("AA:BB:CC:DD:EE:FF")
             data.ports.prefs.setStrapName("Band")
             assertEquals("AA:BB:CC:DD:EE:FF", data.ports.prefs.pairedAddress())
             assertEquals("Band", data.ports.prefs.strapName())
-            val alarm = StrapAlarm("am", LocalTime.of(13, 0), java.time.DayOfWeek.values().toSet(), Duration.ofMinutes(10), true)
+            val alarm = StrapAlarm("am", LocalTime(13, 0), DayOfWeek.entries.toSet(), 10.minutes, true)
             assertTrue(data.alarms.set(alarm) is Outcome.Ok)
             assertEquals(alarm.id, data.alarms.next.value!!.alarm.id)
             assertEquals(listOf(alarm), data.ports.prefs.alarms())
             assertTrue(data.onboarding.setCompleted(true) is Outcome.Ok)
             assertEquals("true", data.database.kv().get(Keys.ONBOARDING))
             val stopped = data.workouts.start(Sport.YOGA).let {
-                time.advance(Duration.ofMinutes(25))
+                time.advance(25.minutes)
                 data.workouts.stop()
             }
             assertTrue(stopped is Outcome.Ok)
@@ -424,8 +435,8 @@ class StoreTest {
         val opened = open()
         try {
             val data = opened.data
-            val first = StrapAlarm("one", LocalTime.of(6, 30), setOf(java.time.DayOfWeek.MONDAY), Duration.ZERO, true)
-            val second = StrapAlarm("two", LocalTime.of(7, 30), setOf(java.time.DayOfWeek.MONDAY), Duration.ZERO, true)
+            val first = StrapAlarm("one", LocalTime(6, 30), setOf(DayOfWeek.MONDAY), Duration.ZERO, true)
+            val second = StrapAlarm("two", LocalTime(7, 30), setOf(DayOfWeek.MONDAY), Duration.ZERO, true)
             assertTrue(data.alarms.set(first) is Outcome.Ok)
             assertTrue(data.alarms.set(second) is Outcome.Ok)
             assertTrue(data.alarms.remove("missing") is Outcome.Err)
@@ -441,10 +452,10 @@ class StoreTest {
     @Test(timeout = 60_000)
     fun eveningSampleMarksTwoDays() = runBlocking {        val opened = open()
         try {
-            val date = LocalDate.of(2026, 6, 15)
-            val epoch = date.atTime(18, 0).atZone(zone).toEpochSecond()
+            val date = LocalDate(2026, 6, 15)
+            val epoch = LocalDateTime(date.year, date.month, date.day, 18, 0).toInstant(zone).epochSeconds
             opened.data.ports.samples.commit(listOf(sample(epoch, 55, emptyList())), emptyList())
-            assertEquals(setOf(date.toString(), date.plusDays(1).toString()), opened.data.database.dirty().dates().toSet())
+            assertEquals(setOf(date.toString(), date.plus(1, DateTimeUnit.DAY).toString()), opened.data.database.dirty().dates().toSet())
         } finally {
             opened.close()
         }
@@ -456,18 +467,18 @@ class StoreTest {
         val opened = open(fileName = name)
         try {
             val data = opened.data
-            val epoch = time.now().epochSecond
+            val epoch = time.now().epochSeconds
             data.ports.samples.commit(listOf(sample(epoch, 77, listOf(1000))), listOf(RawRecord(epoch, byteArrayOf(4, 5))))
             data.recomputeNow()
             val folder = context.cacheDir.resolve("backups-${System.nanoTime()}")
             folder.mkdirs()
             val configured = data.portability.updateBackup(
-                app.circlet.core.BackupSettings(true, Duration.ofMinutes(15), folder.absolutePath, null),
+                app.circlet.core.BackupSettings(true, 15.minutes, folder.absolutePath, null),
             )
             assertTrue(configured is Outcome.Ok)
             assertTrue(data.runDueBackup() is Outcome.Ok)
             repeat(7) {
-                time.advance(Duration.ofMinutes(16))
+                time.advance(16.minutes)
                 assertTrue(data.runDueBackup() is Outcome.Ok)
             }
             val kept = folder.listFiles().orEmpty().filter { it.name.startsWith("circlet-backup-") }
@@ -500,13 +511,13 @@ class StoreTest {
     fun replayingABatchReplacesTheSameSecond() = runBlocking {
         val opened = open()
         try {
-            val epoch = LocalDate.of(2026, 6, 15).atTime(12, 0).atZone(zone).toEpochSecond()
+            val epoch = LocalDateTime(2026, 6, 15, 12, 0).toInstant(zone).epochSeconds
             opened.data.ports.samples.commit(listOf(sample(epoch, 60, listOf(800))), emptyList())
             opened.data.ports.samples.commit(listOf(sample(epoch, 72, listOf(900))), emptyList())
             val rows = opened.data.database.samples().range(epoch, epoch)
             assertEquals(1, rows.size)
             assertEquals(72, rows.single().heartRate)
-            assertEquals(2L, opened.data.database.dirty().generation(LocalDate.of(2026, 6, 15).toString()))
+            assertEquals(2L, opened.data.database.dirty().generation(LocalDate(2026, 6, 15).toString()))
         } finally {
             opened.close()
         }
@@ -516,7 +527,7 @@ class StoreTest {
     fun emptyStoreObservesAnAbsentDay() = runBlocking {
         val opened = open()
         try {
-            val day = opened.data.metrics.observeDay(LocalDate.of(2026, 6, 15)).first()
+            val day = opened.data.metrics.observeDay(LocalDate(2026, 6, 15)).first()
             assertEquals(AbsentReason.NOT_ENOUGH_DATA, day.sleep.absentReason)
             assertTrue(day.activities.isEmpty())
             assertTrue(day.heartRateByMinute.isEmpty())
@@ -529,15 +540,15 @@ class StoreTest {
     fun zoneChangeDirtiesTheDaysSamplesCanMoveTo() = runBlocking {
         val opened = open()
         try {
-            val date = LocalDate.of(2026, 6, 15)
-            val far = LocalDate.of(2026, 1, 2)
-            val epoch = far.atTime(2, 0).atZone(zone).toEpochSecond()
+            val date = LocalDate(2026, 6, 15)
+            val far = LocalDate(2026, 1, 2)
+            val epoch = LocalDateTime(far.year, far.month, far.day, 2, 0).toInstant(zone).epochSeconds
             opened.data.ports.samples.commit(listOf(sample(epoch, 60, emptyList())), emptyList())
             opened.data.database.days().upsert(
                 app.circlet.data.db.DaySummaryEntity(
                     date.toString(),
                     1,
-                    time.now().toEpochMilli(),
+                    time.now().toEpochMilliseconds(),
                     DayCodec.encode(emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)),
                 ),
             )
@@ -545,18 +556,18 @@ class StoreTest {
                 val generation = opened.data.database.dirty().generation(iso) ?: continue
                 opened.data.database.dirty().clear(iso, generation)
             }
-            opened.data.noteZone(ZoneId.of("UTC"))
+            opened.data.noteZone(TimeZone.UTC)
             assertTrue(opened.data.database.dirty().dates().isEmpty())
             assertEquals("UTC", opened.data.database.kv().get(Keys.ZONE))
-            opened.data.noteZone(ZoneId.of("America/New_York"))
+            opened.data.noteZone(TimeZone.of("America/New_York"))
             val dirty = opened.data.database.dirty().dates().toSet()
             assertTrue(dirty.contains(date.toString()))
-            assertTrue(dirty.contains(date.minusDays(1).toString()))
-            assertTrue(dirty.contains(date.plusDays(1).toString()))
+            assertTrue(dirty.contains(date.minus(1, DateTimeUnit.DAY).toString()))
+            assertTrue(dirty.contains(date.plus(1, DateTimeUnit.DAY).toString()))
             assertTrue(dirty.contains(far.toString()))
-            assertTrue(dirty.contains(far.minusDays(1).toString()))
+            assertTrue(dirty.contains(far.minus(1, DateTimeUnit.DAY).toString()))
             val generation = opened.data.database.dirty().generation(date.toString())
-            opened.data.noteZone(ZoneId.of("America/New_York"))
+            opened.data.noteZone(TimeZone.of("America/New_York"))
             assertEquals(generation, opened.data.database.dirty().generation(date.toString()))
         } finally {
             opened.close()
@@ -601,7 +612,7 @@ class StoreTest {
     fun committedSkinTempCountsRoundTrip() = runBlocking {
         val opened = open()
         try {
-            val epoch = LocalDate.of(2026, 6, 15).atTime(12, 0).atZone(zone).toEpochSecond()
+            val epoch = LocalDateTime(2026, 6, 15, 12, 0).toInstant(zone).epochSeconds
             opened.data.ports.samples.commit(listOf(sample(epoch, 60, emptyList()).copy(skinTempCount = 935)), emptyList())
             val rows = opened.data.database.samples().range(epoch, epoch)
             assertEquals(935, rows.single().skinTempCount)
@@ -616,24 +627,24 @@ class StoreTest {
     @Test(timeout = 60_000)
     fun storedSleepStageFollowsTheEpoch() = runBlocking {        val opened = open()
         try {
-            val start = time.now().minus(Duration.ofMinutes(20))
+            val start = time.now() - 20.minutes
             val session = SleepSession(
                 id = "nap",
                 kind = SleepKind.NAP,
                 start = start,
-                end = time.now().plus(Duration.ofMinutes(20)),
-                epochs = listOf(SleepEpoch(start, SleepStage.LIGHT, Duration.ofMinutes(40))),
+                end = time.now() + 20.minutes,
+                epochs = listOf(SleepEpoch(start, SleepStage.LIGHT, 40.minutes)),
                 cycles = emptyList(),
                 latency = Duration.ZERO,
                 efficiency = Metric.of(100, Confidence.LOW),
                 wakeEvents = emptyList(),
-                timeInBed = Duration.ofMinutes(40),
-                timeAsleep = Duration.ofMinutes(40),
+                timeInBed = 40.minutes,
+                timeAsleep = 40.minutes,
             )
-            val date = time.now().atZone(zone).toLocalDate()
+            val date = time.now().toLocalDateTime(zone).date
             val day = emptyDay(date, AbsentReason.NOT_ENOUGH_DATA).copy(naps = listOf(session))
             opened.data.database.days().upsert(
-                app.circlet.data.db.DaySummaryEntity(date.toString(), 1, time.now().toEpochMilli(), DayCodec.encode(day)),
+                app.circlet.data.db.DaySummaryEntity(date.toString(), 1, time.now().toEpochMilliseconds(), DayCodec.encode(day)),
             )
             assertEquals(SleepStage.LIGHT, opened.data.ports.sleepStage.current())
         } finally {
@@ -641,12 +652,12 @@ class StoreTest {
         }
     }
 
-    private fun noon(date: LocalDate) = sample(date.atTime(12, 0).atZone(zone).toEpochSecond(), 64, emptyList())
+    private fun noon(date: LocalDate) = sample(LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(zone).epochSeconds, 64, emptyList())
 
     @Test(timeout = 60_000)
     fun healthExportRetriesSurviveReopenAndRespectPartialPermissions() = runBlocking {
         val fileName = "health-retry-${System.nanoTime()}.db"
-        val date = LocalDate.of(2026, 6, 14)
+        val date = LocalDate(2026, 6, 14)
         val client = AuditHealthClient()
         var opened = open(fileName = fileName, healthExportClient = client)
         try {
@@ -694,8 +705,8 @@ class StoreTest {
         source = ActivitySource.MANUAL,
         sport = Sport.YOGA,
         sportConfidence = null,
-        start = date.atTime(12, 0).atZone(zone).toInstant(),
-        end = date.atTime(12, 30).atZone(zone).toInstant(),
+        start = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(zone),
+        end = LocalDateTime(date.year, date.month, date.day, 12, 30).toInstant(zone),
         strain = Metric.of(4.0, Confidence.LOW),
         averageHeartRateBpm = Metric.of(90, Confidence.LOW),
         maxHeartRateBpm = Metric.of(110, Confidence.LOW),
@@ -763,14 +774,14 @@ private class FakeDayEngine : DayEngine {
         histories[input.date] = input.history
         manuals.clear()
         manuals += input.manualActivities.map { it.id }
-        val start = input.date.atTime(8, 0).atZone(input.zone).toInstant()
+        val start = LocalDateTime(input.date.year, input.date.month, input.date.day, 8, 0).toInstant(input.zone)
         val auto = Activity(
             id = "auto-${input.date}",
             source = ActivitySource.AUTO,
             sport = Sport.RUNNING,
             sportConfidence = Confidence.LOW,
             start = start,
-            end = start.plusSeconds(1_800),
+            end = start + 1_800.seconds,
             strain = Metric.of(8.0, Confidence.MEDIUM),
             averageHeartRateBpm = Metric.of(150, Confidence.MEDIUM),
             maxHeartRateBpm = Metric.of(170, Confidence.MEDIUM),
@@ -808,5 +819,5 @@ private class FakeInsights : InsightEngine {
         entries: List<JournalEntry>,
     ): List<TagCorrelation> = emptyList()
 
-    override fun recommendedBedtime(history: List<DaySummary>, zone: ZoneId, now: Instant): Instant? = null
+    override fun recommendedBedtime(history: List<DaySummary>, zone: TimeZone, now: Instant): Instant? = null
 }

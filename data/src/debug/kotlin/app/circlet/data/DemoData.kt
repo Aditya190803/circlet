@@ -4,8 +4,14 @@ import app.circlet.core.GravityVector
 import app.circlet.core.OpticalChannels
 import app.circlet.core.Sample
 import app.circlet.core.SampleSink
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * Debug-only 1 Hz history so the UI can be exercised without a strap.
@@ -18,15 +24,15 @@ object DemoData {
     private const val BATCH = 4_000
 
     fun dayIndex(endDate: LocalDate, date: LocalDate): Int? {
-        val start = endDate.minusDays((DAY_COUNT - 1).toLong())
-        if (date.isBefore(start) || date.isAfter(endDate)) return null
-        return (date.toEpochDay() - start.toEpochDay()).toInt()
+        val start = endDate.minus(DAY_COUNT - 1, DateTimeUnit.DAY)
+        if (date < start || date > endDate) return null
+        return (date.toEpochDays() - start.toEpochDays()).toInt()
     }
 
     /** Null when this second is outside the window, on the empty day, or in a recording gap. */
-    fun sampleOrNull(seed: Long, zone: ZoneId, endDate: LocalDate, epochSecond: Long): Sample? {
-        val local = java.time.Instant.ofEpochSecond(epochSecond).atZone(zone)
-        val index = dayIndex(endDate, local.toLocalDate()) ?: return null
+    fun sampleOrNull(seed: Long, zone: TimeZone, endDate: LocalDate, epochSecond: Long): Sample? {
+        val local = Instant.fromEpochSeconds(epochSecond).toLocalDateTime(zone)
+        val index = dayIndex(endDate, local.date) ?: return null
         if (index == EMPTY_DAY_INDEX) return null
         val hour = local.hour
         val minute = local.minute
@@ -35,14 +41,14 @@ object DemoData {
         return sample(seed, epochSecond, kind)
     }
 
-    suspend fun seed(sink: SampleSink, seed: Long, zone: ZoneId, endDate: LocalDate, nowEpochSecond: Long = Long.MAX_VALUE) {
-        val startDate = endDate.minusDays((DAY_COUNT - 1).toLong())
+    suspend fun seed(sink: SampleSink, seed: Long, zone: TimeZone, endDate: LocalDate, nowEpochSecond: Long = Long.MAX_VALUE) {
+        val startDate = endDate.minus(DAY_COUNT - 1, DateTimeUnit.DAY)
         var date = startDate
-        while (!date.isAfter(endDate)) {
+        while (date <= endDate) {
             val batch = ArrayList<Sample>(BATCH)
-            val from = date.atStartOfDay(zone).toEpochSecond()
+            val from = date.atStartOfDayIn(zone).epochSeconds
             // Never write samples from the future: the last day stops at the present second.
-            val until = minOf(date.plusDays(1).atStartOfDay(zone).toEpochSecond(), nowEpochSecond)
+            val until = minOf(date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).epochSeconds, nowEpochSecond)
             var epoch = from
             while (epoch < until) {
                 val sample = sampleOrNull(seed, zone, endDate, epoch)
@@ -56,7 +62,7 @@ object DemoData {
                 epoch++
             }
             if (batch.isNotEmpty()) sink.commit(batch.toList(), emptyList())
-            date = date.plusDays(1)
+            date = date.plus(1, DateTimeUnit.DAY)
         }
     }
 

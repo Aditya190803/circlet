@@ -3,10 +3,10 @@ package app.circlet.data.importer
 import app.circlet.core.Confidence
 import app.circlet.core.sleepDebtChange
 import java.io.ByteArrayOutputStream
-import java.time.Duration
-import java.time.LocalDate
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -28,7 +28,7 @@ class WhoopExportTest {
     @Test
     fun aFullRowBecomesTheDayTheUserWokeOn() {
         val day = parseWhoopCycles("$header\n$full").single()
-        assertEquals(LocalDate.of(2026, 10, 1), day.date)
+        assertEquals(LocalDate(2026, 10, 1), day.date)
         assertEquals(67, day.recovery.score.value)
         assertEquals(52, day.heart.resting.bpm.value)
         assertEquals(61.0, day.heart.hrv.rmssdMs.value!!, 0.0)
@@ -37,15 +37,15 @@ class WhoopExportTest {
         assertEquals(2310, day.calories.value)
         assertEquals(33.4, day.skinTemperature!!.importedCelsius!!, 0.0)
         val sleep = day.sleep.value!!
-        assertEquals(Duration.ofMinutes(421), sleep.timeAsleep)
-        assertEquals(Duration.ofMinutes(465), sleep.timeInBed)
+        assertEquals(421.minutes, sleep.timeAsleep)
+        assertEquals(465.minutes, sleep.timeInBed)
         assertEquals(91, sleep.efficiency.value)
         // 23:10 at +05:30 is 17:40 UTC.
         assertEquals("2026-09-30T17:40:00Z", sleep.start.toString())
         assertEquals(88, day.sleepPerformance.percent.value)
-        assertEquals(Duration.ofMinutes(478), day.sleepNeed.duration.value)
+        assertEquals(478.minutes, day.sleepNeed.duration.value)
         val change = day.sleepDebtChange()
-        assertEquals(Duration.ofMinutes(59), change.value)
+        assertEquals(59.minutes, change.value)
         assertEquals(Confidence.LOW, change.confidence)
         assertEquals(82.0, day.sleepConsistency.index.value!!, 0.0)
     }
@@ -55,7 +55,7 @@ class WhoopExportTest {
         val days = parseWhoopCycles("$header\n$full\n$noSleep\n$blank")
         assertEquals(2, days.size)
         val second = days[1]
-        assertEquals(LocalDate.of(2026, 10, 2), second.date)
+        assertEquals(LocalDate(2026, 10, 2), second.date)
         assertNull(second.sleep.value)
         assertNull(second.recovery.score.value)
         assertEquals(8.1, second.strain.score.value!!, 0.0)
@@ -65,7 +65,7 @@ class WhoopExportTest {
     fun columnsAreFoundByNameWhateverTheirOrder() {
         val csv = "Day Strain,Cycle start time,Recovery score %\n9.5,2026-10-05 22:00:00,40"
         val day = parseWhoopCycles(csv).single()
-        assertEquals(LocalDate.of(2026, 10, 6), day.date)
+        assertEquals(LocalDate(2026, 10, 6), day.date)
         assertEquals(40, day.recovery.score.value)
         assertEquals(9.5, day.strain.score.value!!, 0.0)
     }

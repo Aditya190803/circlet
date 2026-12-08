@@ -22,7 +22,7 @@ internal fun scheduleBackup(context: Context, backup: BackupSettings) {
             manager.cancelUniqueWork(BACKUP_WORK)
             return
         }
-        val minutes = backup.interval.toMinutes().coerceAtLeast(15)
+        val minutes = backup.interval.inWholeMinutes.coerceAtLeast(15)
         val request = PeriodicWorkRequestBuilder<CircletBackupWorker>(minutes, TimeUnit.MINUTES).build()
         manager.enqueueUniquePeriodicWork(BACKUP_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     } catch (error: IllegalStateException) {

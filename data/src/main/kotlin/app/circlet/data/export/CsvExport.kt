@@ -6,13 +6,18 @@ import app.circlet.core.Metric
 import app.circlet.core.MetricKind
 import app.circlet.core.reading
 import java.io.ByteArrayOutputStream
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toJavaZoneId
 
 private const val HEART_RATE_DAYS = 30L
 private val OFFSET_TIME: DateTimeFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
@@ -33,7 +38,7 @@ private fun DaySummary.field(kind: MetricKind, digits: Int): String = num(readin
 
 private fun Metric<Int>.field(): String = value?.toString() ?: ""
 
-private fun Instant.local(zone: ZoneId): String = OFFSET_TIME.format(atZone(zone).withNano(0))
+private fun Instant.local(zone: TimeZone): String = OFFSET_TIME.format(toJavaInstant().atZone(zone.toJavaZoneId()).withNano(0))
 
 internal fun daysCsv(days: List<DaySummary>): String = csv(
     listOf(
@@ -56,10 +61,10 @@ internal fun daysCsv(days: List<DaySummary>): String = csv(
     },
 )
 
-internal fun workoutsCsv(activities: List<Activity>, zone: ZoneId): String = csv(
+internal fun workoutsCsv(activities: List<Activity>, zone: TimeZone): String = csv(
     listOf("sport", "start", "end", "duration_min", "strain", "avg_bpm", "max_bpm", "kcal"),
     activities.sortedBy { it.start }.map { a ->
-        val activeSeconds = (a.end.epochSecond - a.start.epochSecond - a.pausedSeconds).coerceAtLeast(0)
+        val activeSeconds = (a.end.epochSeconds - a.start.epochSeconds - a.pausedSeconds).coerceAtLeast(0)
         listOf(
             a.sport.name,
             a.start.local(zone),
@@ -74,12 +79,13 @@ internal fun workoutsCsv(activities: List<Activity>, zone: ZoneId): String = csv
 )
 
 /** One row per minute that has a sample, for the last 30 days up to and including [today]. */
-internal fun heartRateCsv(days: List<DaySummary>, today: LocalDate, zone: ZoneId): String {
-    val first = today.minusDays(HEART_RATE_DAYS - 1)
-    val rows = days.filter { !it.date.isBefore(first) && !it.date.isAfter(today) }
+internal fun heartRateCsv(days: List<DaySummary>, today: LocalDate, zone: TimeZone): String {
+    val first = today.minus(HEART_RATE_DAYS - 1, DateTimeUnit.DAY)
+    val javaZone = zone.toJavaZoneId()
+    val rows = days.filter { it.date >= first && it.date <= today }
         .sortedBy { it.date }
         .flatMap { day ->
-            val midnight = day.date.atStartOfDay(zone)
+            val midnight = day.date.toJavaLocalDate().atStartOfDay(javaZone)
             day.heartRateByMinute.mapIndexedNotNull { index, bpm ->
                 bpm?.let { listOf(OFFSET_TIME.format(midnight.plusMinutes(index.toLong())), it.toString()) }
             }
@@ -88,7 +94,7 @@ internal fun heartRateCsv(days: List<DaySummary>, today: LocalDate, zone: ZoneId
 }
 
 /** The zip the export writes: days.csv, workouts.csv and heart_rate.csv. */
-fun csvZip(days: List<DaySummary>, today: LocalDate, zone: ZoneId): ByteArray {
+fun csvZip(days: List<DaySummary>, today: LocalDate, zone: TimeZone): ByteArray {
     val files = listOf(
         "days.csv" to daysCsv(days),
         "workouts.csv" to workoutsCsv(days.flatMap { it.activities }.distinctBy { it.id }, zone),

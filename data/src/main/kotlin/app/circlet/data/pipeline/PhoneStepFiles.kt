@@ -3,7 +3,9 @@ package app.circlet.data.pipeline
 import app.circlet.core.StepCsv
 import app.circlet.core.StepReading
 import java.io.File
-import java.time.LocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 
 /** Where the app records the phone's step counter: one [StepCsv] file per local date. */
 internal fun phoneStepsDir(filesDir: File): File = File(filesDir, "steps")
@@ -15,7 +17,7 @@ internal fun phoneStepsDir(filesDir: File): File = File(filesDir, "steps")
 internal fun readPhoneSteps(dir: File, date: LocalDate): List<StepReading> {
     val today = readDay(dir, date)
     if (today.isEmpty()) return today
-    val baseline = readDay(dir, date.minusDays(1)).maxByOrNull { it.epochMs }
+    val baseline = readDay(dir, date.minus(1, DateTimeUnit.DAY)).maxByOrNull { it.epochMs }
     return listOfNotNull(baseline) + today
 }
 
