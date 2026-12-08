@@ -41,8 +41,9 @@ the request into `docs/HANDOFF.md` under your task heading instead of editing it
   and say so in your report. No Firebase SDK, no analytics SDKs, no network libraries.
 - The only network use is the optional backup to the user's own Firebase project
   (`data/.../cloud`): its REST API over `HttpURLConnection`, HTTPS only. The phone keeps the full
-  history; the cloud is a backup and must never become the only copy. Nothing else may use
-  `INTERNET`.
+  history; the cloud is a backup and must never become the only copy. The one other use is
+  the update check in `app/.../update`, which reads GitHub's latest release and downloads its
+  APK. Nothing else may use `INTERNET`.
 - Android SDK is at `C:\Users\SKA35\Android\Sdk`; JDK 21 is installed. Build with
   `gradlew.bat` from the repository root.
 

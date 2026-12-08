@@ -43,6 +43,7 @@ class MoreActions(
     val diagnostics: () -> Unit = {},
     val gallery: (() -> Unit)? = null,
     val device: () -> Unit = {},
+    val updates: () -> Unit = {},
 )
 
 @Composable
@@ -53,6 +54,7 @@ fun MoreScreen(
     access: Access,
     busy: StrapAction?,
     actions: MoreActions,
+    updateLine: String? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         ScreenColumn {
@@ -73,6 +75,7 @@ fun MoreScreen(
             MenuItem("Import WHOOP history", Glyph.Import, "Bring in your earlier days and baseline", onClick = actions.importHistory)
             MenuSection("Support")
             MenuItem("Sync diagnostics", Glyph.Settings, "How recent syncs ended, with a log you can save", onClick = actions.diagnostics)
+            if (updateLine != null) MenuItem("App updates", Glyph.Sync, updateLine, onClick = actions.updates)
             MenuItem("About and licences", Glyph.Info, "How scores are made, and the open-source notices", onClick = actions.about)
             actions.gallery?.let { open ->
                 MenuItem("Screen gallery", Glyph.Grid, "Debug builds only. Every component and screen state.", onClick = open)

@@ -113,6 +113,10 @@ import app.circlet.ui.design.springGlide
 import app.circlet.ui.design.springSnappy
 import app.circlet.ui.more.AboutScreen
 import app.circlet.ui.more.DiagnosticsScreen
+import app.circlet.ui.more.UpdateSheet
+import app.circlet.ui.more.UpdatesScreen
+import app.circlet.ui.more.updateSummary
+import app.circlet.update.Updater
 import app.circlet.ui.more.MoreActions
 import app.circlet.ui.more.NotificationsScreen
 import app.circlet.ui.more.DeviceSettingsScreen
@@ -166,7 +170,7 @@ enum class Tab(val route: String, val title: String, val glyph: Glyph) {
  * Route table:
  * - sleep, recovery, strain: the three detail screens behind Home's dials
  * - health/monitor: HealthMonitorScreen
- * - more/profile, more/units, more/about, more/pair, more/data, more/import, more/zones, more/diagnostics,
+ * - more/profile, more/units, more/about, more/updates, more/pair, more/data, more/import, more/zones, more/diagnostics,
  *   more/notifications, more/breathe: More rows and setup screens
  * - trends/metric/{kind}: MetricTrendScreen. trends/recap: WeeklyRecapScreen. trends/records: RecordsScreen
  * - alarms: AlarmsScreen
@@ -194,6 +198,7 @@ object Routes {
     const val NOTIFICATIONS = "more/notifications"
     const val ZONES = "more/zones"
     const val DIAGNOSTICS = "more/diagnostics"
+    const val UPDATES = "more/updates"
     const val RECAP = "trends/recap"
     const val RECORDS = "trends/records"
     const val ALARMS = "alarms"
@@ -315,6 +320,10 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
     val entry by nav.currentBackStackEntryAsState()
     val tab = Tab.entries.find { it.route == entry?.destination?.route }
     val access = rememberAccess()
+    val updater = remember { Updater.get(context) }
+    val updateState by updater.state.collectAsStateWithLifecycle()
+    val updatePrompt by updater.prompt.collectAsStateWithLifecycle()
+    LaunchedEffect(updater) { updater.checkIfDue() }
 
     // Scoped to the activity so Home and the three detail tabs share one selected date.
     val day = containerViewModel { c, saved -> DayViewModel(c.metrics, c.strap, c.time, saved) }
@@ -505,7 +514,9 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                             diagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                             gallery =DebugHooks.gallery?.let { { nav.navigate(Routes.GALLERY) } },
                             device = { nav.navigate(Routes.DEVICE) },
+                            updates = { nav.navigate(Routes.UPDATES) },
                         ),
+                        updateLine = updateSummary(updater.installed, updateState),
                     )
                 }
                 composable(Routes.DEVICE) {
@@ -578,6 +589,16 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                 composable(Routes.BREATHE) { BreatheScreen { nav.popBackStack() } }
                 composable(Routes.ZONES) { ZonesScreen { nav.popBackStack() } }
                 composable(Routes.DIAGNOSTICS) { DiagnosticsScreen { nav.popBackStack() } }
+                composable(Routes.UPDATES) {
+                    val automatic by updater.automatic.collectAsStateWithLifecycle()
+                    UpdatesScreen(
+                        updater.installed, updater.supported, updateState, automatic,
+                        onCheck = { updater.check() },
+                        onInstall = updater::install,
+                        onAutomatic = updater::setAutomatic,
+                        onBack = { nav.popBackStack() },
+                    )
+                }
                 composable(Tab.TRENDS.route) {
                     TrendsScreen(
                         onBack = null,
@@ -672,6 +693,17 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                 .padding(bottom = if (tab != null) FloatingBarHeight else 0.dp),
         ) {
             MessageBar(lastMessage)
+        }
+        val offered = updatePrompt
+        if (offered != null && inApp) {
+            UpdateSheet(
+                offered,
+                onInstall = {
+                    updater.install(offered)
+                    nav.navigate(Routes.UPDATES) { launchSingleTop = true }
+                },
+                onLater = { updater.dismiss(offered) },
+            )
         }
     }
 }

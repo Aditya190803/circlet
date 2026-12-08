@@ -13,8 +13,8 @@ android {
         applicationId = "app.circlet"
         minSdk = 31
         targetSdk = 35
-        versionCode = 50
-        versionName = "0.9.0"
+        versionCode = 51
+        versionName = "0.9.1"
     }
 
     buildTypes {
@@ -133,6 +133,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1")
 
     testImplementation(libs.junit)
+    // The real org.json, since android.jar only carries stubs on the JVM.
+    testImplementation("org.json:json:20250517")
 }
 
 // Personal cloud access requires networking; plaintext transport remains disabled.
