@@ -1,7 +1,9 @@
 package app.circlet.strap.sync
 
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 // Ported from OpenStrap edge/lib/sync/sync_policy.dart — BackfillPolicy.
 // Manual and the connect drain are not floored. A strap prompt waits 90 seconds.
@@ -15,18 +17,18 @@ enum class DrainTrigger {
 }
 
 object DrainSchedule {
-    private val PROMPT_FLOOR: Duration = Duration.ofSeconds(90)
-    private val PERIODIC: Duration = Duration.ofMinutes(15)
-    private val PERIODIC_SLACK: Duration = Duration.ofSeconds(30)
-    private val FOREGROUND_FLOOR: Duration = Duration.ofSeconds(60)
+    private val PROMPT_FLOOR: Duration = 90.seconds
+    private val PERIODIC: Duration = 15.minutes
+    private val PERIODIC_SLACK: Duration = 30.seconds
+    private val FOREGROUND_FLOOR: Duration = 60.seconds
 
     fun due(trigger: DrainTrigger, now: Instant, lastStart: Instant?): Boolean {
         if (trigger == DrainTrigger.MANUAL || trigger == DrainTrigger.CONNECT) return true
         if (lastStart == null) return true
-        val elapsed = Duration.between(lastStart, now)
+        val elapsed = now - lastStart
         return when (trigger) {
             DrainTrigger.PROMPT -> elapsed >= PROMPT_FLOOR
-            DrainTrigger.PERIODIC -> elapsed >= PERIODIC.minus(PERIODIC_SLACK)
+            DrainTrigger.PERIODIC -> elapsed >= PERIODIC - PERIODIC_SLACK
             DrainTrigger.FOREGROUND -> elapsed >= FOREGROUND_FLOOR
             DrainTrigger.MANUAL, DrainTrigger.CONNECT -> true
         }

@@ -10,21 +10,21 @@ import app.circlet.strap.support.*
 import app.circlet.strap.wire.*
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class Gen5SessionTest {
-    private val now = Instant.ofEpochSecond(1787822694)
+    private val now = Instant.fromEpochSeconds(1787822694)
 
     @Test fun helloPrecedesClockAndInitHasOnlyRangeAndHistory() = runTest {
         val wire = ProtocolWire()
-        val transport = transport(wire, now.minusSeconds(10))
+        val transport = transport(wire, now - 10.seconds)
         val pauses = mutableListOf<Long>()
-        val session = SessionBringUp(transport, GattOperationQueue(Duration.ofSeconds(2)), wire, Seq(), sleep = { pauses += it })
+        val session = SessionBringUp(transport, GattOperationQueue(2.seconds), wire, Seq(), sleep = { pauses += it })
         assertTrue(session.run("AA", now, false, mutableListOf()) is Outcome.Ok)
         assertEquals(StrapGeneration.GEN5, wire.generation)
         assertEquals(listOf(0x91, 0x0A, 0x8D, 0x22, 0x16), opcodes(transport.writes))
@@ -35,7 +35,7 @@ class Gen5SessionTest {
     @Test fun inSyncHelloAvoidsClockWriteAndNameFailureIsAdvisory() = runTest {
         val wire = ProtocolWire()
         val transport = transport(wire, now, nameReply = false)
-        val session = SessionBringUp(transport, GattOperationQueue(Duration.ofSeconds(2)), wire, Seq(), sleep = {})
+        val session = SessionBringUp(transport, GattOperationQueue(2.seconds), wire, Seq(), sleep = {})
         assertTrue(session.run("AA", now, false, mutableListOf()) is Outcome.Ok)
         assertEquals(listOf(0x91, 0x8D, 0x22, 0x16), opcodes(transport.writes))
     }
@@ -45,9 +45,9 @@ class Gen5SessionTest {
             val wire = ProtocolWire()
             val transport = FakeTransport().apply { strapGeneration = StrapGeneration.GEN5 }
             transport.onWrite = { frame ->
-                if (!missingHello && opcodeOf(frame) == 0x91) reply(wire, frame, helloBody(now.minusSeconds(10)))
+                if (!missingHello && opcodeOf(frame) == 0x91) reply(wire, frame, helloBody(now - 10.seconds))
             }
-            val session = SessionBringUp(transport, GattOperationQueue(Duration.ofSeconds(2)), wire, Seq(), sleep = {})
+            val session = SessionBringUp(transport, GattOperationQueue(2.seconds), wire, Seq(), sleep = {})
             assertTrue(session.run("AA", now, false, mutableListOf()) is Outcome.Err)
             assertTrue(opcodes(transport.writes).none { it == 0x16 })
         }
@@ -64,7 +64,7 @@ class Gen5SessionTest {
                 true
             }
         }.await()
-        assertEquals(now.toEpochMilli(), result!!.hello!!.clockMillis)
+        assertEquals(now.toEpochMilliseconds(), result!!.hello!!.clockMillis)
     }
 
     @Test fun bothGenerationsRejectDangerousFrames() {
@@ -81,8 +81,8 @@ class Gen5SessionTest {
         val wire = ProtocolWire(StrapGeneration.GEN5)
         val hello = wire.hello(1)
         assertNotNull(wire.exchange(hello) { reply(wire, hello, helloBody(now)); true }!!.hello)
-        val next = wire.exchange(wire.setClock(1, now.epochSecond)) { frame ->
-            reply(wire, hello, helloBody(now.minusSeconds(20)))
+        val next = wire.exchange(wire.setClock(1, now.epochSeconds)) { frame ->
+            reply(wire, hello, helloBody(now - 20.seconds))
             reply(wire, frame, byteArrayOf(1))
             true
         }
@@ -98,7 +98,7 @@ class Gen5SessionTest {
                 this[0] = 3; this[103] = 0x40
             }) }
         }
-        val session = SessionBringUp(transport, GattOperationQueue(Duration.ofSeconds(2)), wire, Seq(), sleep = {})
+        val session = SessionBringUp(transport, GattOperationQueue(2.seconds), wire, Seq(), sleep = {})
         val outcome = session.run("AA", now, false, mutableListOf()) as Outcome.Err
         assertEquals(LOCKED_STRAP, (outcome.error as CoreError.Strap).error)
         assertEquals(listOf(0x91), opcodes(transport.writes))
@@ -123,7 +123,7 @@ class Gen5SessionTest {
 
     private fun helloBody(clock: Instant): ByteArray = ByteArray(104).also { body ->
         body[0] = 1
-        ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).putInt(1, 900).putInt(6, clock.epochSecond.toInt())
+        ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).putInt(1, 900).putInt(6, clock.epochSeconds.toInt())
         "5AM0000000".toByteArray().copyInto(body, 14)
         body[91] = 50
         body[92] = 41

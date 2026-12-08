@@ -7,18 +7,18 @@ import app.circlet.core.Outcome
 import app.circlet.core.SleepStageEstimate
 import app.circlet.core.StrapAlarm
 import app.circlet.strap.support.MemoryPrefs
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneOffset
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StrapAlarmRemoveTest {
-    private val zone = ZoneOffset.UTC
+    private val zone = TimeZone.UTC
     private val monday = Instant.parse("2026-10-12T07:00:00Z")
 
     private fun alarms(prefs: MemoryPrefs = MemoryPrefs()) = StrapAlarms(
@@ -45,7 +45,7 @@ class StrapAlarmRemoveTest {
     private fun alarm(id: String, time: LocalTime) = StrapAlarm(
         id = id,
         time = time,
-        weekdays = DayOfWeek.values().toSet(),
+        weekdays = DayOfWeek.entries.toSet(),
         smartWake = Duration.ZERO,
         enabled = true,
     )
@@ -54,8 +54,8 @@ class StrapAlarmRemoveTest {
     fun removeDeletesAndRearmsTheSoonest() = runBlocking {
         val prefs = MemoryPrefs()
         val controller = alarms(prefs)
-        assertTrue(controller.set(alarm("early", LocalTime.of(6, 30))) is Outcome.Ok)
-        assertTrue(controller.set(alarm("late", LocalTime.of(9, 0))) is Outcome.Ok)
+        assertTrue(controller.set(alarm("early", LocalTime(6, 30))) is Outcome.Ok)
+        assertTrue(controller.set(alarm("late", LocalTime(9, 0))) is Outcome.Ok)
         assertEquals(2, controller.alarms.value.size)
 
         assertTrue(controller.remove("missing") is Outcome.Err)
@@ -83,7 +83,7 @@ class StrapAlarmRemoveTest {
         val prefs = MemoryPrefs()
         val controller = StrapAlarms(prefs, ManualTimeSource(monday, zone), SleepStageEstimate.UNKNOWN,
             DoubleTapPolicy { DoubleTapAction.MARK_MOMENT }, radio)
-        assertTrue(controller.set(alarm("wake", LocalTime.of(9, 0))) is Outcome.Err)
+        assertTrue(controller.set(alarm("wake", LocalTime(9, 0))) is Outcome.Err)
         assertEquals(1, prefs.stored.size)
         failed = false
         controller.tick()

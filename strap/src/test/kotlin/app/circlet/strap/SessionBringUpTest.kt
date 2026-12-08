@@ -15,15 +15,17 @@ import app.circlet.strap.support.opcodeOf
 import app.circlet.strap.support.opcodes
 import app.circlet.strap.support.u32le
 import app.circlet.strap.wire.ProtocolWire
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionBringUpTest {
-    private val now = Instant.ofEpochSecond(1_760_227_200L)
+    private val now = Instant.fromEpochSeconds(1_760_227_200L)
 
     @Test
     fun opensInOpenStrapOrderAndSetsTheClockBeforeHistory() = runTest {
@@ -49,7 +51,7 @@ class SessionBringUpTest {
         assertEquals(listOf(0x0A, 0x23, 0x1A, 0x4C, 0x22, 0x43, 0x16), opcodes(transport.writes))
         val clock = innerOf(transport.writes.first())
         assertEquals(0xA0, clock[1].toInt() and 0xFF)
-        assertEquals(now.epochSecond, u32le(clock, 3))
+        assertEquals(now.epochSeconds, u32le(clock, 3))
         assertEquals(0, transport.bondCalls)
         assertEquals(listOf(false), transport.connects)
     }
@@ -124,7 +126,7 @@ class SessionBringUpTest {
     @Test
     fun discoverTimeoutIsTimedOut() = runTest {
         val transport = FakeTransport().apply { discoverDelayMs = 10_000 }
-        val queue = GattOperationQueue(Duration.ofMillis(50))
+        val queue = GattOperationQueue(50.milliseconds)
         val outcome = SessionBringUp(transport, queue, ProtocolWire(), Seq(), gap = Duration.ZERO)
             .run(ADDRESS, now, false, mutableListOf())
         assertEquals(StrapError.TimedOut, strapError(outcome))
@@ -140,7 +142,7 @@ class SessionBringUpTest {
 
     private fun session(transport: FakeTransport) = SessionBringUp(
         transport = transport,
-        queue = GattOperationQueue(Duration.ofSeconds(2)),
+        queue = GattOperationQueue(2.seconds),
         wire = ProtocolWire(),
         seq = Seq(),
         gap = Duration.ZERO,

@@ -27,9 +27,9 @@ import app.circlet.strap.wire.MetaKind
 import app.circlet.strap.wire.ProtocolWire
 import app.circlet.strap.wire.StrapSignal
 import app.circlet.strap.workout.HeartDemand
-import java.time.Duration
-import java.time.Instant
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -313,7 +313,7 @@ internal class StrapLink(
             if (clock?.result != 1) return strap(StrapError.TimedOut)
             sleep(120)
         }
-        return write(wire.setAlarm(seq.live(), at.epochSecond))
+        return write(wire.setAlarm(seq.live(), at.epochSeconds))
     }
 
     override suspend fun disarm(): Outcome<Unit> {
@@ -438,7 +438,7 @@ internal class StrapLink(
                 // Try a bounded direct connection when passive autoConnect stays pending.
                 val autoConnect = (attempt + if (directFirst) 1 else 0) % 2 == 0
                 directReconnect = !autoConnect
-                val outcome = kotlinx.coroutines.withTimeoutOrNull(ReconnectPolicy.STALE_ATTEMPT.toMillis()) {
+                val outcome = kotlinx.coroutines.withTimeoutOrNull(ReconnectPolicy.STALE_ATTEMPT.inWholeMilliseconds) {
                     open(address, autoConnect = autoConnect)
                 }
                 directReconnect = false
@@ -457,7 +457,7 @@ internal class StrapLink(
                     publish { it.copy(link = LinkState.DISCONNECTED, error = StrapError.BluetoothOff) }
                     return@launch
                 }
-                val running = Duration.between(started, time.now())
+                val running = time.now() - started
                 val action = ReconnectPolicy.decide(
                     paired = true,
                     bluetoothOn = transport.bluetoothEnabled(),
@@ -466,7 +466,7 @@ internal class StrapLink(
                     silentFor = null,
                 )
                 if (action == ReconnectAction.WAIT_FOR_RADIO) return@launch
-                sleep(app.circlet.strap.link.Backoff.delay(attempt).toMillis())
+                sleep(app.circlet.strap.link.Backoff.delay(attempt).inWholeMilliseconds)
             }
         }
     }
@@ -543,7 +543,7 @@ internal class StrapLink(
         periodicJob?.cancel()
         periodicJob = scope.launch {
             while (isActive) {
-                sleep(Duration.ofMinutes(15).toMillis())
+                sleep(15.minutes.inWholeMilliseconds)
                 requestDrain(DrainTrigger.PERIODIC)
             }
         }
@@ -561,11 +561,11 @@ internal class StrapLink(
                 if (!drain.open && (foregroundHeart || workoutHeart || elapsed % 60_000L == 0L)) {
                     write(wire.linkValid(seq.live()))
                 }
-                if (!drain.open && Duration.between(lastRx, time.now()).seconds >= 60 && elapsed % 30_000L == 0L) {
+                if (!drain.open && (time.now() - lastRx).inWholeSeconds >= 60 && elapsed % 30_000L == 0L) {
                     write(wire.battery(seq.live()))
                 }
                 if (connection != transport.connectionGeneration) return@launch
-                val silent = Duration.between(lastRx, time.now())
+                val silent = time.now() - lastRx
                 val action = ReconnectPolicy.decide(
                     paired = true,
                     bluetoothOn = transport.bluetoothEnabled(),
@@ -903,7 +903,7 @@ internal class StrapLink(
 
     private suspend fun onSignal(signal: Inbound.Signal) {
         if (!fresh(signal.epochSecond)) return
-        val at = if (signal.epochSecond > 0) Instant.ofEpochSecond(signal.epochSecond) else time.now()
+        val at = if (signal.epochSecond > 0) Instant.fromEpochSeconds(signal.epochSecond) else time.now()
         when (signal.signal) {
             StrapSignal.BATTERY -> {
                 signal.battery?.let { applyBattery(it, at) }
@@ -925,7 +925,7 @@ internal class StrapLink(
                 // Re-arming Gen 5 awaits a clock reply collected by this notification loop.
                 scope.launch { onAlarmFired() }
             }
-            StrapSignal.CLOCK_LOST -> write(wire.setClock(seq.live(), time.now().epochSecond))
+            StrapSignal.CLOCK_LOST -> write(wire.setClock(seq.live(), time.now().epochSeconds))
         }
     }
 
@@ -997,7 +997,7 @@ internal class StrapLink(
 
     private fun fresh(epochSecond: Long): Boolean {
         if (epochSecond <= 0L) return true
-        return abs(time.now().epochSecond - epochSecond) <= 1800
+        return abs(time.now().epochSeconds - epochSecond) <= 1800
     }
 
     private fun sync(draining: Boolean): SyncProgress = SyncProgress(

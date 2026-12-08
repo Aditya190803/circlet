@@ -4,8 +4,9 @@ import app.circlet.core.CoreError
 import app.circlet.core.FoundStrap
 import app.circlet.core.Outcome
 import app.circlet.core.StrapError
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /** Which notify characteristic a chunk arrived on. Each one has its own reassembler. */
@@ -98,7 +99,7 @@ fun connectFailure(status: ConnectStatus): Outcome<Unit>? = when (status) {
 }
 
 /** Spacing OpenStrap leaves between the session-open writes. */
-val SESSION_GAP: Duration = Duration.ofMillis(120)
+val SESSION_GAP: Duration = 120.milliseconds
 
 /** Clock instant the session writes. Tests pass the value; production passes [Instant] from the time source. */
-fun epochSecond(now: Instant): Long = now.epochSecond
+fun epochSecond(now: Instant): Long = now.epochSeconds

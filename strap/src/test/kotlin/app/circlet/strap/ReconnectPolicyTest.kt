@@ -5,8 +5,10 @@ import app.circlet.strap.link.ReconnectAction
 import app.circlet.strap.link.ReconnectPolicy
 import app.circlet.strap.sync.DrainSchedule
 import app.circlet.strap.sync.DrainTrigger
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +40,7 @@ class ReconnectPolicyTest {
     fun aYoungAttemptIsLeftAlone() {
         assertEquals(
             ReconnectAction.NONE,
-            decide(paired = true, bluetoothOn = true, connected = false, attemptRunning = Duration.ofMinutes(1)),
+            decide(paired = true, bluetoothOn = true, connected = false, attemptRunning = 1.minutes),
         )
     }
 
@@ -67,18 +69,18 @@ class ReconnectPolicyTest {
     fun aQuietButFreshLinkStaysUp() {
         assertEquals(
             ReconnectAction.NONE,
-            decide(paired = true, bluetoothOn = true, connected = true, silentFor = Duration.ofSeconds(30)),
+            decide(paired = true, bluetoothOn = true, connected = true, silentFor = 30.seconds),
         )
     }
 
     @Test
     fun backoffCapsAtThirtySeconds() {
-        assertEquals(Duration.ofSeconds(2), Backoff.delay(1))
-        assertEquals(Duration.ofSeconds(4), Backoff.delay(2))
-        assertEquals(Duration.ofSeconds(8), Backoff.delay(3))
-        assertEquals(Duration.ofSeconds(16), Backoff.delay(4))
-        assertEquals(Duration.ofSeconds(30), Backoff.delay(5))
-        assertEquals(Duration.ofSeconds(30), Backoff.delay(9))
+        assertEquals(2.seconds, Backoff.delay(1))
+        assertEquals(4.seconds, Backoff.delay(2))
+        assertEquals(8.seconds, Backoff.delay(3))
+        assertEquals(16.seconds, Backoff.delay(4))
+        assertEquals(30.seconds, Backoff.delay(5))
+        assertEquals(30.seconds, Backoff.delay(9))
     }
 
     @Test
@@ -86,12 +88,12 @@ class ReconnectPolicyTest {
         val start = Instant.parse("2026-10-12T00:00:00Z")
         assertTrue(DrainSchedule.due(DrainTrigger.MANUAL, start, start))
         assertTrue(DrainSchedule.due(DrainTrigger.CONNECT, start, start))
-        assertFalse(DrainSchedule.due(DrainTrigger.PROMPT, start.plusSeconds(89), start))
-        assertTrue(DrainSchedule.due(DrainTrigger.PROMPT, start.plusSeconds(90), start))
-        assertFalse(DrainSchedule.due(DrainTrigger.PERIODIC, start.plus(Duration.ofMinutes(14)), start))
-        assertTrue(DrainSchedule.due(DrainTrigger.PERIODIC, start.plus(Duration.ofMinutes(14).plusSeconds(30)), start))
-        assertFalse(DrainSchedule.due(DrainTrigger.FOREGROUND, start.plusSeconds(59), start))
-        assertTrue(DrainSchedule.due(DrainTrigger.FOREGROUND, start.plusSeconds(60), start))
+        assertFalse(DrainSchedule.due(DrainTrigger.PROMPT, start + 89.seconds, start))
+        assertTrue(DrainSchedule.due(DrainTrigger.PROMPT, start + 90.seconds, start))
+        assertFalse(DrainSchedule.due(DrainTrigger.PERIODIC, start + 14.minutes, start))
+        assertTrue(DrainSchedule.due(DrainTrigger.PERIODIC, start + 14.minutes + 30.seconds, start))
+        assertFalse(DrainSchedule.due(DrainTrigger.FOREGROUND, start + 59.seconds, start))
+        assertTrue(DrainSchedule.due(DrainTrigger.FOREGROUND, start + 60.seconds, start))
     }
 
     private fun decide(

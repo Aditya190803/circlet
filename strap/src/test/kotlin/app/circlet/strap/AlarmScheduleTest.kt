@@ -6,11 +6,19 @@ import app.circlet.strap.alarm.AlarmScheduler
 import app.circlet.strap.alarm.AlarmTick
 import app.circlet.strap.alarm.SmartWake
 import app.circlet.strap.alarm.decideTick
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.atTime
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -19,44 +27,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlarmScheduleTest {
-    private val auckland = ZoneId.of("Pacific/Auckland")
-    private val losAngeles = ZoneId.of("America/Los_Angeles")
-    private val wake = LocalTime.of(7, 30)
+    private val auckland = TimeZone.of("Pacific/Auckland")
+    private val losAngeles = TimeZone.of("America/Los_Angeles")
+    private val wake = LocalTime(7, 30)
 
     @Test
     fun nextFireSkipsDaysThatAreNotSelected() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
-        val wednesday = onOrAfter(monday.plusDays(1), DayOfWeek.WEDNESDAY)
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
+        val wednesday = onOrAfter(monday.plus(1, DateTimeUnit.DAY), DayOfWeek.WEDNESDAY)
         val alarm = alarm(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
-        val before = monday.atTime(7, 0).atZone(auckland).toInstant()
+        val before = monday.atTime(7, 0).toInstant(auckland)
         val first = AlarmScheduler.next(listOf(alarm), before, auckland)
-        assertEquals(monday.atTime(wake).atZone(auckland).toInstant(), first?.at)
-        assertEquals(DayOfWeek.MONDAY, first!!.at.atZone(auckland).dayOfWeek)
+        assertEquals(monday.atTime(wake).toInstant(auckland), first?.at)
+        assertEquals(DayOfWeek.MONDAY, first!!.at.toLocalDateTime(auckland).dayOfWeek)
 
-        val afterMonday = monday.atTime(8, 0).atZone(auckland).toInstant()
+        val afterMonday = monday.atTime(8, 0).toInstant(auckland)
         val second = AlarmScheduler.next(listOf(alarm), afterMonday, auckland)
-        assertEquals(wednesday.atTime(wake).atZone(auckland).toInstant(), second?.at)
-        assertEquals(DayOfWeek.WEDNESDAY, second!!.at.atZone(auckland).dayOfWeek)
+        assertEquals(wednesday.atTime(wake).toInstant(auckland), second?.at)
+        assertEquals(DayOfWeek.WEDNESDAY, second!!.at.toLocalDateTime(auckland).dayOfWeek)
     }
 
     @Test
     fun theSameInstantIsADifferentLocalMorningAcrossZones() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
         val alarm = alarm(setOf(DayOfWeek.MONDAY))
-        val after = monday.atTime(7, 0).atZone(auckland).toInstant()
+        val after = monday.atTime(7, 0).toInstant(auckland)
         val inAuckland = alarm.nextFire(after, auckland)
         val inLosAngeles = alarm.nextFire(after, losAngeles)
-        assertEquals(monday.atTime(wake).atZone(auckland).toInstant(), inAuckland)
-        assertEquals(monday.atTime(wake).atZone(losAngeles).toInstant(), inLosAngeles)
+        assertEquals(monday.atTime(wake).toInstant(auckland), inAuckland)
+        assertEquals(monday.atTime(wake).toInstant(losAngeles), inLosAngeles)
         assertNotEquals(inAuckland, inLosAngeles)
-        assertEquals(DayOfWeek.MONDAY, inAuckland!!.atZone(auckland).dayOfWeek)
-        assertEquals(DayOfWeek.MONDAY, inLosAngeles!!.atZone(losAngeles).dayOfWeek)
+        assertEquals(DayOfWeek.MONDAY, inAuckland!!.toLocalDateTime(auckland).dayOfWeek)
+        assertEquals(DayOfWeek.MONDAY, inLosAngeles!!.toLocalDateTime(losAngeles).dayOfWeek)
     }
 
     @Test
     fun disabledAndEmptySchedulesDoNotFire() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
-        val after = monday.atStartOfDay(auckland).toInstant()
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
+        val after = monday.atStartOfDayIn(auckland)
         assertNull(alarm(setOf(DayOfWeek.MONDAY)).copy(enabled = false).nextFire(after, auckland))
         assertNull(alarm(emptySet()).nextFire(after, auckland))
         assertNull(AlarmScheduler.next(emptyList(), after, auckland))
@@ -64,31 +72,31 @@ class AlarmScheduleTest {
 
     @Test
     fun theSoonerOfTwoAlarmsWins() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
-        val early = alarm(setOf(DayOfWeek.MONDAY)).copy(id = "early", time = LocalTime.of(6, 0))
-        val late = alarm(setOf(DayOfWeek.MONDAY)).copy(id = "late", time = LocalTime.of(8, 0))
-        val after = monday.atStartOfDay(auckland).toInstant()
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
+        val early = alarm(setOf(DayOfWeek.MONDAY)).copy(id = "early", time = LocalTime(6, 0))
+        val late = alarm(setOf(DayOfWeek.MONDAY)).copy(id = "late", time = LocalTime(8, 0))
+        val after = monday.atStartOfDayIn(auckland)
         assertEquals("early", AlarmScheduler.next(listOf(late, early), after, auckland)?.alarm?.id)
     }
 
     @Test
     fun smartWakeFiresOnlyInsideTheWindowOnLightSleep() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
-        val alarm = alarm(setOf(DayOfWeek.MONDAY)).copy(smartWake = Duration.ofMinutes(30))
-        val scheduled = monday.atTime(wake).atZone(auckland).toInstant()
-        val open = scheduled.minus(Duration.ofMinutes(30))
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
+        val alarm = alarm(setOf(DayOfWeek.MONDAY)).copy(smartWake = 30.minutes)
+        val scheduled = monday.atTime(wake).toInstant(auckland)
+        val open = scheduled - 30.minutes
         assertTrue(SmartWake.shouldFire(alarm, open, auckland, SleepStage.LIGHT, connected = true))
         assertTrue(
             SmartWake.shouldFire(
                 alarm,
-                scheduled.minusMillis(1),
+                scheduled - 1.milliseconds,
                 auckland,
                 SleepStage.LIGHT,
                 connected = true,
             ),
         )
         assertFalse(SmartWake.shouldFire(alarm, scheduled, auckland, SleepStage.LIGHT, connected = true))
-        assertFalse(SmartWake.shouldFire(alarm, open.minusMillis(1), auckland, SleepStage.LIGHT, connected = true))
+        assertFalse(SmartWake.shouldFire(alarm, open - 1.milliseconds, auckland, SleepStage.LIGHT, connected = true))
         assertFalse(SmartWake.shouldFire(alarm, open, auckland, SleepStage.DEEP, connected = true))
         assertFalse(SmartWake.shouldFire(alarm, open, auckland, SleepStage.LIGHT, connected = false))
         assertFalse(SmartWake.shouldFire(alarm, open, auckland, null, connected = true))
@@ -105,13 +113,13 @@ class AlarmScheduleTest {
 
     @Test
     fun anEarlyBuzzArmsTheFollowingOccurrence() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
-        val alarm = alarm(setOf(DayOfWeek.MONDAY)).copy(smartWake = Duration.ofMinutes(30))
-        val scheduled = monday.atTime(wake).atZone(auckland).toInstant()
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
+        val alarm = alarm(setOf(DayOfWeek.MONDAY)).copy(smartWake = 30.minutes)
+        val scheduled = monday.atTime(wake).toInstant(auckland)
         val tick = decideTick(
             alarms = listOf(alarm),
             armedFor = null,
-            now = scheduled.minus(Duration.ofMinutes(10)),
+            now = scheduled - 10.minutes,
             zone = auckland,
             stage = SleepStage.LIGHT,
             connected = true,
@@ -120,18 +128,18 @@ class AlarmScheduleTest {
         assertTrue(tick is AlarmTick.FireEarly)
         val early = tick as AlarmTick.FireEarly
         assertEquals(scheduled, early.occurrence)
-        assertEquals(scheduled.atZone(auckland).plusWeeks(1).toInstant(), early.then)
+        assertEquals(monday.plus(1, DateTimeUnit.WEEK).atTime(wake).toInstant(auckland), early.then)
     }
 
     @Test
     fun aBuzzAlreadySentDoesNotFireAgain() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
-        val alarm = alarm(setOf(DayOfWeek.MONDAY)).copy(smartWake = Duration.ofMinutes(30))
-        val scheduled = monday.atTime(wake).atZone(auckland).toInstant()
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
+        val alarm = alarm(setOf(DayOfWeek.MONDAY)).copy(smartWake = 30.minutes)
+        val scheduled = monday.atTime(wake).toInstant(auckland)
         val tick = decideTick(
             alarms = listOf(alarm),
             armedFor = null,
-            now = scheduled.minus(Duration.ofMinutes(10)),
+            now = scheduled - 10.minutes,
             zone = auckland,
             stage = SleepStage.LIGHT,
             connected = true,
@@ -142,10 +150,10 @@ class AlarmScheduleTest {
 
     @Test
     fun aReachedOccurrenceIsRearmedAndADisabledListIsDisarmed() {
-        val monday = onOrAfter(LocalDate.of(2026, 10, 1), DayOfWeek.MONDAY)
+        val monday = onOrAfter(LocalDate(2026, 10, 1), DayOfWeek.MONDAY)
         val alarm = alarm(setOf(DayOfWeek.MONDAY))
-        val scheduled = monday.atTime(wake).atZone(auckland).toInstant()
-        val following = scheduled.atZone(auckland).plusWeeks(1).toInstant()
+        val scheduled = monday.atTime(wake).toInstant(auckland)
+        val following = monday.plus(1, DateTimeUnit.WEEK).atTime(wake).toInstant(auckland)
         val rearm = decideTick(
             alarms = listOf(alarm),
             armedFor = scheduled,
@@ -178,7 +186,7 @@ class AlarmScheduleTest {
 
     private fun onOrAfter(start: LocalDate, day: DayOfWeek): LocalDate {
         var date = start
-        while (date.dayOfWeek != day) date = date.plusDays(1)
+        while (date.dayOfWeek != day) date = date.plus(1, DateTimeUnit.DAY)
         return date
     }
 }

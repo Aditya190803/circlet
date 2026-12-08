@@ -22,7 +22,7 @@ import app.circlet.strap.link.StrapLink
 import app.circlet.strap.notify.StatusNote
 import app.circlet.strap.workout.StrapWorkouts
 import app.circlet.strap.workout.ZoneBuzzer
-import java.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +80,7 @@ object StrapModule {
         val host = AndroidHost(context, note)
         val link = StrapLink(
             transport = AndroidGattTransport(context, diagnostics),
-            queue = GattOperationQueue(Duration.ofSeconds(8)),
+            queue = GattOperationQueue(8.seconds),
             ports = ports,
             time = time,
             scope = scope,

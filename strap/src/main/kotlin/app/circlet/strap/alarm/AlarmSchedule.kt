@@ -3,19 +3,21 @@ package app.circlet.strap.alarm
 import app.circlet.core.ScheduledAlarm
 import app.circlet.core.SleepStage
 import app.circlet.core.StrapAlarm
-import java.time.Instant
-import java.time.ZoneId
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 // The weekly instant comes from StrapAlarm.nextFire. Smart wake does not move that instant.
 object AlarmScheduler {
     /** The soonest enabled alarm strictly after [after]. */
-    fun next(alarms: List<StrapAlarm>, after: Instant, zone: ZoneId): ScheduledAlarm? =
+    fun next(alarms: List<StrapAlarm>, after: Instant, zone: TimeZone): ScheduledAlarm? =
         alarms.mapNotNull { alarm ->
             alarm.nextFire(after, zone)?.let { ScheduledAlarm(alarm, it) }
         }.minByOrNull { it.at }
 
     /** The occurrence to arm once [firedAt] has passed or been buzzed early. */
-    fun following(alarms: List<StrapAlarm>, firedAt: Instant, zone: ZoneId): ScheduledAlarm? =
+    fun following(alarms: List<StrapAlarm>, firedAt: Instant, zone: TimeZone): ScheduledAlarm? =
         next(alarms, firedAt, zone)
 }
 
@@ -27,15 +29,15 @@ object SmartWake {
     fun shouldFire(
         alarm: StrapAlarm,
         now: Instant,
-        zone: ZoneId,
+        zone: TimeZone,
         stage: SleepStage?,
         connected: Boolean,
     ): Boolean {
-        if (!connected || !alarm.enabled || alarm.smartWake.isZero || alarm.smartWake.isNegative) return false
+        if (!connected || !alarm.enabled || alarm.smartWake <= Duration.ZERO) return false
         if (stage != SleepStage.LIGHT) return false
-        val scheduled = alarm.nextFire(now.minusMillis(1), zone) ?: return false
-        val windowStart = scheduled.minus(alarm.smartWake)
-        return !now.isBefore(windowStart) && now.isBefore(scheduled)
+        val scheduled = alarm.nextFire(now - 1.milliseconds, zone) ?: return false
+        val windowStart = scheduled - alarm.smartWake
+        return now >= windowStart && now < scheduled
     }
 }
 
@@ -55,19 +57,19 @@ fun decideTick(
     alarms: List<StrapAlarm>,
     armedFor: Instant?,
     now: Instant,
-    zone: ZoneId,
+    zone: TimeZone,
     stage: SleepStage?,
     connected: Boolean,
     alreadyBuzzed: (StrapAlarm, Instant) -> Boolean,
 ): AlarmTick {
-    if (armedFor != null && !now.isBefore(armedFor)) {
+    if (armedFor != null && now >= armedFor) {
         val next = AlarmScheduler.following(alarms, armedFor, zone)
         return if (next == null) AlarmTick.Disarm else AlarmTick.Rearm(next.at)
     }
     val early = alarms
         .filter { SmartWake.shouldFire(it, now, zone, stage, connected) }
         .mapNotNull { alarm ->
-            val occurrence = alarm.nextFire(now.minusMillis(1), zone) ?: return@mapNotNull null
+            val occurrence = alarm.nextFire(now - 1.milliseconds, zone) ?: return@mapNotNull null
             if (alreadyBuzzed(alarm, occurrence)) null else alarm to occurrence
         }
         .minByOrNull { it.second }

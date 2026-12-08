@@ -5,8 +5,8 @@ import app.circlet.core.Outcome
 import app.circlet.core.StrapError
 import app.circlet.core.StrapGeneration
 import app.circlet.strap.wire.ProtocolWire
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 // Ported from OpenStrap edge/lib/ble/ble_engine.dart — the gen4 `_doConnect` order
 // (bond, MTU 247, discover, subscribe command responses then events then data)
@@ -83,7 +83,7 @@ internal class SessionBringUp(
         }
 
         val frames = listOf(
-            "set-clock" to wire.setClock(seq.live(), now.epochSecond),
+            "set-clock" to wire.setClock(seq.live(), now.epochSeconds),
             "get-hello" to wire.hello(0),
             "get-battery" to wire.battery(seq.live()),
             "get-advertising-name" to wire.advertisingName(1),
@@ -93,7 +93,7 @@ internal class SessionBringUp(
         for ((name, frame) in frames) {
             trace += name
             if (!write(frame)) return strap(StrapError.LinkLost)
-            if (!gap.isZero) sleep(gap.toMillis())
+            if (gap != Duration.ZERO) sleep(gap.inWholeMilliseconds)
         }
         beforeHistorical()
         trace += "send-historical"
@@ -116,7 +116,7 @@ internal class SessionBringUp(
         if (hello.locked == true) return strap(LOCKED_STRAP)
         if (!hello.identityValid) return strap(StrapError.Rejected("Invalid strap identity"))
         if (hello.revision != 1 || hello.clockMillis == null ||
-            kotlin.math.abs(now().toEpochMilli() - hello.clockMillis) >= 2_000
+            kotlin.math.abs(now().toEpochMilliseconds() - hello.clockMillis) >= 2_000
         ) {
             trace += "set-clock"
             val reply = wire.exchange(wire.setClockAt(seq.live(), now()), ::write)

@@ -65,7 +65,7 @@ internal class AndroidGattTransport(
     @Volatile
     override var strapGeneration = StrapGeneration.GEN4
         private set
-    private val profile get() = StrapUuids.profile(strapGeneration)
+    private val profile get() = StrapUuids.gatt(strapGeneration)
 
     @Volatile
     override var connectionGeneration: Long = 0

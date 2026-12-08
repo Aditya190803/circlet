@@ -3,7 +3,8 @@ package app.circlet.strap.diag
 import app.circlet.core.SyncCounters
 import app.circlet.core.SyncDiagnostics
 import app.circlet.core.SyncOutcome
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Write side of the sync diagnostics, used by the link. */
 internal interface SyncRecorder {
@@ -35,7 +36,7 @@ internal interface CounterStore {
 internal class StoredSyncDiagnostics(
     private val store: CounterStore,
     private val log: RotatingLog,
-    private val now: () -> Instant = Instant::now,
+    private val now: () -> Instant = { Clock.System.now() },
 ) : SyncRecorder, SyncDiagnostics {
     override fun log(message: String) = log.append("${now()} $message")
 

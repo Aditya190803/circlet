@@ -1,6 +1,7 @@
 package app.circlet.strap.link
 
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,13 +14,13 @@ import kotlinx.coroutines.withTimeout
  * starts. A timeout or a failure releases the queue so the following operation can run.
  */
 class GattOperationQueue(
-    private val timeout: java.time.Duration,
+    private val timeout: Duration,
 ) {
     private val mutex = Mutex()
 
     suspend fun <T> submit(block: suspend () -> T): QueueOutcome<T> = mutex.withLock {
         try {
-            withTimeout(timeout.toMillis()) {
+            withTimeout(timeout.inWholeMilliseconds) {
                 QueueOutcome.Done(block())
             }
         } catch (timeout: TimeoutCancellationException) {

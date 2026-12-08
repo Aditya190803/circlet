@@ -11,6 +11,10 @@ import app.circlet.protocol.gen5Hello
 import app.circlet.protocol.decodeGen5Summary
 import app.circlet.protocol.clockEpoch
 import app.circlet.core.StrapGeneration
+import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.toJavaUuid
+import kotlin.uuid.toKotlinUuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import app.circlet.protocol.Commands
@@ -94,19 +98,37 @@ internal sealed interface Inbound {
  * Binds the link to `:protocol`.
  * Session bytes are [Commands]. Incoming chunks are [FrameReassembler] then [Decoder].
  */
+internal data class GattIds(
+    val service: java.util.UUID,
+    val commandTo: java.util.UUID,
+    val commandFrom: java.util.UUID,
+    val events: java.util.UUID,
+    val data: java.util.UUID,
+)
+
 /** GATT ids from [Uuids]. The rest of the module does not import `:protocol`. */
+@OptIn(ExperimentalUuidApi::class)
 internal object StrapUuids {
-    val SERVICES = BandProfile.entries.map { it.service }
+    val SERVICES: List<java.util.UUID> = BandProfile.entries.map { it.service.toJavaUuid() }
     fun profile(generation: StrapGeneration) = if (generation == StrapGeneration.GEN5) BandProfile.Gen5 else BandProfile.Gen4
-    fun generation(service: java.util.UUID): StrapGeneration? = BandProfile.fromService(service)?.let {
+    fun gatt(generation: StrapGeneration): GattIds = profile(generation).let {
+        GattIds(
+            service = it.service.toJavaUuid(),
+            commandTo = it.commandTo.toJavaUuid(),
+            commandFrom = it.commandFrom.toJavaUuid(),
+            events = it.events.toJavaUuid(),
+            data = it.data.toJavaUuid(),
+        )
+    }
+    fun generation(service: java.util.UUID): StrapGeneration? = BandProfile.fromService(service.toKotlinUuid())?.let {
         if (it == BandProfile.Gen5) StrapGeneration.GEN5 else StrapGeneration.GEN4
     }
-    val SERVICE = Uuids.SERVICE
-    val CMD_TO = Uuids.CMD_TO_STRAP
-    val CMD_FROM = Uuids.CMD_FROM_STRAP
-    val EVENTS = Uuids.EVENTS_FROM_STRAP
-    val DATA = Uuids.DATA_FROM_STRAP
-    val CCCD = Uuids.CCCD
+    val SERVICE: java.util.UUID = Uuids.SERVICE.toJavaUuid()
+    val CMD_TO: java.util.UUID = Uuids.CMD_TO_STRAP.toJavaUuid()
+    val CMD_FROM: java.util.UUID = Uuids.CMD_FROM_STRAP.toJavaUuid()
+    val EVENTS: java.util.UUID = Uuids.EVENTS_FROM_STRAP.toJavaUuid()
+    val DATA: java.util.UUID = Uuids.DATA_FROM_STRAP.toJavaUuid()
+    val CCCD: java.util.UUID = Uuids.CCCD.toJavaUuid()
 }
 
 internal data class WireReply(val result: Int, val hello: Inbound.HelloInfo?, val clock: Long?)
@@ -182,8 +204,8 @@ internal class ProtocolWire(var generation: StrapGeneration = StrapGeneration.GE
 
     fun setClock(seq: Int, epochSeconds: Long): ByteArray = vetted(builders.setClock(seq, epochSeconds))
 
-    fun setClockAt(seq: Int, at: java.time.Instant): ByteArray =
-        vetted(builders.setClock(seq, at.epochSecond, (at.nano.toLong() * 32768 / 1_000_000_000).toInt()))
+    fun setClockAt(seq: Int, at: Instant): ByteArray =
+        vetted(builders.setClock(seq, at.epochSeconds, (at.nanosecondsOfSecond.toLong() * 32768 / 1_000_000_000).toInt()))
 
     fun getClock(seq: Int): ByteArray = vetted(builders.getClock(seq))
 

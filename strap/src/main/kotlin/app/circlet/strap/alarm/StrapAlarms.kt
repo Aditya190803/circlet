@@ -10,8 +10,8 @@ import app.circlet.core.StrapAlarm
 import app.circlet.core.StrapPrefs
 import app.circlet.core.StrapError
 import app.circlet.core.TimeSource
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,7 +79,7 @@ internal class StrapAlarms(
 
     override suspend fun set(alarm: StrapAlarm): Outcome<Unit> = gate.withLock {
         if (alarm.id.isBlank()) return@withLock invalid("Alarm id is empty")
-        if (alarm.smartWake.isNegative) return@withLock invalid("Smart wake cannot be negative")
+        if (alarm.smartWake.isNegative()) return@withLock invalid("Smart wake cannot be negative")
         alarmsState.value = alarmsState.value.filter { it.id != alarm.id } + alarm
         prefs.setAlarms(alarmsState.value)
         armSoonest()
@@ -102,7 +102,7 @@ internal class StrapAlarms(
     }
 
     override suspend fun setSmartWake(id: String, window: Duration): Outcome<Unit> = gate.withLock {
-        if (window.isNegative) return@withLock invalid("Smart wake cannot be negative")
+        if (window.isNegative()) return@withLock invalid("Smart wake cannot be negative")
         val current = alarmsState.value
         if (current.none { it.id == id }) return@withLock invalid("No alarm with that id")
         alarmsState.value = current.map { if (it.id == id) it.copy(smartWake = window) else it }
@@ -152,7 +152,7 @@ internal class StrapAlarms(
 
     private suspend fun armSoonest(): Outcome<Unit> {
         val now = time.now()
-        val after = earlyThrough?.takeIf { it.isAfter(now) } ?: now
+        val after = earlyThrough?.takeIf { it > now } ?: now
         val upcoming = AlarmScheduler.next(alarmsState.value, after, time.zone())
         desiredAt = upcoming?.at
         deliveryPending = true
@@ -173,10 +173,10 @@ internal class StrapAlarms(
 
     private fun publishNext() {
         val now = time.now()
-        nextState.value = AlarmScheduler.next(alarmsState.value, earlyThrough?.takeIf { it.isAfter(now) } ?: now, time.zone())
+        nextState.value = AlarmScheduler.next(alarmsState.value, earlyThrough?.takeIf { it > now } ?: now, time.zone())
     }
 
-    private fun key(alarm: StrapAlarm, at: Instant): String = "${alarm.id}@${at.epochSecond}"
+    private fun key(alarm: StrapAlarm, at: Instant): String = "${alarm.id}@${at.epochSeconds}"
 
     private fun invalid(detail: String): Outcome<Unit> = Outcome.Err(CoreError.Invalid(detail))
 }

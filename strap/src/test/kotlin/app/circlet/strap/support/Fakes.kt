@@ -26,7 +26,7 @@ import app.circlet.strap.link.ConnectionEvent
 import app.circlet.strap.link.GattNotice
 import app.circlet.strap.link.GattTransport
 import app.circlet.strap.link.NotifyRole
-import java.time.Instant
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

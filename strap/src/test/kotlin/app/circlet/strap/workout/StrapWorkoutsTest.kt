@@ -13,10 +13,11 @@ import app.circlet.core.Outcome
 import app.circlet.core.Sport
 import app.circlet.core.WorkoutStore
 import app.circlet.core.ZoneMinutes
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,7 +40,7 @@ class StrapWorkoutsTest {
         assertEquals(100, workouts.live.value!!.averageHeartRateBpm)
         assertEquals(100, workouts.live.value!!.maxHeartRateBpm)
         assertEquals(1.0, workouts.live.value!!.strain, 0.0)
-        time.advance(Duration.ofSeconds(10))
+        time.advance(10.seconds)
         assertTrue(workouts.resume() is Outcome.Ok)
         heart.beat(120)
         assertEquals(110, workouts.live.value!!.averageHeartRateBpm)
@@ -58,12 +59,12 @@ class StrapWorkoutsTest {
         assertTrue(workouts.start(Sport.RUNNING) is Outcome.Ok)
         heart.beat(100)
         assertTrue(workouts.pause() is Outcome.Ok)
-        time.advance(Duration.ofSeconds(30))
+        time.advance(30.seconds)
         heart.beat(180)
         val activity = workouts.stop().valueOrFail()
         assertEquals(start, activity.start)
         assertEquals(time.now(), activity.end)
-        assertEquals(30L, Duration.between(activity.start, activity.end).seconds)
+        assertEquals(30L, (activity.end - activity.start).inWholeSeconds)
         assertEquals(30L, activity.pausedSeconds)
         assertEquals(start, activity.pauses.single().start)
         assertEquals(time.now(), activity.pauses.single().end)
@@ -98,7 +99,7 @@ class StrapWorkoutsTest {
         assertEquals("workout is already paused", ((second.pause() as Outcome.Err).error as CoreError.Invalid).detail)
     }
 
-    private fun clock() = ManualTimeSource(Instant.parse("2026-06-15T12:00:00Z"), ZoneId.of("UTC"))
+    private fun clock() = ManualTimeSource(Instant.parse("2026-06-15T12:00:00Z"), TimeZone.UTC)
 
     private fun <T> Outcome<T>.valueOrFail(): T {
         if (this is Outcome.Err) error(error.toString())

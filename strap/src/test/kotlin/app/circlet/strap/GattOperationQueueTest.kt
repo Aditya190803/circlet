@@ -4,7 +4,8 @@ package app.circlet.strap
 
 import app.circlet.strap.link.GattOperationQueue
 import app.circlet.strap.link.QueueOutcome
-import java.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -17,7 +18,7 @@ import org.junit.Test
 class GattOperationQueueTest {
     @Test
     fun secondOperationWaitsForTheFirst() = runTest {
-        val queue = GattOperationQueue(Duration.ofSeconds(5))
+        val queue = GattOperationQueue(5.seconds)
         val order = mutableListOf<Int>()
         val gate = CompletableDeferred<Unit>()
         launch {
@@ -39,7 +40,7 @@ class GattOperationQueueTest {
 
     @Test
     fun timeoutReleasesTheQueue() = runTest {
-        val queue = GattOperationQueue(Duration.ofMillis(100))
+        val queue = GattOperationQueue(100.milliseconds)
         val timed = queue.submit {
             delay(1_000)
             "late"
@@ -51,7 +52,7 @@ class GattOperationQueueTest {
 
     @Test
     fun failureReleasesTheQueue() = runTest {
-        val queue = GattOperationQueue(Duration.ofSeconds(1))
+        val queue = GattOperationQueue(1.seconds)
         val failed = queue.submit<Int> { error("radio") }
         assertTrue(failed is QueueOutcome.Failed)
         assertEquals("radio", (failed as QueueOutcome.Failed).detail)
@@ -61,7 +62,7 @@ class GattOperationQueueTest {
 
     @Test
     fun cancellationReleasesTheQueue() = runTest {
-        val queue = GattOperationQueue(Duration.ofSeconds(5))
+        val queue = GattOperationQueue(5.seconds)
         val gate = CompletableDeferred<Unit>()
         val job = launch {
             queue.submit { gate.await() }

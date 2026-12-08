@@ -24,9 +24,9 @@ import app.circlet.strap.support.opcodeOf
 import app.circlet.strap.support.recordFrame
 import app.circlet.strap.support.testPorts
 import app.circlet.core.ManualTimeSource
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -573,7 +573,7 @@ class StrapLinkTest {
         runCurrent()
         assertEquals(false, rig.link.state.value.sync.draining)
         val historical = rig.transport.writes.count { opcodeOf(it) == 0x16 }
-        rig.time.advance(Duration.ofSeconds(60))
+        rig.time.advance(60.seconds)
         assertTrue(rig.link.setLiveHeartRate(true) is Outcome.Ok)
         runCurrent()
         assertEquals(historical + 1, rig.transport.writes.count { opcodeOf(it) == 0x16 })
@@ -692,14 +692,14 @@ class StrapLinkTest {
     }
 
     private fun TestScope.rig(diag: SyncRecorder = SyncRecorder.None): Rig {
-        val time = ManualTimeSource(Instant.parse("2026-10-12T00:00:00Z"), ZoneId.of("Pacific/Auckland"))
+        val time = ManualTimeSource(Instant.parse("2026-10-12T00:00:00Z"), TimeZone.of("Pacific/Auckland"))
         val transport = FakeTransport()
         val sink = RecordingSink()
         val prefs = MemoryPrefs()
         val host = FakeHost()
         val link = StrapLink(
             transport = transport,
-            queue = GattOperationQueue(Duration.ofSeconds(8)),
+            queue = GattOperationQueue(8.seconds),
             ports = testPorts(sink, prefs),
             time = time,
             scope = backgroundScope,

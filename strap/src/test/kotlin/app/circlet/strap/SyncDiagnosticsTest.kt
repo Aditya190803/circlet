@@ -6,7 +6,7 @@ import app.circlet.strap.diag.RotatingLog
 import app.circlet.strap.diag.StoredSyncDiagnostics
 import java.io.File
 import java.nio.file.Files
-import java.time.Instant
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -234,7 +234,7 @@ internal class StrapWorkouts(
             val step = stepZoneBuzz(
                 buzzState,
                 measured?.let(estimator::zoneOf),
-                time.now().toEpochMilli(),
+                time.now().toEpochMilliseconds(),
                 zoneBuzz.enabled(),
                 current.paused,
             )

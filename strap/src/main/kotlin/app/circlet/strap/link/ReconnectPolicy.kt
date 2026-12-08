@@ -1,6 +1,7 @@
 package app.circlet.strap.link
 
-import java.time.Duration
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 // Ported from OpenStrap edge/lib/sync/sync_policy.dart — superviseReconnect,
 // and edge/lib/ble/ble_engine.dart — the 120s liveness fuse (kLivenessFuseSeconds).
@@ -20,8 +21,8 @@ enum class ReconnectAction {
 }
 
 object ReconnectPolicy {
-    val LIVENESS: Duration = Duration.ofSeconds(120)
-    val STALE_ATTEMPT: Duration = Duration.ofSeconds(90)
+    val LIVENESS: Duration = 120.seconds
+    val STALE_ATTEMPT: Duration = 90.seconds
 
     fun decide(
         paired: Boolean,
