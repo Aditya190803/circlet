@@ -55,3 +55,16 @@ Skin temperature and reference ranges. Both are computed by the day pipeline and
 - Nightly settled mean: `app.circlet.analytics.temperature.nightlySkinTemp(counts: List<Int?>, minSamples: Int = 60, minSettledFraction: Double = 0.80, settleBandLow: Double = 40.0): Metric<SettledSkinTemp>`. Input is the target night's sleep-window `Sample.skinTempCount` values in order (null where the layout did not carry the word; non-positive counts are ignored). Output `SettledSkinTemp(meanCounts, settledFraction)` is ADC counts, never degrees. Absent (`NOT_ENOUGH_DATA`) when the window has under 60 valid samples or the settled fraction is under 0.80; drop the night's temperature then, do not substitute.
 - Night score: `app.circlet.analytics.temperature.scoreSkinTemp(nights: List<NightlyTemp>, baselineDays: Int = 21, zThresh: Double = 2.0, persistDays: Int = 2, minBaseline: Int = 7, luteal: List<Boolean>? = null): SkinTemperature`. Input is trailing settled means (`NightlyTemp(date, meanCounts)`, null when the night has none) in ascending date order with the target night last; rebuild the means from stored samples with `nightlySkinTemp`, going back `baselineDays` calendar days. Pass `luteal = null` (Circlet tracks no cycle). Output goes straight onto `DaySummary.skinTemperature`: deviation is tonight's robust z in SDs of the user's own nights, flag is `ELEVATED` only after 2 consecutive nights at z >= 2.0, else `NORMAL`, or `NOT_ENOUGH_BASELINE` until 7 prior nights exist. Constants `SKIN_TEMP_*` in the same package name the gates.
 - Reference list: `app.circlet.analytics.reference.references(profile: Profile, date: LocalDate, history: List<DaySummary>, windowDays: Int = 28, minDays: Int = 7): List<MetricReference>`. Input is the stored profile, the target date, and prior day summaries (only days before `date` and within the window are used). Output goes straight onto `DaySummary.references`: ten entries (HRV, resting heart rate, respiratory rate, sleep duration, sleep efficiency, VO2max, strain, recovery, stress, skin temperature) with personal bands (null until 7 valid days) and published ideals with citations where they exist (null for strain, recovery, stress). No profile or extra input is needed beyond what is listed.
+
+## iPhone (AltStore)
+
+The iPhone app is currently a placeholder screen (`:ioskit` Compose Multiplatform static framework hosted in `iosApp/`) while the shared modules and UI are ported in later stages.
+
+GitHub Actions (`.github/workflows/ios.yml`) builds an unsigned `Circlet-<version>.ipa` and an AltStore v2 source manifest (`altstore-source.json`) on macOS whenever a GitHub release is published (or via manual `workflow_dispatch`), and attaches both to the release.
+
+To install on an iPhone without a Mac:
+1. Install AltServer on your Windows PC and AltStore on your iPhone.
+2. In AltStore, open **Sources** -> **+** and add:
+   `https://github.com/Aditya190803/circlet/releases/latest/download/altstore-source.json`
+3. Install **Circlet** from the source. AltStore re-signs the unsigned IPA with your Apple ID.
+4. With a free Apple ID, sideloaded apps expire after 7 days. Keep AltServer running on the PC (same Wi-Fi or USB) and AltStore refreshes the signature automatically (or tap **Refresh All**).
