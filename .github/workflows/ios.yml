@@ -1,4 +1,4 @@
-name: iOS Release
+name: iOS Build
 
 on:
   release:
@@ -11,19 +11,16 @@ on:
         default: "latest"
         type: string
 
+# This workflow only builds. Publishing is ios-publish.yml, which runs from the default branch
+# after this one succeeds, so nothing here ever holds a write token.
 permissions: {}
 
 jobs:
-  # Runs the tagged code (Gradle, Xcode) with read-only access; publishing happens in a separate job.
   build-ios:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: xcode-27
     permissions:
       contents: read
-    outputs:
-      tag: ${{ steps.release.outputs.tag }}
-      version_name: ${{ steps.version.outputs.version_name }}
-      ipa_name: ${{ steps.version.outputs.ipa_name }}
     steps:
       - name: Resolve release
         id: release
@@ -32,6 +29,7 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_TAG: ${{ github.event.release.tag_name }}
+          EVENT_SHA: ${{ github.sha }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
@@ -46,18 +44,25 @@ jobs:
             echo "Refusing tag '$TAG': expected vX.Y.Z" >&2
             exit 1
           fi
-          PUBLISHED_AT=$(gh release view "$TAG" -R "$REPO" --json publishedAt -q .publishedAt)
-          gh release view "$TAG" -R "$REPO" --json body -q .body > "$RUNNER_TEMP/release-notes.txt"
+          # Resolve the tag to a commit once, so a tag moved mid-run cannot change what is built.
+          if [ "$EVENT_NAME" = "release" ]; then
+            SHA="$EVENT_SHA"
+          else
+            SHA=$(gh api "repos/$REPO/commits/$TAG" -q .sha)
+          fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not resolve $TAG to a commit" >&2
+            exit 1
+          fi
           {
             echo "tag=$TAG"
-            echo "published_at=$PUBLISHED_AT"
+            echo "sha=$SHA"
           } >> "$GITHUB_OUTPUT"
 
-      # Build exactly the commit the release was tagged at, whichever way the workflow started.
-      - name: Check out the release tag
+      - name: Check out the release commit
         uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ steps.release.outputs.tag }}
+          ref: ${{ steps.release.outputs.sha }}
           persist-credentials: false
 
       - name: Read and check the version
@@ -160,114 +165,22 @@ jobs:
           cp -R "$APP_PATH" "$STAGE_DIR/Payload/Circlet.app"
           (cd "$STAGE_DIR" && zip -r -y "$RUNNER_TEMP/$IPA_NAME" Payload)
 
-      - name: Generate AltStore source
+      - name: Describe the build
         env:
-          REPO: ${{ github.repository }}
           TAG: ${{ steps.release.outputs.tag }}
-          IPA_NAME: ${{ steps.version.outputs.ipa_name }}
+          SHA: ${{ steps.release.outputs.sha }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
-          PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
         run: |
-          set -euo pipefail
-          python3 scripts/altstore_source.py \
-            --version "$VERSION_NAME" \
-            --build-version "$VERSION_CODE" \
-            --date "$PUBLISHED_AT" \
-            --download-url "https://github.com/$REPO/releases/download/$TAG/$IPA_NAME" \
-            --ipa "$RUNNER_TEMP/$IPA_NAME" \
-            --release-notes-file "$RUNNER_TEMP/release-notes.txt" \
-            --output "$RUNNER_TEMP/altstore-source.json"
+          jq -n --arg tag "$TAG" --arg sha "$SHA" --arg version "$VERSION_NAME" --arg build "$VERSION_CODE" \
+            '{tag: $tag, sha: $sha, versionName: $version, versionCode: $build}' > "$RUNNER_TEMP/build.json"
 
-      - name: Hand the build to the publish job
+      - name: Hand the build to the publish workflow
         uses: actions/upload-artifact@v4
         with:
-          name: ios-release
+          name: ios-build
           path: |
             ${{ runner.temp }}/${{ steps.version.outputs.ipa_name }}
-            ${{ runner.temp }}/altstore-source.json
+            ${{ runner.temp }}/build.json
           if-no-files-found: error
           retention-days: 7
-
-  # Holds the write token. It runs no code from the tag: it only uploads files and pushes the feed.
-  publish:
-    needs: build-ios
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    # One feed update at a time, never cancelled half-way.
-    concurrency:
-      group: altstore-feed
-      cancel-in-progress: false
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-      TAG: ${{ needs.build-ios.outputs.tag }}
-      VERSION_NAME: ${{ needs.build-ios.outputs.version_name }}
-      IPA_NAME: ${{ needs.build-ios.outputs.ipa_name }}
-    steps:
-      - name: Download the build
-        uses: actions/download-artifact@v4
-        with:
-          name: ios-release
-          path: ${{ runner.temp }}/build
-
-      # A published IPA never changes, so the feed can never point at a half-replaced file.
-      # A rerun keeps the existing IPA and describes that one in the feed.
-      - name: Attach the IPA to the release
-        run: |
-          set -euo pipefail
-          FEED="$RUNNER_TEMP/build/altstore-source.json"
-          EXISTING=$(gh release view "$TAG" -R "$REPO" --json assets -q ".assets[] | select(.name == \"$IPA_NAME\") | .size")
-          if [ -n "$EXISTING" ]; then
-            echo "$IPA_NAME is already on $TAG; keeping it."
-            jq --argjson size "$EXISTING" '.apps[0].versions[0].size = $size' "$FEED" > "$FEED.tmp"
-            mv "$FEED.tmp" "$FEED"
-          else
-            gh release upload "$TAG" "$RUNNER_TEMP/build/$IPA_NAME" -R "$REPO"
-          fi
-
-      - name: Check the IPA downloads publicly
-        run: |
-          set -euo pipefail
-          FEED="$RUNNER_TEMP/build/altstore-source.json"
-          URL=$(jq -r '.apps[0].versions[0].downloadURL' "$FEED")
-          EXPECTED=$(jq -r '.apps[0].versions[0].size' "$FEED")
-          ACTUAL=$(curl -fsSL --retry 5 --retry-all-errors -o /dev/null -w '%{size_download}' "$URL")
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "Downloaded $ACTUAL bytes from $URL, feed says $EXPECTED" >&2
-            exit 1
-          fi
-
-      # The feed is one file on the altstore branch, served from raw.githubusercontent.com.
-      # A git push replaces it atomically, and an older build never replaces a newer one.
-      - name: Publish the AltStore feed
-        run: |
-          set -euo pipefail
-          REMOTE="https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
-          FEED_DIR="$RUNNER_TEMP/feed"
-          if git ls-remote --exit-code --heads "$REMOTE" altstore >/dev/null; then
-            git clone --quiet --depth 1 --branch altstore "$REMOTE" "$FEED_DIR"
-          else
-            git init --quiet -b altstore "$FEED_DIR"
-            git -C "$FEED_DIR" remote add origin "$REMOTE"
-          fi
-          CURRENT=""
-          if [ -f "$FEED_DIR/altstore-source.json" ]; then
-            CURRENT=$(jq -r '.apps[0].versions[0].version' "$FEED_DIR/altstore-source.json")
-          fi
-          if [ -n "$CURRENT" ] && [ "$CURRENT" != "$VERSION_NAME" ] \
-            && [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION_NAME" | sort -V | tail -1)" = "$CURRENT" ]; then
-            echo "The feed already offers $CURRENT, newer than $VERSION_NAME; leaving it."
-            exit 0
-          fi
-          cp "$RUNNER_TEMP/build/altstore-source.json" "$FEED_DIR/altstore-source.json"
-          cd "$FEED_DIR"
-          git add altstore-source.json
-          if git diff --cached --quiet; then
-            echo "The feed is already up to date."
-            exit 0
-          fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "AltStore feed: Circlet $VERSION_NAME"
-          git push --quiet origin HEAD:altstore

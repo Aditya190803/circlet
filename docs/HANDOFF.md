@@ -60,7 +60,9 @@ Skin temperature and reference ranges. Both are computed by the day pipeline and
 
 The iPhone app is currently a placeholder screen (`:ioskit` Compose Multiplatform static framework hosted in `iosApp/`) while the shared modules and UI are ported in later stages.
 
-GitHub Actions (`.github/workflows/ios.yml`) builds an unsigned `Circlet-<version>.ipa` on macOS whenever a `vX.Y.Z` release is published (or via manual `workflow_dispatch`). The build job runs read-only; a separate publish job attaches the IPA to the release (an IPA already there is never replaced), checks it downloads, then commits `altstore-source.json` to the `altstore` branch. The feed URL never changes, a git push updates it atomically, and an older build never replaces a newer version.
+`.github/workflows/ios.yml` (iOS Build) builds an unsigned `Circlet-<version>.ipa` on macOS from the exact commit of a published `vX.Y.Z` release (or via manual `workflow_dispatch`), with read-only access. When it succeeds, `.github/workflows/ios-publish.yml` (iOS Publish) runs from the default branch: it re-checks the tag, version and commit (the tag must still point at the built commit, and that commit must be on the default branch), attaches the IPA to the release (a finished IPA is never replaced), checks it downloads, then writes the AltStore feed and commits it to the `altstore` branch. Feed updates queue one at a time, a git push swaps the file atomically, and an older build never replaces a newer version. `workflow_run` only fires for workflow files on the default branch, so publishing starts once both files are merged. Publish releases only from reviewed `master` commits (`scripts/release.sh` tags HEAD and pushes it to master).
+
+The feed exists from the first successful iPhone build onwards; until then the URL below returns 404.
 
 To install on an iPhone without a Mac:
 1. Install AltServer on your Windows PC and AltStore on your iPhone.

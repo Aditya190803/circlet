@@ -1,0 +1,141 @@
+name: iOS Publish
+
+# workflow_run always runs this file from the default branch, never from a release tag, so the
+# write token below only ever executes reviewed code. It treats the build's files as untrusted input.
+on:
+  workflow_run:
+    workflows: ["iOS Build"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    # One feed update at a time, in order, none cancelled.
+    concurrency:
+      group: altstore-feed
+      queue: max
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download the build
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-build
+          path: ${{ runner.temp }}/build
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the build
+        run: |
+          set -euo pipefail
+          BUILD="$RUNNER_TEMP/build"
+          TAG=$(jq -r .tag "$BUILD/build.json")
+          SHA=$(jq -r .sha "$BUILD/build.json")
+          VERSION_NAME=$(jq -r .versionName "$BUILD/build.json")
+          VERSION_CODE=$(jq -r .versionCode "$BUILD/build.json")
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad tag '$TAG'" >&2; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Bad commit '$SHA'" >&2; exit 1; }
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "Bad build number '$VERSION_CODE'" >&2; exit 1; }
+          [ "v$VERSION_NAME" = "$TAG" ] || { echo "$TAG does not match version $VERSION_NAME" >&2; exit 1; }
+          IPA_NAME="Circlet-$VERSION_NAME.ipa"
+          [ -s "$BUILD/$IPA_NAME" ] || { echo "$IPA_NAME is missing from the build" >&2; exit 1; }
+          # The tag must still point at the built commit, and that commit must be on the default branch.
+          [ "$(gh api "repos/$REPO/commits/$TAG" -q .sha)" = "$SHA" ] || { echo "$TAG has moved since it was built" >&2; exit 1; }
+          STATUS=$(gh api "repos/$REPO/compare/$SHA...$DEFAULT_BRANCH" -q .status)
+          case "$STATUS" in
+            ahead|identical) ;;
+            *) echo "$SHA is not on $DEFAULT_BRANCH ($STATUS)" >&2; exit 1 ;;
+          esac
+          {
+            echo "TAG=$TAG"
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "IPA_NAME=$IPA_NAME"
+          } >> "$GITHUB_ENV"
+
+      # A finished IPA is never replaced, so the feed can never point at a half-uploaded file.
+      # An upload that failed part-way leaves an empty "starter" asset, which is removed and retried.
+      - name: Attach the IPA to the release
+        run: |
+          set -euo pipefail
+          ASSET=$(gh api "repos/$REPO/releases/tags/$TAG" | jq -c --arg name "$IPA_NAME" '.assets[] | select(.name == $name)')
+          if [ -n "$ASSET" ] && [ "$(jq -r .state <<<"$ASSET")" = uploaded ] && [ "$(jq -r .size <<<"$ASSET")" -gt 0 ]; then
+            echo "$IPA_NAME is already on $TAG; keeping it."
+          else
+            if [ -n "$ASSET" ]; then
+              gh api -X DELETE "repos/$REPO/releases/assets/$(jq -r .id <<<"$ASSET")"
+            fi
+            gh release upload "$TAG" "$RUNNER_TEMP/build/$IPA_NAME" -R "$REPO"
+          fi
+
+      - name: Check the IPA downloads publicly
+        run: |
+          set -euo pipefail
+          URL="https://github.com/$REPO/releases/download/$TAG/$IPA_NAME"
+          SIZE=$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$IPA_NAME" '.assets[] | select(.name == $name and .state == "uploaded") | .size')
+          ACTUAL=$(curl -fsSL --retry 5 --retry-all-errors -o /dev/null -w '%{size_download}' "$URL")
+          if [ -z "$SIZE" ] || [ "$ACTUAL" != "$SIZE" ]; then
+            echo "Downloaded $ACTUAL bytes from $URL, the release lists '$SIZE'" >&2
+            exit 1
+          fi
+          echo "IPA_SIZE=$SIZE" >> "$GITHUB_ENV"
+          echo "IPA_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Write the AltStore feed
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" -R "$REPO" --json body -q .body > "$RUNNER_TEMP/release-notes.txt"
+          python3 scripts/altstore_source.py \
+            --version "$VERSION_NAME" \
+            --build-version "$VERSION_CODE" \
+            --date "$(gh release view "$TAG" -R "$REPO" --json publishedAt -q .publishedAt)" \
+            --download-url "$IPA_URL" \
+            --size "$IPA_SIZE" \
+            --release-notes-file "$RUNNER_TEMP/release-notes.txt" \
+            --output "$RUNNER_TEMP/altstore-source.json"
+
+      # The feed is one file on the altstore branch, served from raw.githubusercontent.com.
+      # A git push replaces it atomically, and an older build never replaces a newer one.
+      - name: Publish the AltStore feed
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          FEED_DIR="$RUNNER_TEMP/feed"
+          if git ls-remote --exit-code --heads "$REMOTE" altstore >/dev/null; then
+            git clone --quiet --depth 1 --branch altstore "$REMOTE" "$FEED_DIR"
+          else
+            git init --quiet -b altstore "$FEED_DIR"
+            git -C "$FEED_DIR" remote add origin "$REMOTE"
+          fi
+          CURRENT=""
+          if [ -f "$FEED_DIR/altstore-source.json" ]; then
+            CURRENT=$(jq -r '.apps[0].versions[0].version' "$FEED_DIR/altstore-source.json")
+          fi
+          if [ -n "$CURRENT" ] && [ "$CURRENT" != "$VERSION_NAME" ] \
+            && [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION_NAME" | sort -V | tail -1)" = "$CURRENT" ]; then
+            echo "The feed already offers $CURRENT, newer than $VERSION_NAME; leaving it."
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/altstore-source.json" "$FEED_DIR/altstore-source.json"
+          cd "$FEED_DIR"
+          git add altstore-source.json
+          if git diff --cached --quiet; then
+            echo "The feed is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "AltStore feed: Circlet $VERSION_NAME"
+          git push --quiet origin HEAD:altstore
