@@ -523,6 +523,13 @@ fun ZoneBars(zones: ZoneMinutes?) {
 
 private val RoundBar = androidx.compose.foundation.shape.RoundedCornerShape(5.dp)
 
+/** Whole seconds from [start] to [at], rounded down like `java.time.Duration.getSeconds`. */
+internal fun secondsFrom(start: Instant, at: Instant): Long {
+    val span = at - start
+    val whole = span.inWholeSeconds
+    return if (span < whole.seconds) whole - 1 else whole
+}
+
 /**
  * Stress through one day. Each point is a bar at its time of day, taller and warmer as the
  * score rises. [dayStart] is local midnight. An empty list draws the grid with [emptyText].
@@ -533,12 +540,12 @@ fun StressTimeline(points: List<StressPoint>, dayStart: Instant, emptyText: Stri
     var touch by remember(dayStart) { mutableStateOf<Float?>(null) }
     val filled = remember(points, dayStart) {
         points.mapNotNull { point ->
-            (point.at - dayStart).inWholeSeconds.takeIf { it in 0 until 24 * 3600L }?.let { (it / 3600).toInt() }
+            secondsFrom(dayStart, point.at).takeIf { it in 0 until 24 * 3600L }?.let { (it / 3600).toInt() }
         }.toSet()
     }
     val hour = touch?.let { scrubHour(filled, it) }
     val inHour = hour?.let { h ->
-        points.filter { (it.at - dayStart).inWholeSeconds in h * 3600L until (h + 1) * 3600L }
+        points.filter { secondsFrom(dayStart, it.at) in h * 3600L until (h + 1) * 3600L }
     }.orEmpty()
     Column(modifier) {
         ScrubReadout(
@@ -560,7 +567,7 @@ fun StressTimeline(points: List<StressPoint>, dayStart: Instant, emptyText: Stri
                 val slot = size.width / 24f
                 val bar = slot * 0.6f
                 for (point in points) {
-                    val hours = (point.at - dayStart).inWholeSeconds / 3600f
+                    val hours = secondsFrom(dayStart, point.at) / 3600f
                     if (hours < 0f || hours >= 24f) continue
                     val height = size.height * (point.score / 100.0).toFloat().coerceIn(0.04f, 1f)
                     val dim = hour != null && hours.toInt() != hour

@@ -1,10 +1,8 @@
 package app.circlet.core
 
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
-import kotlin.math.round
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.time.Instant
@@ -91,16 +89,7 @@ object Route {
         append("    </trkseg>\n  </trk>\n</gpx>\n")
     }
 
-    private fun coordinate(value: Double): String {
-        if (value.isNaN()) return "NaN"
-        if (value.isInfinite()) return if (value < 0) "-Infinity" else "Infinity"
-        val negative = value < 0.0 || (value == 0.0 && 1.0 / value < 0.0)
-        val scale = 10_000_000L
-        val scaled = round(abs(value) * scale).toLong()
-        val whole = scaled / scale
-        val frac = (scaled % scale).toString().padStart(7, '0')
-        return if (negative) "-$whole.$frac" else "$whole.$frac"
-    }
+    private fun coordinate(value: Double): String = fixedDecimal(value, 7)
 
     private fun escape(text: String): String =
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")

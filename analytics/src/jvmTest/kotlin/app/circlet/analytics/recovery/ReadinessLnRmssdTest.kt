@@ -54,6 +54,15 @@ class ReadinessLnRmssdTest {
     }
 
     @Test
+    fun minutePrecisionOffsetLabelsStillCountAsDates() {
+        val hist = listOf(3.0, 4.0, 5.0, 6.0)
+        val dates = listOf("2026-09-01", "2026-09-02", "2026-09-03", "2026-10-04T23:59Z")
+        val m = readinessLnRmssd(hist, dates = dates)
+        assertFalse(m.note, m.present)
+        assertTrue(m.note!!.contains("need_baseline"))
+    }
+
+    @Test
     fun oneUnparseableDateFallsBackToRows() {
         val hist = listOf(4.0, 4.05, 3.95, 4.0, 4.1, 3.9, 4.0, 3.5)
         val dates = listOf("n/a") + (2..8).map { "2026-08-0$it" }

@@ -4,18 +4,16 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-private val FIREBASE_RTDB_URL = Regex(
-    "^https://([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\\.(?:firebaseio\\.com|firebasedatabase\\.app))$",
-)
-
 data class CloudConfig(val databaseUrl: String, val apiKey: String) {
     fun validated(): CloudConfig {
-        val normalized = databaseUrl.trim().trimEnd('/')
-        require(FIREBASE_RTDB_URL.matches(normalized)) {
-            "Enter the HTTPS Realtime Database URL from your Firebase project."
-        }
+        val text = databaseUrl.trim().trimEnd('/')
+        val uri = urlParts(text) ?: throw IllegalArgumentException("Enter a valid Firebase Realtime Database URL.")
+        require(uri.scheme == "https" && uri.port == -1 && uri.userInfo == null &&
+            uri.query == null && uri.fragment == null && uri.path.isNullOrEmpty() &&
+            uri.host?.let { it.endsWith(".firebaseio.com") || it.endsWith(".firebasedatabase.app") } == true
+        ) { "Enter the HTTPS Realtime Database URL from your Firebase project." }
         require(apiKey.trim().matches(Regex("AIza[A-Za-z0-9_-]{35}"))) { "Enter your project's Firebase API key." }
-        return CloudConfig(normalized, apiKey.trim())
+        return CloudConfig(text, apiKey.trim())
     }
 }
 
