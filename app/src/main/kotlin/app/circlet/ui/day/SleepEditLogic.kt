@@ -3,7 +3,10 @@ package app.circlet.ui.day
 import app.circlet.core.SleepEdit
 import app.circlet.core.SleepSession
 import kotlin.time.Duration.Companion.hours
+import java.time.temporal.ChronoUnit
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -13,9 +16,10 @@ import kotlinx.datetime.toInstant
 
 private val DEFAULT_NIGHT = 8.hours
 
-private fun Instant.truncateToMinutes(): Instant = Instant.fromEpochSeconds(epochSeconds.floorDiv(60L) * 60L)
+// Android's own Instant.truncatedTo, so edits keep the platform's rounding (Android 12 differs before 1970).
+internal fun Instant.truncateToMinutes(): Instant = toJavaInstant().truncatedTo(ChronoUnit.MINUTES).toKotlinInstant()
 
-private fun Instant.truncateToSeconds(): Instant = Instant.fromEpochSeconds(epochSeconds)
+private fun Instant.truncateToSeconds(): Instant = toJavaInstant().truncatedTo(ChronoUnit.SECONDS).toKotlinInstant()
 
 /**
  * Where the bed and wake steppers start: the detected night, or an 11 PM to 7 AM night

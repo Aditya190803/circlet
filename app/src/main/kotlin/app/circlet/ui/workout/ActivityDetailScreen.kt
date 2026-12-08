@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import app.circlet.ui.design.minutesWords
+import app.circlet.ui.design.secondsFrom
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import app.circlet.core.ActivitySource
 import app.circlet.core.Outcome
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
+import app.circlet.ui.day.truncateToMinutes
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
@@ -188,8 +190,8 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
 
     if (editingTime && ready != null) {
         val now = remember { Clock.System.now() }
-        var startAt by remember { mutableStateOf(Instant.fromEpochSeconds(ready.start.epochSeconds.floorDiv(60L) * 60L)) }
-        var endAt by remember { mutableStateOf(Instant.fromEpochSeconds(ready.end.epochSeconds.floorDiv(60L) * 60L)) }
+        var startAt by remember { mutableStateOf(ready.start.truncateToMinutes()) }
+        var endAt by remember { mutableStateOf(ready.end.truncateToMinutes()) }
         val problem = timeProblem(startAt, endAt, now)
         Sheet(title = "Edit time", onDismiss = { editingTime = false }) {
             TimeStepper("Start", startAt, null, format) { startAt = it }
@@ -383,8 +385,8 @@ private fun ZoneRows(activity: Activity) {
 /** The slice of a day's per-minute heart rate that falls inside [activity]. */
 private fun workoutMinutes(day: List<Int?>, activity: Activity, date: LocalDate, format: TimeFormat): List<Int?> {
     val dayStart = date.atStartOfDayIn(format.zone)
-    val from = ((activity.start - dayStart).inWholeMinutes.toInt()).coerceIn(0, day.size)
-    val to = ((activity.end - dayStart).inWholeMinutes.toInt() + 1).coerceIn(from, day.size)
+    val from = (secondsFrom(dayStart, activity.start) / 60).toInt().coerceIn(0, day.size)
+    val to = (secondsFrom(dayStart, activity.end) / 60 + 1).toInt().coerceIn(from, day.size)
     return day.subList(from, to)
 }
 
