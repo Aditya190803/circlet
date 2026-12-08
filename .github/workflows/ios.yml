@@ -1,0 +1,154 @@
+name: iOS Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "GitHub release tag to attach the IPA to (default: latest)"
+        required: false
+        default: "latest"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "release" ]; then
+            TAG="$EVENT_TAG"
+          elif [ -z "$INPUT_TAG" ] || [ "$INPUT_TAG" = "latest" ]; then
+            TAG=$(gh release view -R "${{ github.repository }}" --json tagName -q .tagName)
+          else
+            TAG="$INPUT_TAG"
+          fi
+
+          VERSION_NAME=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          VERSION_CODE=$(sed -n 's/^ *versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts)
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "Could not read versionName/versionCode from app/build.gradle.kts" >&2
+            exit 1
+          fi
+
+          PUBLISHED_AT=$(gh release view "$TAG" -R "${{ github.repository }}" --json publishedAt -q .publishedAt)
+          gh release view "$TAG" -R "${{ github.repository }}" --json body -q .body > "${RUNNER_TEMP}/release-notes.txt"
+
+          {
+            echo "tag=$TAG"
+            echo "version_name=$VERSION_NAME"
+            echo "version_code=$VERSION_CODE"
+            echo "published_at=$PUBLISHED_AT"
+            echo "ipa_name=Circlet-${VERSION_NAME}.ipa"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-ios-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-ios-${{ runner.os }}-
+
+      - name: Cache Kotlin/Native (Konan)
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build CircletKit static framework
+        run: ./gradlew :ioskit:linkReleaseFrameworkIosArm64 --no-daemon
+
+      - name: Generate Xcode project
+        working-directory: iosApp
+        run: xcodegen generate
+
+      - name: Archive unsigned iOS app
+        env:
+          CIRCLET_SKIP_GRADLE: "1"
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project iosApp/Circlet.xcodeproj \
+            -scheme Circlet \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "${RUNNER_TEMP}/Circlet.xcarchive" \
+            CIRCLET_SKIP_GRADLE=1 \
+            MARKETING_VERSION="${{ steps.release.outputs.version_name }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.release.outputs.version_code }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="${RUNNER_TEMP}/Circlet.xcarchive/Products/Applications/Circlet.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Expected app bundle not found at $APP_PATH" >&2
+            exit 1
+          fi
+          STAGE_DIR="${RUNNER_TEMP}/ipa-stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/Payload"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/Circlet.app"
+          IPA_PATH="${RUNNER_TEMP}/${{ steps.release.outputs.ipa_name }}"
+          (cd "$STAGE_DIR" && zip -r -y "$IPA_PATH" Payload)
+
+      - name: Generate AltStore source
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.release.outputs.tag }}"
+          IPA_NAME="${{ steps.release.outputs.ipa_name }}"
+          IPA_PATH="${RUNNER_TEMP}/${IPA_NAME}"
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${IPA_NAME}"
+          python3 scripts/altstore_source.py \
+            --version "${{ steps.release.outputs.version_name }}" \
+            --build-version "${{ steps.release.outputs.version_code }}" \
+            --date "${{ steps.release.outputs.published_at }}" \
+            --download-url "$DOWNLOAD_URL" \
+            --ipa "$IPA_PATH" \
+            --release-notes-file "${RUNNER_TEMP}/release-notes.txt" \
+            --output "${RUNNER_TEMP}/altstore-source.json"
+
+      - name: Upload IPA and AltStore source to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.release.outputs.tag }}"
+          IPA_PATH="${RUNNER_TEMP}/${{ steps.release.outputs.ipa_name }}"
+          gh release upload "$TAG" \
+            "$IPA_PATH" \
+            "${RUNNER_TEMP}/altstore-source.json" \
+            -R "${{ github.repository }}" \
+            --clobber
