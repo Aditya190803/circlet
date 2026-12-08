@@ -27,10 +27,12 @@ import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.Notice
 import app.circlet.ui.state.dayUiState
 import app.circlet.ui.state.today
-import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -81,9 +83,9 @@ class UiLogicTest {
 
     @Test
     fun fourteenEarlierRecoveryNightsAreNotCalibrating() {
-        val today = LocalDate.of(2026, 10, 12)
+        val today = LocalDate(2026, 10, 12)
         val history = (14 downTo 0).map { ago ->
-            val day = today.minusDays(ago.toLong())
+            val day = today.minus(ago, DateTimeUnit.DAY)
             emptyDay(day, AbsentReason.NOT_ENOUGH_DATA, CalibrationStatus.READY).copy(
                 recovery = Recovery(Metric.of(70, Confidence.HIGH), CalibrationStatus.READY, emptyList()),
                 strain = Strain(Metric.of(8.0, Confidence.MEDIUM), ZoneMinutes.ZERO),
@@ -104,9 +106,9 @@ class UiLogicTest {
 
     @Test
     fun repairingWithAnEmptyTodayKeepsTheSavedBaseline() {
-        val today = LocalDate.of(2026, 10, 12)
+        val today = LocalDate(2026, 10, 12)
         val prior = (14 downTo 1).map { ago ->
-            emptyDay(today.minusDays(ago.toLong()), AbsentReason.NOT_ENOUGH_DATA).copy(
+            emptyDay(today.minus(ago, DateTimeUnit.DAY), AbsentReason.NOT_ENOUGH_DATA).copy(
                 recovery = Recovery(Metric.of(70, Confidence.HIGH), CalibrationStatus.READY, emptyList()),
             )
         }
@@ -145,7 +147,7 @@ class UiLogicTest {
 
     @Test
     fun theProfileFormKeepsABirthDateWhileTheAgeAgrees() {
-        val today = LocalDate.of(2026, 10, 10)
+        val today = LocalDate(2026, 10, 10)
         val base = FakeCirclet(SystemTimeSource).profile.value
         val same = ProfileDraft("32", "168", "64", "", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today)
         assertEquals(base.birthDate, same?.birthDate)
@@ -158,7 +160,7 @@ class UiLogicTest {
 
     @Test
     fun leanMassIsOptionalButMustBePlausible() {
-        val today = LocalDate.of(2026, 10, 10)
+        val today = LocalDate(2026, 10, 10)
         val base = FakeCirclet(SystemTimeSource).profile.value
         assertNull(ProfileDraft("32", "168", "64", "", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today)?.leanMassPercent)
         assertEquals(71.5, ProfileDraft("32", "168", "64", "", Sex.FEMALE, "71.5").toProfile(base, MassUnit.KILOGRAM, today)?.leanMassPercent ?: 0.0, 1e-9)

@@ -30,8 +30,9 @@ import app.circlet.ui.design.WeekBars
 import app.circlet.ui.design.body
 import app.circlet.ui.design.words
 import app.circlet.ui.state.containerViewModel
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
 
 /** Day stress: the score, minutes per band, the timeline, and the last seven days. */
 @Composable
@@ -45,7 +46,7 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         DetailHeader(
             title = "Stress",
-            subtitle = date.format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0])),
+            subtitle = date.toJavaLocalDate().format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0])),
             onBack = onBack,
         )
         ScreenColumn {

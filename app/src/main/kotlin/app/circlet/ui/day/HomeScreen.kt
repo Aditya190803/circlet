@@ -644,14 +644,14 @@ private fun StrainRecoveryCard(state: DayUiState) {
 /** The workout being recorded, shown above everything else on Home. Tapping it opens the live page. */
 @Composable
 private fun LiveWorkoutCard(live: LiveWorkout, onOpen: () -> Unit) {
-    var now by remember(live.startedAt) { mutableStateOf(java.time.Instant.now()) }
+    var now by remember(live.startedAt) { mutableStateOf(kotlin.time.Clock.System.now()) }
     androidx.compose.runtime.LaunchedEffect(live.startedAt) {
         while (true) {
-            now = java.time.Instant.now()
+            now = kotlin.time.Clock.System.now()
             kotlinx.coroutines.delay(1_000)
         }
     }
-    val seconds = live.activeDuration(now).seconds
+    val seconds = live.activeDuration(now).inWholeSeconds
     Card(onClick = onOpen) {
         Row(
             Modifier.fillMaxWidth(),

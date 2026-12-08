@@ -9,7 +9,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -76,8 +77,8 @@ import app.circlet.ui.design.label
 import app.circlet.ui.design.narrowDay
 import app.circlet.ui.design.number
 import app.circlet.ui.design.pressable
-import java.time.LocalDate
 import kotlin.math.roundToInt
+import kotlinx.datetime.LocalDate
 
 /** The scrolling body every tab and pushed screen shares: one column of cards. */
 @Composable
@@ -198,7 +199,7 @@ fun TopBar(
                 AnimatedContent(
                     targetState = date,
                     transitionSpec = {
-                        val forward = targetState.isAfter(initialState)
+                        val forward = targetState > initialState
                         val offset = { full: Int -> if (forward) full / 2 else -full / 2 }
                         (slideInHorizontally(tween(200, easing = EaseOutCubic), offset) + fadeIn(tween(180)))
                             .togetherWith(slideOutHorizontally(tween(160)) { -offset(it) } + fadeOut(tween(120)))
@@ -225,9 +226,9 @@ fun TopBar(
 /** Turning arrows while the strap syncs; amber arrows that retry when the last sync broke off. */
 @Composable
 private fun SyncIcon(mark: SyncMark, strap: StrapState, onSync: () -> Unit) {
-    val now by produceState(Instant.now(), strap.lastSync) {
+    val now by produceState(Clock.System.now(), strap.lastSync) {
         while (true) {
-            value = Instant.now()
+            value = Clock.System.now()
             delay(30_000)
         }
     }

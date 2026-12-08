@@ -105,7 +105,7 @@ fun Dashboard(state: DayUiState, summary: DaySummary?, loading: Boolean, onOpenM
         DashMetric(MetricKind.HRV, Glyph.Pulse, "Heart rate variability", summary.heart.hrv.rmssdMs.value, base { it.heart.hrv.rmssdMs.value }, true) { it.decimal(0) },
         DashMetric(MetricKind.RESTING_HEART_RATE, Glyph.Heart, "Resting heart rate", summary.heart.resting.bpm.value?.toDouble(), base { it.heart.resting.bpm.value?.toDouble() }, false) { it.decimal(0) },
         DashMetric(MetricKind.RESPIRATORY_RATE, Glyph.Lungs, "Respiratory rate", summary.heart.respiratoryRate.breathsPerMinute.value, base { it.heart.respiratoryRate.breathsPerMinute.value }, null) { it.decimal() },
-        DashMetric(MetricKind.SLEEP_DURATION, Glyph.Moon, "Hours of sleep", summary.sleep.value?.timeAsleep?.toMinutes()?.toDouble(), base { it.sleep.value?.timeAsleep?.toMinutes()?.toDouble() }, true) { hoursMinutes(it.toInt()) },
+        DashMetric(MetricKind.SLEEP_DURATION, Glyph.Moon, "Hours of sleep", summary.sleep.value?.timeAsleep?.inWholeMinutes?.toDouble(), base { it.sleep.value?.timeAsleep?.inWholeMinutes?.toDouble() }, true) { hoursMinutes(it.toInt()) },
         DashMetric(MetricKind.STEPS, Glyph.Steps, "Steps", summary.steps.count.value?.toDouble(), base { it.steps.count.value?.toDouble() }, true) { it.toInt().grouped() },
         DashMetric(MetricKind.CALORIES, Glyph.Flame, "Calories", summary.calories.value?.toDouble(), base { it.calories.value?.toDouble() }, null) { it.toInt().grouped() },
         DashMetric(MetricKind.VO2_MAX, Glyph.Cycle, "VO₂ max", summary.vo2Max.mlPerKgMin.value, base { it.vo2Max.mlPerKgMin.value }, true) { it.decimal(0) },
@@ -186,9 +186,9 @@ fun StressLine(points: List<StressPoint>, modifier: Modifier = Modifier) {
             drawText(measurer, listOf("0", "1", "2", "3")[i], Offset(0f, y(line) - 6.dp.toPx()), axis)
         }
         if (points.size < 2) return@Canvas
-        val start = points.first().at.toEpochMilli()
-        val span = (points.last().at.toEpochMilli() - start).coerceAtLeast(1)
-        fun x(p: StressPoint) = left + (p.at.toEpochMilli() - start).toFloat() / span * (size.width - left - 6.dp.toPx())
+        val start = points.first().at.toEpochMilliseconds()
+        val span = (points.last().at.toEpochMilliseconds() - start).coerceAtLeast(1)
+        fun x(p: StressPoint) = left + (p.at.toEpochMilliseconds() - start).toFloat() / span * (size.width - left - 6.dp.toPx())
         val coords = points.map { Offset(x(it), y(it.score)) }
         val linePath = smoothCurvePath(coords)
         val areaPath = Path().apply {

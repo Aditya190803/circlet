@@ -41,9 +41,10 @@ import app.circlet.ui.design.body
 import app.circlet.ui.state.PairingPhase
 import app.circlet.ui.strap.PairingFix
 import app.circlet.ui.strap.StrapFinder
-import java.time.LocalDate
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.todayIn
 
 @Composable
 fun ProfileScreen(
@@ -54,7 +55,7 @@ fun ProfileScreen(
     onZones: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val today = LocalDate.now(LocalTimeFormat.current.zone)
+    val today = Clock.System.todayIn(LocalTimeFormat.current.zone)
     val draft = rememberProfileDraft(profile, unit, today)
     var saved by remember { mutableStateOf(false) }
     val parsed = draft.toProfile(profile, unit, today)

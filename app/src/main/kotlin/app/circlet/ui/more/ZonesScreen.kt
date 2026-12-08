@@ -48,7 +48,6 @@ import app.circlet.ui.design.label
 import app.circlet.ui.design.number
 import app.circlet.ui.design.words
 import app.circlet.ui.state.containerViewModel
-import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +55,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 
 private const val HISTORY_DAYS = 60L
 private const val LOWEST_BPM = 30
@@ -74,11 +77,11 @@ class ZonesViewModel(
     val settings: StateFlow<UserSettings> = settingsRepository.settings
     val error = MutableStateFlow<String?>(null)
 
-    private val today: LocalDate = time.now().atZone(time.zone()).toLocalDate()
+    private val today: LocalDate = time.now().toLocalDateTime(time.zone()).date
 
     val basis: StateFlow<ZoneBasis?> = combine(
         profiles.profile,
-        metrics.observeRange(today.minusDays(HISTORY_DAYS - 1), today).catch { emit(emptyList()) },
+        metrics.observeRange(today.minus(HISTORY_DAYS - 1, DateTimeUnit.DAY), today).catch { emit(emptyList()) },
     ) { profile, days ->
         val resting = days.sortedBy { it.date }.mapNotNull { it.heart.resting.bpm.value?.toDouble() }
         ZoneBasis(defaults.bounds(profile, today, resting), resting.lastOrNull()?.toInt())

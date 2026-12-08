@@ -61,7 +61,7 @@ import app.circlet.ui.design.agoWords
 import app.circlet.ui.design.body
 import app.circlet.ui.design.label
 import app.circlet.ui.design.title
-import java.time.Instant
+import kotlin.time.Clock
 import kotlinx.coroutines.launch
 
 /** Offered once at start. Circlet works without it; More › Data can connect later. */
@@ -121,7 +121,7 @@ fun CloudAccountPanel(cloud: CloudSyncController) {
                 Text(state.email.orEmpty(), style = body(16.sp, Palette.White))
                 Spacer(Modifier.height(6.dp))
                 StatRow("Status", if (state.pending == 0) "Up to date" else "${state.pending} waiting")
-                StatRow("Last backup", state.lastUpload?.let { agoWords(it, Instant.now()) } ?: "Not yet")
+                StatRow("Last backup", state.lastUpload?.let { agoWords(it, Clock.System.now()) } ?: "Not yet")
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "Your history stays on this phone. New readings back up on their own in the background.",

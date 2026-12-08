@@ -14,8 +14,10 @@ import app.circlet.ui.design.agoWords
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.syncProgressLabel
 import app.circlet.ui.state.DayUiState
-import java.time.Instant
 import kotlin.math.abs
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 
 /** What the sync icon in Home's top bar shows. */
 enum class SyncMark { SYNCING, FAILED }
@@ -42,7 +44,7 @@ fun syncDescription(mark: SyncMark, strap: StrapState, now: Instant): String {
 
 @Composable
 internal fun HomeScoreContext(state: DayUiState, day: DaySummary, onOpen: (DayScreen) -> Unit) {
-    val yesterday = state.earlier.lastOrNull { it.date == day.date.minusDays(1) }
+    val yesterday = state.earlier.lastOrNull { it.date == day.date.minus(1, DateTimeUnit.DAY) }
     val recovery = day.recovery.score.value?.toDouble()
     val strain = day.strain.score.value
     if (recovery == null && strain == null && !state.recoveryCalibrating) return

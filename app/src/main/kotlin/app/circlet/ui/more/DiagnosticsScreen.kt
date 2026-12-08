@@ -36,7 +36,7 @@ import app.circlet.ui.design.agoWords
 import app.circlet.ui.design.body
 import app.circlet.ui.state.containerViewModel
 import java.io.IOException
-import java.time.Instant
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,7 +103,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     "Outcome",
                     outcome?.words() ?: "None yet",
                     color = if (outcome == null || outcome == SyncOutcome.COMPLETED) Palette.White else Palette.Warn,
-                    note = at?.let { agoWords(it, Instant.now()) },
+                    note = at?.let { agoWords(it, Clock.System.now()) },
                 )
             }
             Card("Counts") {

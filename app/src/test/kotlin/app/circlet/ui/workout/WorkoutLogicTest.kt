@@ -8,9 +8,9 @@ import app.circlet.core.Metric
 import app.circlet.core.Sport
 import app.circlet.core.ZoneMinutes
 import app.circlet.ui.design.TimeFormat
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,10 +18,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkoutLogicTest {
-    private val utc = ZoneId.of("UTC")
+    private val utc = TimeZone.UTC
     private val base: Instant = Instant.parse("2026-10-11T09:00:00Z")
 
-    private fun at(minutes: Long): Instant = base.plusSeconds(minutes * 60)
+    private fun at(minutes: Long): Instant = base + (minutes * 60).seconds
 
     private fun activity(id: String, startMin: Long, endMin: Long, sport: Sport = Sport.RUNNING): Activity =
         Activity(
@@ -52,7 +52,7 @@ class WorkoutLogicTest {
     fun localDayUsesGivenZone() {
         val lateUtc = Instant.parse("2026-10-11T23:30:00Z")
         assertEquals("2026-10-11", localDay(lateUtc, utc).toString())
-        assertEquals("2026-10-12", localDay(lateUtc, ZoneId.of("Asia/Tokyo")).toString())
+        assertEquals("2026-10-12", localDay(lateUtc, TimeZone.of("Asia/Tokyo")).toString())
     }
 
     @Test
@@ -121,17 +121,17 @@ class WorkoutLogicTest {
 
     @Test
     fun elapsedUnderAnHourUsesMinutesAndSeconds() {
-        assertEquals("05:12", elapsedText(Duration.ofSeconds(312)))
+        assertEquals("05:12", elapsedText(312.seconds))
     }
 
     @Test
     fun elapsedFromAnHourUsesHours() {
-        assertEquals("1:02:05", elapsedText(Duration.ofSeconds(3725)))
+        assertEquals("1:02:05", elapsedText(3725.seconds))
     }
 
     @Test
     fun negativeElapsedReadsAsZero() {
-        assertEquals("00:00", elapsedText(Duration.ofSeconds(-9)))
+        assertEquals("00:00", elapsedText((-9).seconds))
     }
 
     @Test
@@ -164,7 +164,7 @@ class WorkoutLogicTest {
         assertTrue(filterSports("zzzz").isEmpty())
     }
 
-    private val now: Instant = base.plusSeconds(48 * 3600L)
+    private val now: Instant = base + (48 * 3600L).seconds
 
     @Test
     fun validTimesHaveNoProblem() {
@@ -183,21 +183,21 @@ class WorkoutLogicTest {
 
     @Test
     fun endInTheFutureIsRejected() {
-        assertEquals(TimeProblem.END_IN_FUTURE, timeProblem(now.minusSeconds(600), now.plusSeconds(60), now))
+        assertEquals(TimeProblem.END_IN_FUTURE, timeProblem(now - 600.seconds, now + 60.seconds, now))
     }
 
     @Test
     fun endExactlyNowIsAllowed() {
-        assertNull(timeProblem(now.minusSeconds(600), now, now))
+        assertNull(timeProblem(now - 600.seconds, now, now))
     }
 
     @Test
     fun spanOverADayIsRejected() {
-        assertEquals(TimeProblem.SPAN_OVER_A_DAY, timeProblem(at(0), at(24 * 60 + 1), now.plusSeconds(86400L * 3)))
+        assertEquals(TimeProblem.SPAN_OVER_A_DAY, timeProblem(at(0), at(24 * 60 + 1), now + (86400L * 3).seconds))
     }
 
     @Test
     fun spanExactlyADayIsAllowed() {
-        assertNull(timeProblem(at(0), at(24 * 60), now.plusSeconds(86400L * 3)))
+        assertNull(timeProblem(at(0), at(24 * 60), now + (86400L * 3).seconds))
     }
 }

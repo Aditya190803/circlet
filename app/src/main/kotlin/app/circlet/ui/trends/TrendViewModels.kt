@@ -15,8 +15,6 @@ import app.circlet.core.WeeklyRecap
 import app.circlet.ui.design.words
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.today
-import java.time.LocalDate
-import java.time.YearMonth
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +30,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.minus
+import kotlinx.datetime.yearMonth
 
 private const val READ_FAILED = "Circlet could not read your history from its storage."
 private const val STOP_AFTER_MS = 5_000L
@@ -62,7 +65,7 @@ data class TrendsUiState(
     companion object {
         fun initial(today: LocalDate) = TrendsUiState(
             today = today,
-            month = YearMonth.from(today),
+            month = today.yearMonth,
             canShowNext = false,
             calendarKind = CALENDAR_KINDS.first(),
             calendar = Loadable.Loading,
@@ -74,19 +77,19 @@ data class TrendsUiState(
 /** The month calendar and the per-metric overview. */
 class TrendsViewModel(private val metrics: MetricsRepository, time: TimeSource) : ViewModel() {
     private val today: LocalDate = time.today()
-    private val month = MutableStateFlow(YearMonth.from(today))
+    private val month = MutableStateFlow(today.yearMonth)
     private val calendarKind = MutableStateFlow(CALENDAR_KINDS.first())
 
     private val calendar: Flow<Loadable<Map<LocalDate, Double?>>> =
         combine(month, calendarKind) { shown, kind -> shown to kind }.flatMapLatest { (shown, kind) ->
-            metrics.observeRange(shown.atDay(1), minOf(shown.atEndOfMonth(), today))
+            metrics.observeRange(shown.firstDay, minOf(shown.lastDay, today))
                 .map { days -> days.associate { it.date to it.metricValue(kind).value } }
                 .loadable(READ_FAILED)
         }
 
     private val overviewFrom = currentWindow(TrendRange.MONTH, today).from
     private val overview: Flow<Loadable<List<KindRow>>> = metrics
-        .observeRange(overviewFrom.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L), today)
+        .observeRange(overviewFrom.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY), today)
         .map { days -> overviewRows(days) }
         .loadable(READ_FAILED)
 
@@ -161,7 +164,7 @@ class MetricTrendViewModel(private val metrics: MetricsRepository, time: TimeSou
 
     private fun trend(metric: MetricKind, selected: TrendRange): Flow<Loadable<MetricTrend>> {
         val previous = previousWindow(selected, today)
-        val from = if (metric == MetricKind.SLEEP_DEBT) previous.from.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L) else previous.from
+        val from = if (metric == MetricKind.SLEEP_DEBT) previous.from.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY) else previous.from
         return metrics.observeRange(from, today)
             .map { days ->
                 val byDate = days.filter { it.date >= previous.from }.associate { it.date to trendReading(metric, it, days) }
@@ -238,6 +241,6 @@ class RecordsViewModel(private val metrics: MetricsRepository) : ViewModel() {
 
 private fun trendReading(metric: MetricKind, day: DaySummary, days: List<DaySummary>): Double? =
     if (metric == MetricKind.SLEEP_DEBT) {
-        sleepDebtForRange(days, day.date.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L), day.date)
-            .shortfall.value?.let { it.seconds / 60.0 }
+        sleepDebtForRange(days, day.date.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY), day.date)
+            .shortfall.value?.let { it.inWholeSeconds / 60.0 }
     } else day.metricValue(metric).value

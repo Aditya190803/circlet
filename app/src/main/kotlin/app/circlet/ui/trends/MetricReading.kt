@@ -5,7 +5,7 @@ import app.circlet.core.Confidence
 import app.circlet.core.DaySummary
 import app.circlet.core.Metric
 import app.circlet.core.MetricKind
-import java.time.Duration
+import kotlin.time.Duration
 
 /**
  * The value of [kind] on this day, in the unit documented on [MetricKind].
@@ -47,4 +47,4 @@ private fun <T> Metric<T>.mapValue(transform: (T) -> Double): Metric<Double> {
 private fun absentFrom(reason: AbsentReason?, confidence: Confidence): Metric<Double> =
     Metric.absent(reason ?: AbsentReason.NO_SLEEP, confidence)
 
-private fun Duration.minutes(): Double = toMinutes().toDouble()
+private fun Duration.minutes(): Double = inWholeMinutes.toDouble()

@@ -45,7 +45,7 @@ class RouteRecorder private constructor(private val context: Context) {
         if (activeState.value) return true
         val manager = context.getSystemService(LocationManager::class.java)
         if (!manager.allProviders.contains(LocationManager.GPS_PROVIDER)) return false
-        val id = "live-${workout.startedAt.toEpochMilli()}"
+        val id = "live-${workout.startedAt.toEpochMilliseconds()}"
         val looper = HandlerThread("circlet-route").also { it.start() }
         val fixes = object : LocationListener {
             override fun onLocationChanged(location: Location) = accept(location)

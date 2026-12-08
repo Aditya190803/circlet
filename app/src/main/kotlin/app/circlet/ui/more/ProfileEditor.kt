@@ -21,7 +21,7 @@ import app.circlet.ui.design.Divider
 import app.circlet.ui.design.Field
 import app.circlet.ui.design.Segmented
 import app.circlet.ui.design.label
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 private const val POUNDS_PER_KILOGRAM = 2.20462

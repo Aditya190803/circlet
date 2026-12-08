@@ -9,7 +9,7 @@ import app.circlet.core.HealthConnectStatus
 import app.circlet.core.Outcome
 import app.circlet.core.SettingsRepository
 import app.circlet.ui.design.words
-import java.time.Duration
+import kotlin.time.Duration
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

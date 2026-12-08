@@ -19,9 +19,8 @@ import app.circlet.core.TimeSource
 import app.circlet.core.WorkoutController
 import app.circlet.ui.design.words
 import app.circlet.ui.state.Loadable
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +37,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 data class WorkoutsPage(
     val activities: List<Activity>,
@@ -229,7 +229,7 @@ class LiveWorkoutViewModel(
             LiveRoute(active, 0.0, null)
         } else {
             val metres = Route.distanceM(Route.filter(points, kind))
-            LiveRoute(true, metres, RoutePace.of(kind, metres, ui.elapsed.seconds))
+            LiveRoute(true, metres, RoutePace.of(kind, metres, ui.elapsed.inWholeSeconds))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveRoute(recorder.active.value, 0.0, null))
 

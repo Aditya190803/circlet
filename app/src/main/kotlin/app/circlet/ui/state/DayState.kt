@@ -15,7 +15,6 @@ import app.circlet.core.StrapState
 import app.circlet.core.TimeSource
 import app.circlet.core.WellnessFlag
 import app.circlet.ui.design.words
-import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +29,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 
 /** Something a screen is waiting for, has, or could not get. */
 sealed interface Loadable<out T> {
@@ -136,7 +140,7 @@ fun dayUiState(
         .map<DaySummary, Loadable<DaySummary>> { Loadable.Ready(it) }
         .onStart { emit(Loadable.Loading) }
         .catch { emit(Loadable.Failed("Circlet could not read this day from its storage.")) }
-    val history = metrics.observeRange(date.minusDays(HISTORY_DAYS - 1), date)
+    val history = metrics.observeRange(date.minus(HISTORY_DAYS - 1, DateTimeUnit.DAY), date)
         .onStart { emit(emptyList()) }
         .catch { emit(emptyList()) }
     combine(day, history, strap.state) { summary, days, strapState ->
@@ -144,7 +148,7 @@ fun dayUiState(
     }
 }
 
-fun TimeSource.today(): LocalDate = now().atZone(zone()).toLocalDate()
+fun TimeSource.today(): LocalDate = now().toLocalDateTime(zone()).date
 
 class DayViewModel(
     private val metrics: MetricsRepository,
@@ -152,25 +156,25 @@ class DayViewModel(
     private val time: TimeSource,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    private val epochDay = saved.getStateFlow(KEY_DATE, time.today().toEpochDay())
+    private val epochDay = saved.getStateFlow(KEY_DATE, time.today().toEpochDays())
     private val attempt = MutableStateFlow(0)
     private val messageChannel = Channel<String>(Channel.BUFFERED)
 
     val state: StateFlow<DayUiState> = dayUiState(
         metrics, strap, time,
-        combine(epochDay, attempt) { day, _ -> LocalDate.ofEpochDay(day) },
+        combine(epochDay, attempt) { day, _ -> LocalDate.fromEpochDays(day) },
     ).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        DayUiState(LocalDate.ofEpochDay(epochDay.value), time.today(), Loadable.Loading, emptyList(), strap.state.value),
+        DayUiState(LocalDate.fromEpochDays(epochDay.value), time.today(), Loadable.Loading, emptyList(), strap.state.value),
     )
 
     val refreshing = MutableStateFlow(false)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
 
     fun shift(days: Long) {
-        val next = LocalDate.ofEpochDay(epochDay.value).plusDays(days)
-        if (!next.isAfter(time.today())) saved[KEY_DATE] = next.toEpochDay()
+        val next = LocalDate.fromEpochDays(epochDay.value).plus(days, DateTimeUnit.DAY)
+        if (next <= time.today()) saved[KEY_DATE] = next.toEpochDays()
     }
 
     fun retry() {

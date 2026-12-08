@@ -7,8 +7,7 @@ import app.circlet.core.Metric
 import app.circlet.core.MetricsRepository
 import app.circlet.core.StressPoint
 import app.circlet.core.TimeSource
-import java.time.Instant
-import java.time.LocalDate
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +15,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 
 sealed interface StressUiState {
     object Loading : StressUiState
@@ -52,7 +55,7 @@ class StressViewModel(
         .flatMapLatest { date ->
             combine(
                 metrics.observeDay(date),
-                metrics.observeRange(date.minusDays(6), date),
+                metrics.observeRange(date.minus(6, DateTimeUnit.DAY), date),
             ) { day, week ->
                 val zone = time.zone()
                 val timeline = day.stress.timeline
@@ -60,7 +63,7 @@ class StressViewModel(
                     date = date,
                     score = day.stress.score,
                     timeline = timeline,
-                    dayStart = date.atStartOfDay(zone).toInstant(),
+                    dayStart = date.atStartOfDayIn(zone),
                     bands = if (timeline.isEmpty()) null else bandMinutes(timeline),
                     week = week,
                 )

@@ -77,7 +77,8 @@ import app.circlet.ui.strap.AccessRows
 import app.circlet.ui.strap.PairingFix
 import app.circlet.ui.strap.StrapFinder
 import app.circlet.ui.strap.rememberAccess
-import java.time.LocalDate
+import kotlin.time.Clock
+import kotlinx.datetime.todayIn
 
 private const val WELCOME = 0
 private const val PROFILE = 1
@@ -99,7 +100,7 @@ fun OnboardingFlow(onFinished: () -> Unit) {
     val phase by pairing.phase.collectAsStateWithLifecycle()
     val access = rememberAccess()
     val context = LocalContext.current
-    val today = LocalDate.now(LocalTimeFormat.current.zone)
+    val today = Clock.System.todayIn(LocalTimeFormat.current.zone)
     val draft = rememberProfileDraft(profile, settings.mass, today)
 
     var step by rememberSaveable { mutableIntStateOf(WELCOME) }

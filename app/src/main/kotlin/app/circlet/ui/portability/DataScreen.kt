@@ -45,11 +45,13 @@ import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.label
 import app.circlet.ui.state.containerViewModel
 import java.io.IOException
-import java.time.Instant
-import java.time.LocalDate
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 
 /** Health Connect, export, backup and restore, with the privacy line that applies to all of them. */
 @Composable
@@ -259,8 +261,8 @@ private fun HealthKind.words(): String = name.replace('_', ' ')
 
 private fun lastBackupText(instant: Instant?, format: TimeFormat): String {
     if (instant == null) return "Never"
-    val day = instant.atZone(format.zone).toLocalDate()
-    return dateTitle(day, LocalDate.now(format.zone)) + " " + format.time(instant)
+    val day = instant.toLocalDateTime(format.zone).date
+    return dateTitle(day, Clock.System.todayIn(format.zone)) + " " + format.time(instant)
 }
 
 /** Copies the exported file to a location the user chose. Returns false when either side cannot be opened. */

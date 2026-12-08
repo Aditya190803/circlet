@@ -44,10 +44,9 @@ import app.circlet.ui.design.label
 import app.circlet.ui.design.minutesWords
 import app.circlet.ui.design.words
 import app.circlet.ui.workout.TimeStepper
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
+import kotlin.time.Clock
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /** Saves a correction for [date] and tells the user when it is refused. */
 @Composable
@@ -89,7 +88,7 @@ fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate) {
     val sleep = day.sleep.value
 
     if (editor.editing) {
-        val now = remember { Instant.now() }
+        val now = remember { Clock.System.now() }
         val initial = remember { suggestedSleepWindow(date, format.zone, now, sleep) }
         var bed by remember { mutableStateOf(initial.first) }
         var wake by remember { mutableStateOf(initial.second) }
@@ -100,7 +99,7 @@ fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate) {
             TimeStepper("Wake", wake, bed, format) { wake = it }
             Spacer(Modifier.height(Space.md))
             if (problem == null) {
-                Text("In bed  ${minutesWords(Duration.between(bed, wake).toMinutes())}", style = label(12.sp, Palette.Dim))
+                Text("In bed  ${minutesWords((wake - bed).inWholeMinutes)}", style = label(12.sp, Palette.Dim))
             } else {
                 Text(problem, style = body(14.sp, Palette.Warn))
             }

@@ -63,11 +63,11 @@ class BreatheViewModel(private val strap: StrapController, private val time: Tim
     }
 
     private suspend fun run() {
-        val begin = time.now().toEpochMilli()
+        val begin = time.now().toEpochMilliseconds()
         var lastIndex = -1
         var lastInhaling = true
         while (true) {
-            val elapsed = time.now().toEpochMilli() - begin
+            val elapsed = time.now().toEpochMilliseconds() - begin
             val current = state.value
             if (elapsed >= current.totalMs) {
                 state.update { it.copy(running = false, finished = true, elapsedMs = it.totalMs) }
