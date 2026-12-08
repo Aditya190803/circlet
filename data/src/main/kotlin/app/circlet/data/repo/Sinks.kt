@@ -1,5 +1,6 @@
 package app.circlet.data.repo
 
+import androidx.room.withTransaction
 import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
@@ -65,12 +66,12 @@ internal class SampleSinkImpl(
         for (sample in samples) {
             val raw = sample.rawRecord ?: continue
             val row = RawRecord(sample.epochSecond, raw.toByteArray(), sample.generation).toEntity()
-            archived.putIfAbsent(row.archiveKey, row)
+            if (row.archiveKey !in archived) archived[row.archiveKey] = row
         }
         store.lock.withLock {
             store.io {
                 val db = store.database
-                db.runInTransaction {
+                db.withTransaction {
                     samples.map { it.toEntity() }.chunked(INSERT_BATCH).forEach { db.samples().insert(it) }
                     if (archived.isNotEmpty()) {
                         archived.values.toList()
@@ -154,12 +155,12 @@ internal class StrapPrefsImpl(
         memory.publishNext()
     }
 
-    private suspend fun <T> stored(block: () -> T): T {
+    private suspend fun <T> stored(block: suspend () -> T): T {
         store.ready.await()
         return store.lock.withLock { store.io { block() } }
     }
 
-    private fun putOrDelete(key: String, value: String?) {
+    private suspend fun putOrDelete(key: String, value: String?) {
         if (value.isNullOrBlank()) store.database.kv().delete(key)
         else store.database.kv().put(KvEntity(key, value))
     }
@@ -261,7 +262,7 @@ internal class SettingsZoneBuzz(private val memory: Memory) : ZoneBuzzPolicy {
 internal class StoredSleepStage(private val store: Store) : SleepStageEstimate {
     override suspend fun current(): SleepStage? = store.io { read() }
 
-    private fun read(): SleepStage? {
+    private suspend fun read(): SleepStage? {
         val now = store.time.now()
         val zone = store.time.zone()
         val today = now.toLocalDateTime(zone).date

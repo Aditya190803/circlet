@@ -14,6 +14,7 @@ import app.circlet.data.cloud.cloudTables
 import app.circlet.data.cloud.packCloudJson
 import app.circlet.data.db.openMemoryDatabase
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -26,7 +27,7 @@ import org.robolectric.annotation.Config
 class GenerationStorageTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    @Test fun legacyCloudRowsGainGen4DefaultsButUnknownColumnsAreRejected() {
+    @Test fun legacyCloudRowsGainGen4DefaultsButUnknownColumnsAreRejected() = runBlocking {
         val database = openMemoryDatabase(context)
         try {
             val db = database.openHelper.writableDatabase
@@ -52,7 +53,7 @@ class GenerationStorageTest {
         } finally { database.close() }
     }
 
-    @Test fun versionThreeSnapshotRestoresSamplesAndRawRecords() {
+    @Test fun versionThreeSnapshotRestoresSamplesAndRawRecords() = runBlocking {
         val database = openMemoryDatabase(context)
         val legacy = File.createTempFile("circlet-gen3", ".db", context.cacheDir)
         try {

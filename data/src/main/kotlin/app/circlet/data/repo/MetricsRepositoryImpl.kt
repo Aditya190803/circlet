@@ -1,5 +1,6 @@
 package app.circlet.data.repo
 
+import androidx.room.withTransaction
 import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
 import app.circlet.core.CoreError
 import app.circlet.core.DaySummary
@@ -119,7 +120,7 @@ internal class MetricsRepositoryImpl(
             val iso = date.toString()
             store.lock.withLock {
                 store.io {
-                    store.database.runInTransaction {
+                    store.database.withTransaction {
                         val dao = store.database.sleepEdits()
                         val previous = dao.get(iso)?.toEdit()?.window
                         if (edit == null || edit.isEmpty) dao.delete(iso) else dao.upsert(edit.toEntity(iso))

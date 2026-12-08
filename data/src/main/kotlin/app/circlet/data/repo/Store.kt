@@ -57,7 +57,7 @@ internal class Store(
     val ready = CompletableDeferred<Unit>()
     val cloud = cloudSession?.let { app.circlet.data.cloud.CloudMirror(this.database, it) }
 
-    suspend fun <T> io(block: () -> T): T = withContext(io) { if (cloud == null) block() else cloud.local(block) }
+    suspend fun <T> io(block: suspend () -> T): T = withContext(io) { if (cloud == null) block() else cloud.local(block) }
     suspend fun ensureCloudSamples(date: LocalDate): Boolean = withContext(io) { cloud?.ensureSamples(date, time.zone()) ?: true }
     suspend fun prepareCloudExport() = withContext(io) { cloud?.loadForExport() }
 }
@@ -187,7 +187,7 @@ internal fun blankChecks(): OnboardingChecks = OnboardingChecks(
     firstSyncFinished = false,
 )
 
-internal fun readSettings(db: CircletDatabase): UserSettings {
+internal suspend fun readSettings(db: CircletDatabase): UserSettings {
     val defaults = defaultSettings()
     return UserSettings(
         mass = db.kv().get(Keys.MASS)?.let { runCatching { MassUnit.valueOf(it) }.getOrNull() } ?: defaults.mass,
@@ -208,7 +208,7 @@ internal fun readSettings(db: CircletDatabase): UserSettings {
     )
 }
 
-internal fun readBackup(db: CircletDatabase): BackupSettings {
+internal suspend fun readBackup(db: CircletDatabase): BackupSettings {
     val defaults = defaultBackup()
     return BackupSettings(
         enabled = db.kv().get(Keys.BACKUP_ENABLED) == "true",
@@ -218,7 +218,7 @@ internal fun readBackup(db: CircletDatabase): BackupSettings {
     )
 }
 
-internal fun applyRetention(db: CircletDatabase, now: Instant) {
+internal suspend fun applyRetention(db: CircletDatabase, now: Instant) {
     val rawDays = db.kv().get(Keys.RAW_RETENTION)?.toLongOrNull() ?: 14L
     if (rawDays > 0) db.rawRecords().deleteBefore((now - rawDays.days).epochSeconds)
     val sampleDays = db.kv().get(Keys.SAMPLE_RETENTION)?.toLongOrNull()

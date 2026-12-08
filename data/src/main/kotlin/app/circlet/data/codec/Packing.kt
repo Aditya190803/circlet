@@ -5,8 +5,6 @@ import app.circlet.core.OpticalChannels
 import app.circlet.core.StrapGeneration
 import app.circlet.core.Sample
 import app.circlet.data.db.SampleEntity
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /** Little-endian u16 milliseconds. Values outside 0..65535 are clamped; real beats sit inside that. */
 internal fun packRr(intervals: List<Int>): ByteArray? {
@@ -30,17 +28,32 @@ internal fun unpackRr(bytes: ByteArray?): List<Int> {
 
 internal fun packGravity(vector: GravityVector?): ByteArray? {
     if (vector == null) return null
-    return ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN).apply {
-        putFloat(vector.x)
-        putFloat(vector.y)
-        putFloat(vector.z)
-    }.array()
+    val out = ByteArray(12)
+    putFloatLe(out, 0, vector.x)
+    putFloatLe(out, 4, vector.y)
+    putFloatLe(out, 8, vector.z)
+    return out
 }
 
 internal fun unpackGravity(bytes: ByteArray?): GravityVector? {
     if (bytes == null || bytes.size < 12) return null
-    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-    return GravityVector(buffer.float, buffer.float, buffer.float)
+    return GravityVector(getFloatLe(bytes, 0), getFloatLe(bytes, 4), getFloatLe(bytes, 8))
+}
+
+private fun putFloatLe(out: ByteArray, offset: Int, value: Float) {
+    val bits = value.toBits()
+    out[offset] = (bits and 0xFF).toByte()
+    out[offset + 1] = ((bits ushr 8) and 0xFF).toByte()
+    out[offset + 2] = ((bits ushr 16) and 0xFF).toByte()
+    out[offset + 3] = ((bits ushr 24) and 0xFF).toByte()
+}
+
+private fun getFloatLe(bytes: ByteArray, offset: Int): Float {
+    val bits = (bytes[offset].toInt() and 0xFF) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+    return Float.fromBits(bits)
 }
 
 internal fun Sample.toEntity(): SampleEntity {

@@ -1,5 +1,6 @@
 package app.circlet.data.pipeline
 
+import androidx.room.withTransaction
 import app.circlet.core.ActivitySource
 import app.circlet.core.DayInput
 import app.circlet.data.codec.ActivityCodec
@@ -126,7 +127,7 @@ internal class RecomputePipeline(
             store.io {
                 val current = store.database.dirty().generation(iso)
                 if (current != captured.generation) return@io false
-                store.database.runInTransaction {
+                store.database.withTransaction {
                     val blended = blendActivities(date, captured.storedActivities, computed.activities)
                     store.database.activities().deleteUnlockedAutos(iso)
                     if (blended.isNotEmpty()) store.database.activities().insert(blended)
@@ -153,7 +154,7 @@ internal class RecomputePipeline(
     }
 
     /** Caller holds the database write lock and runs on the IO dispatcher. */
-    private fun queueHealthExport(iso: String) {
+    private suspend fun queueHealthExport(iso: String) {
         val kv = store.database.kv()
         val version = maxOf((kv.get("health_version:$iso")?.toLongOrNull() ?: 0) + 1, store.time.now().toEpochMilliseconds())
         kv.put(KvEntity("health_version:$iso", version.toString()))
@@ -162,7 +163,7 @@ internal class RecomputePipeline(
 
     suspend fun queueAllHealthExports() {
         store.lock.withLock {
-            store.io { store.database.days().dates().forEach(::queueHealthExport) }
+            store.io { store.database.days().dates().forEach { queueHealthExport(it) } }
         }
         nudge()
     }
@@ -175,7 +176,7 @@ internal class RecomputePipeline(
         }
     }
 
-    private fun capture(date: LocalDate): Captured? {
+    private suspend fun capture(date: LocalDate): Captured? {
         val iso = date.toString()
         val generation = store.database.dirty().generation(iso) ?: return null
         val zone = store.time.zone()

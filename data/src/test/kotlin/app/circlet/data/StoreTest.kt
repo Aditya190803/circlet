@@ -212,7 +212,7 @@ class StoreTest {
     }
 
     @Test(timeout = 60_000)
-    fun rangeReadUsesThePrimaryKey() {
+    fun rangeReadUsesThePrimaryKey() = runBlocking {
         val db = openMemoryDatabase(context)
         try {
             val cursor = db.openHelper.readableDatabase.query(

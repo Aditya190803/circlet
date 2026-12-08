@@ -150,7 +150,7 @@ internal class SettingsRepositoryImpl(
     }
 }
 
-private fun putOrClear(kv: app.circlet.data.db.KvDao, key: String, value: Int?) {
+private suspend fun putOrClear(kv: app.circlet.data.db.KvDao, key: String, value: Int?) {
     if (value == null) kv.delete(key) else kv.put(KvEntity(key, value.toString()))
 }
 

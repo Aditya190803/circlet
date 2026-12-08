@@ -17,18 +17,18 @@ import app.circlet.core.SleepPerformance
 import app.circlet.core.SleepSession
 import app.circlet.core.emptyDay
 import java.io.ByteArrayInputStream
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.zip.ZipInputStream
 import kotlin.math.roundToInt
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.toKotlinDuration
-import kotlin.time.toKotlinInstant
+import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 
 // Reads the "physiological_cycles.csv" file from WHOOP's own data export (Settings, Data
 // export in the official app), either on its own or inside the export zip. Each row is
@@ -39,7 +39,6 @@ import kotlinx.datetime.toKotlinLocalDate
 const val IMPORTED_ALGORITHM_VERSION: Int = -1
 
 private const val CYCLES_FILE = "physiological_cycles.csv"
-private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 /** The cycles CSV text from an export zip or a bare CSV, or null when neither holds one. */
 fun cyclesCsvFrom(bytes: ByteArray): String? {
@@ -84,14 +83,19 @@ internal fun splitCsvLine(line: String): List<String> {
     return out
 }
 
-private fun zoneOf(text: String?): ZoneId {
+private fun zoneOf(text: String?): FixedOffsetTimeZone {
     val trimmed = text?.trim().orEmpty().removePrefix("UTC").removePrefix("GMT")
-    return runCatching { if (trimmed.isEmpty() || trimmed == "Z") ZoneOffset.UTC else ZoneOffset.of(trimmed) }
-        .getOrDefault(ZoneOffset.UTC)
+    val offset = runCatching {
+        if (trimmed.isEmpty() || trimmed == "Z") UtcOffset.ZERO else UtcOffset.parse(trimmed)
+    }.getOrDefault(UtcOffset.ZERO)
+    return FixedOffsetTimeZone(offset)
 }
 
-private fun stamp(text: String?): LocalDateTime? =
-    text?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDateTime.parse(it, STAMP) }.getOrNull() }
+private fun stamp(text: String?): LocalDateTime? {
+    val trimmed = text?.trim()?.takeIf { it.length == 19 && it[4] == '-' && it[7] == '-' && it[10] == ' ' && it[13] == ':' && it[16] == ':' }
+        ?: return null
+    return runCatching { LocalDateTime.parse(trimmed.replace(' ', 'T')) }.getOrNull()
+}
 
 /**
  * The days in a cycles CSV, oldest first. A day belongs to the date the user woke on,
@@ -139,7 +143,7 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
         val zone = zoneOf(text(cZone))
         val onset = stamp(text(cOnset))
         val wake = stamp(text(cWake))
-        val date = (wake ?: start.plusHours(12)).toLocalDate().toKotlinLocalDate()
+        val date = (wake ?: (start.toInstant(TimeZone.UTC) + 12.hours).toLocalDateTime(TimeZone.UTC)).date
 
         val recovery = number(cRecovery)?.roundToInt()?.takeIf { it in 0..100 }
         val strain = number(cStrain)?.takeIf { it in 0.0..21.0 }
@@ -147,18 +151,20 @@ fun parseWhoopCycles(csv: String): List<DaySummary> {
         if (recovery == null && strain == null && asleep == null) continue
 
         val base = emptyDay(date, AbsentReason.NOT_ENOUGH_DATA, CalibrationStatus.READY)
-        val session = if (asleep != null && onset != null && wake != null && wake.isAfter(onset)) {
+        val session = if (asleep != null && onset != null && wake != null && wake > onset) {
+            val onsetInstant = onset.toInstant(zone)
+            val wakeInstant = wake.toInstant(zone)
             SleepSession(
                 id = "whoop-$date",
                 kind = SleepKind.MAIN,
-                start = onset.atZone(zone).toInstant().toKotlinInstant(),
-                end = wake.atZone(zone).toInstant().toKotlinInstant(),
+                start = onsetInstant,
+                end = wakeInstant,
                 epochs = emptyList(),
                 cycles = emptyList(),
                 latency = Duration.ZERO,
                 efficiency = metric(number(cEfficiency)?.roundToInt()?.takeIf { it in 0..100 }),
                 wakeEvents = emptyList(),
-                timeInBed = number(cInBed)?.let { it.toLong().minutes } ?: java.time.Duration.between(onset, wake).toKotlinDuration(),
+                timeInBed = number(cInBed)?.let { it.toLong().minutes } ?: (wakeInstant - onsetInstant),
                 timeAsleep = asleep,
             )
         } else {

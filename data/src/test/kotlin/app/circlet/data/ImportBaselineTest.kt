@@ -113,7 +113,7 @@ class ImportBaselineTest {
         assertNull(recent.recovery.score.value)
     }
 
-    private fun strapDays(opened: Opened, version: Int) {
+    private suspend fun strapDays(opened: Opened, version: Int) {
         val now = opened.time.now().toEpochMilliseconds()
         for (ago in 0..14) {
             val date = today.minus(ago, DateTimeUnit.DAY)

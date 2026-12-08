@@ -14,6 +14,7 @@ import app.circlet.data.repo.applyRetention
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -57,14 +58,14 @@ class CloudStorageTest {
         db.close()
     }
 
-    @Test fun aSmallTableChangeIsQueuedBeforeTheRepositoryCallReturns() {
+    @Test fun aSmallTableChangeIsQueuedBeforeTheRepositoryCallReturns() = runBlocking {
         mirror.initialize()
         mirror.local { db.kv().put(KvEntity("mass", "POUNDS")) }
         val queued = session.outbox.page().single { it.row.table == "kv" }
         assertEquals("POUNDS", unpackCloudJson(queued.row.payload!!).getString("value"))
     }
 
-    @Test fun aSampleQueuesItsHourAndUploadsAsOneCompressedBundle() {
+    @Test fun aSampleQueuesItsHourAndUploadsAsOneCompressedBundle() = runBlocking {
         mirror.initialize()
         mirror.local { db.samples().insert(listOf(sample(epoch, 63), sample(epoch + 1, 64))) }
         assertTrue(session.outbox.page().none { it.row.table == "samples" })
@@ -77,13 +78,13 @@ class CloudStorageTest {
         assertEquals(0, mirror.pendingHours())
     }
 
-    @Test fun anHourThatGainsSamplesDuringItsUploadIsSentAgain() {
+    @Test fun anHourThatGainsSamplesDuringItsUploadIsSentAgain() = runBlocking {
         mirror.initialize()
         mirror.local { db.samples().insert(listOf(sample(epoch, 63))) }
         val racing = object : CloudRemote by remote {
             override fun upload(rows: List<CloudRow>) {
                 remote.upload(rows)
-                mirror.local { db.samples().insert(listOf(sample(epoch + 2, 70))) }
+                runBlocking { mirror.local { db.samples().insert(listOf(sample(epoch + 2, 70))) } }
             }
         }
         mirror.uploadHours(racing)
@@ -109,7 +110,7 @@ class CloudStorageTest {
         assertTrue(remote.rows.any { it.table == CloudMirror.SAMPLE_HOURS })
     }
 
-    @Test fun aFreshPhoneRestoresSummariesAndLoadsSampleHoursOnlyWhenNeeded() {
+    @Test fun aFreshPhoneRestoresSummariesAndLoadsSampleHoursOnlyWhenNeeded() = runBlocking {
         remote.exists = true
         remote.rows += CloudRow("kv", cloudKey("mass"), packCloudJson(JSONObject().put("key", "mass").put("value", "POUNDS")))
         remote.rows += hourBundle(sample(epoch, 63))
@@ -124,14 +125,14 @@ class CloudStorageTest {
         assertEquals(0, session.pendingCount())
     }
 
-    @Test fun aPhoneThatCollectedItsOwnHistoryNeverDownloadsSamples() {
+    @Test fun aPhoneThatCollectedItsOwnHistoryNeverDownloadsSamples() = runBlocking {
         mirror.local { db.samples().insert(listOf(sample(epoch, 63))) }
         mirror = CloudMirror(db, session) { error("A phone with its own history must not download samples") }
         mirror.initialize()
         assertTrue(mirror.ensureSamples(LocalDate(2020, 1, 1), TimeZone.UTC))
     }
 
-    @Test fun aRestoreNeverOverwritesALocalEditStillWaitingToUpload() {
+    @Test fun aRestoreNeverOverwritesALocalEditStillWaitingToUpload() = runBlocking {
         mirror.initialize()
         mirror.local { db.kv().put(KvEntity("mass", "POUNDS")) }
         db.close()
@@ -200,7 +201,7 @@ class CloudStorageTest {
         assertEquals(0, outbox.count())
     }
 
-    @Test fun deletesAreQueuedAsDeletes() {
+    @Test fun deletesAreQueuedAsDeletes() = runBlocking {
         mirror.initialize()
         mirror.local { db.kv().put(KvEntity("mass", "POUNDS")) }
         session.outbox.acknowledge(session.outbox.page())
@@ -232,7 +233,7 @@ class CloudStorageTest {
         assertEquals("1000,10\n", File(context.filesDir, "steps/2026-10-18.csv").readText())
     }
 
-    @Test fun retentionKeepsSamplesWhoseHourHasNotUploaded() {
+    @Test fun retentionKeepsSamplesWhoseHourHasNotUploaded() = runBlocking {
         mirror.initialize()
         val now = Instant.fromEpochSeconds(epoch) + (10 * 86_400L).seconds
         mirror.local {

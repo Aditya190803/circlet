@@ -236,7 +236,7 @@ class CircletData internal constructor(
         pipeline.nudge()
     }
 
-    private fun rebaseZone(zone: TimeZone): Boolean {
+    private suspend fun rebaseZone(zone: TimeZone): Boolean {
         val kv = store.database.kv()
         val previous = kv.get(Keys.ZONE)
         kv.put(KvEntity(Keys.ZONE, zone.id))

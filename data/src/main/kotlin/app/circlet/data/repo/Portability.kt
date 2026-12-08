@@ -1,5 +1,6 @@
 package app.circlet.data.repo
 
+import androidx.room.withTransaction
 import app.circlet.core.ImportResult
 import app.circlet.data.codec.DayCodec
 import app.circlet.data.db.DaySummaryEntity
@@ -147,7 +148,7 @@ internal class DataPortabilityImpl(
             var skipped = 0
             store.lock.withLock {
                 store.io {
-                    store.database.runInTransaction {
+                    store.database.withTransaction {
                         for (day in days) {
                             val iso = day.date.toString()
                             // A day this phone computed from the strap's own samples stays as it is.

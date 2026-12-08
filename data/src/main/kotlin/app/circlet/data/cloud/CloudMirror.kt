@@ -1,6 +1,8 @@
 package app.circlet.data.cloud
 
 import app.circlet.data.db.CircletDatabase
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.json.JSONArray
@@ -21,6 +23,7 @@ internal class CloudMirror(
     private val tables by lazy { cloudTables(db).filterNot { it.name in BUNDLED }.associateBy { it.name } }
     private val samples by lazy { cloudTables(db).single { it.name == "samples" } }
     private val monitor = Any()
+    private val localGate = Mutex()
     @Volatile private var capturing = false
     private val recordings = CloudRecordings(session)
     private val loadedHours = mutableSetOf<Long>()
@@ -51,8 +54,12 @@ internal class CloudMirror(
     }
 
     /** Wraps every repository IO block, so a change is journaled before its result (and a strap ACK) escapes. */
-    fun <T> local(block: () -> T): T = synchronized(monitor) {
-        try { block() } finally { if (capturing) capture() }
+    suspend fun <T> local(block: suspend () -> T): T = localGate.withLock {
+        try {
+            block()
+        } finally {
+            synchronized(monitor) { if (capturing) capture() }
+        }
     }
 
     /** Loads a fresh phone's history from the cloud. Returns false when nothing was waiting to load. */
