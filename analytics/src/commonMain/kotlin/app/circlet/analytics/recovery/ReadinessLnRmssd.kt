@@ -154,8 +154,8 @@ private val MINUTE_PRECISION_OFFSET = Regex("""^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(
 private fun openStrapDateParses(label: String): Boolean {
     if (label.isEmpty()) return false
     if (runCatching { LocalDate.parse(label) }.isSuccess) return true
-    val iso = label.replace(' ', 'T')
-    // java.time's OffsetDateTime also takes labels without seconds, such as 2026-10-04T23:59Z.
+    // java.time's ISO parsers ignore case (2026-10-04t23:59z) and take labels without seconds.
+    val iso = label.replace(' ', 'T').uppercase()
     val withSeconds = MINUTE_PRECISION_OFFSET.matchEntire(iso)?.let { "${it.groupValues[1]}:00${it.groupValues[2]}" } ?: iso
     if (runCatching { Instant.parse(withSeconds) }.isSuccess) return true
     return runCatching { LocalDateTime.parse(iso) }.isSuccess
