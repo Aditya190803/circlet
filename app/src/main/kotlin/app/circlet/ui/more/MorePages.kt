@@ -185,7 +185,7 @@ fun AboutScreen(version: String, notice: String?, noticeMissing: Boolean, onBack
             }
             Card("Privacy") {
                 Text(
-                    "Your history is stored on this phone. If you connect your personal Firebase account, Circlet backs it up there over HTTPS, and your database rules restrict access to your signed-in account. Nothing else leaves the phone.",
+                    "Your history is stored on this phone. If you connect your personal Firebase account, Circlet backs it up there over HTTPS, and your database rules restrict access to your signed-in account. The daily update check asks GitHub for the latest version and sends nothing about you. Nothing else leaves the phone.",
                     style = body(14.sp),
                 )
             }
