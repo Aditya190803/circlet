@@ -15,13 +15,10 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
-import platform.Foundation.closeFile
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
 import platform.Foundation.fileHandleForWritingAtPath
-import platform.Foundation.seekToEndOfFile
 import platform.Foundation.stringWithContentsOfFile
-import platform.Foundation.writeData
 import platform.Foundation.writeToFile
 
 internal class IosCounterStore(
@@ -80,12 +77,12 @@ internal class IosRotatingLog(
             } else {
                 val data = nsPayload.dataUsingEncoding(NSUTF8StringEncoding) ?: return@withLock
                 val handle = NSFileHandle.fileHandleForWritingAtPath(currentPath) ?: return@withLock
-                try {
-                    handle.seekToEndOfFile()
-                    handle.writeData(data)
-                } finally {
-                    handle.closeFile()
+                // The legacy seekToEndOfFile / writeData / closeFile raise an Objective-C exception on
+                // I/O failure such as a full disk, which Kotlin cannot catch. These report through NSError.
+                if (handle.seekToEndReturningOffset(null, error = null)) {
+                    handle.writeData(data, error = null)
                 }
+                handle.closeAndReturnError(null)
             }
         } catch (_: Throwable) {
             return@withLock

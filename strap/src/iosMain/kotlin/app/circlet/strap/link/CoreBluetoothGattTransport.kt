@@ -28,6 +28,7 @@ import platform.CoreBluetooth.CBCentralManagerDelegateProtocol
 import platform.CoreBluetooth.CBCentralManagerOptionRestoreIdentifierKey
 import platform.CoreBluetooth.CBCentralManagerOptionShowPowerAlertKey
 import platform.CoreBluetooth.CBCentralManagerRestoredStatePeripheralsKey
+import platform.CoreBluetooth.CBCentralManagerRestoredStateScanServicesKey
 import platform.CoreBluetooth.CBCentralManagerScanOptionAllowDuplicatesKey
 import platform.CoreBluetooth.CBCharacteristic
 import platform.CoreBluetooth.CBCharacteristicWriteWithResponse
@@ -45,6 +46,7 @@ import platform.CoreBluetooth.CBPeripheral
 import platform.CoreBluetooth.CBPeripheralDelegateProtocol
 import platform.CoreBluetooth.CBPeripheralStateConnected
 import platform.CoreBluetooth.CBPeripheralStateConnecting
+import platform.CoreBluetooth.CBPeripheralStateDisconnected
 import platform.CoreBluetooth.CBService
 import platform.CoreBluetooth.CBUUID
 import platform.Foundation.NSData
@@ -69,7 +71,10 @@ import platform.posix.memcpy
  * - [activePeripheral], [discoveredPeripherals], and [restoredPeripherals] are strongly retained
  *   because `CBCentralManager` does not retain peripherals passed to `connectPeripheral`.
  * - State restoration uses [CBCentralManagerOptionRestoreIdentifierKey]; restored peripherals
- *   delivered in `willRestoreState` are adopted by [connect] without tearing down an existing link.
+ *   delivered in `willRestoreState` are adopted once by [connect] without tearing down their link.
+ *   [reconcileRestored] cancels restored links to a strap that is not the persisted pairing.
+ * - A cancelled connection reports didDisconnect / didFailToConnect asynchronously. [connect] waits
+ *   for that terminal callback before reusing the peripheral, so it cannot end the next attempt.
  * - Synchronous status queries ([bluetoothEnabled], [strapGeneration], [connectionGeneration],
  *   [maxWriteLength]) read `@Volatile` snapshots updated on [bleQueue].
  */
@@ -111,6 +116,12 @@ internal class CoreBluetoothGattTransport(
     private val restoredPeripherals = mutableMapOf<String, CBPeripheral>()
     private val characteristics = mutableMapOf<String, CBCharacteristic>()
     private var activePeripheral: CBPeripheral? = null
+    private val attempts = LinkAttempts()
+    private val closing = mutableMapOf<String, CompletableDeferred<Unit>>()
+    private var scanRequested = false
+    private var restoredScan = false
+    private var pairingKnown = false
+    private var pairedAddress: String? = null
     private var wasUp = false
     private var lastReportedPoweredOn: Boolean? = null
     private var stateSettledWaiter: CompletableDeferred<CBManagerState>? = null
@@ -156,6 +167,7 @@ internal class CoreBluetoothGattTransport(
         val state = awaitSettledState()
         check(state == CBManagerStatePoweredOn) { "Bluetooth is off" }
         onBleQueue {
+            scanRequested = true
             discoveredPeripherals.clear()
             central.scanForPeripheralsWithServices(
                 serviceUUIDs = serviceCbuuids,
@@ -166,6 +178,7 @@ internal class CoreBluetoothGattTransport(
 
     override suspend fun stopScan() {
         onBleQueue {
+            scanRequested = false
             if (central.state == CBManagerStatePoweredOn) {
                 central.stopScan()
             }
@@ -180,68 +193,86 @@ internal class CoreBluetoothGattTransport(
 
         val normalized = address.uppercase()
         val deferred = CompletableDeferred<ConnectStatus>()
-
-        onBleQueue {
-            val target = resolvePeripheralOnQueue(address, normalized)
-            if (target == null) {
-                diag.log("ios connect could not resolve peripheral id=$normalized")
-                deferred.complete(ConnectStatus.Down(0))
-                return@onBleQueue
+        // Written and read only on [bleQueue]; queue order runs the cleanup below after the start block.
+        var attempt: Long? = null
+        var up = false
+        try {
+            val pending = onBleQueue {
+                // A failed or abandoned bring-up leaves its link up; drop it rather than reuse it.
+                shutdownOnQueue(emitDown = false)
+                attempt = attempts.begin()
+                startAttemptOnQueue(address, normalized, deferred)?.let { it to closing[normalized] }
             }
-
-            // Adopt an already-connected peripheral restored by CoreBluetooth without dropping it.
-            if (target.state == CBPeripheralStateConnected) {
-                if (activePeripheral !== target) {
-                    shutdownOnQueue(emitDown = false)
-                    activePeripheral = target
-                    target.delegate = peripheralDelegate
+            if (pending != null) {
+                val (target, previousClose) = pending
+                if (previousClose != null &&
+                    withTimeoutOrNull(TERMINAL_CALLBACK_MS) { previousClose.await() } == null
+                ) {
+                    diag.log("ios connect: cancelled link sent no terminal callback id=$normalized")
                 }
-                connectionGeneration++
-                wasUp = true
-                refreshMaxWriteLengthsOnQueue(target)
-                deferred.complete(ConnectStatus.Up)
-                return@onBleQueue
-            }
-
-            // Adopt an in-flight restored connection request without canceling it.
-            if (target.state == CBPeripheralStateConnecting) {
-                if (activePeripheral !== target) {
-                    shutdownOnQueue(emitDown = false)
+                onBleQueue {
+                    if (!attempts.owns(attempt)) {
+                        deferred.complete(ConnectStatus.Down(0))
+                        return@onBleQueue
+                    }
+                    closing.remove(normalized)
                     connectionGeneration++
                     activePeripheral = target
                     target.delegate = peripheralDelegate
+                    connectWaiter = deferred
+                    // CoreBluetooth keeps connectPeripheral pending indefinitely, including while suspended
+                    // under the bluetooth-central background mode.
+                    central.connectPeripheral(target, options = null)
                 }
-                connectWaiter = deferred
-                return@onBleQueue
             }
+            val result = if (autoConnect) {
+                deferred.await()
+            } else {
+                withTimeoutOrNull(DIRECT_CONNECT_MS) { deferred.await() } ?: ConnectStatus.Down(8)
+            }
+            up = result == ConnectStatus.Up
+            return result
+        } finally {
+            if (!up || !coroutineContext.isActive) {
+                dispatch_async(bleQueue) { abandonAttemptOnQueue(attempt) }
+            }
+        }
+    }
 
-            shutdownOnQueue(emitDown = false)
+    /**
+     * Adopts a restored link, or returns the peripheral [connect] must request once any earlier
+     * connection to it has reported its terminal callback. Null means [deferred] is already settled
+     * or waits on a restored in-flight request.
+     */
+    private fun startAttemptOnQueue(
+        address: String,
+        normalized: String,
+        deferred: CompletableDeferred<ConnectStatus>,
+    ): CBPeripheral? {
+        val restored = restoredPeripherals.remove(normalized)
+        val target = restored ?: resolvePeripheralOnQueue(address, normalized)
+        if (target == null) {
+            diag.log("ios connect could not resolve peripheral id=$normalized")
+            deferred.complete(ConnectStatus.Down(0))
+            return null
+        }
+        if (restored != null && target.state == CBPeripheralStateConnected) {
+            connectionGeneration++
+            activePeripheral = target
+            target.delegate = peripheralDelegate
+            wasUp = true
+            refreshMaxWriteLengthsOnQueue(target)
+            deferred.complete(ConnectStatus.Up)
+            return null
+        }
+        if (restored != null && target.state == CBPeripheralStateConnecting) {
             connectionGeneration++
             activePeripheral = target
             target.delegate = peripheralDelegate
             connectWaiter = deferred
-            // CoreBluetooth keeps connectPeripheral pending indefinitely, including while suspended
-            // under the bluetooth-central background mode.
-            central.connectPeripheral(target, options = null)
+            return null
         }
-
-        return try {
-            val result = if (autoConnect) {
-                deferred.await()
-            } else {
-                withTimeoutOrNull(DIRECT_CONNECT_MS) { deferred.await() }
-            }
-            if (result == null) {
-                onBleQueue { shutdownOnQueue(emitDown = false) }
-                ConnectStatus.Down(8)
-            } else {
-                result
-            }
-        } finally {
-            if (!coroutineContext.isActive) {
-                onBleQueue { shutdownOnQueue(emitDown = false) }
-            }
-        }
+        return target
     }
 
     override suspend fun disconnect() {
@@ -263,10 +294,12 @@ internal class CoreBluetoothGattTransport(
                     cont.resumeWith(Result.failure(IllegalStateException("Bluetooth disconnected")))
                     return@dispatch_async
                 }
+                val attempt = attempts.current
                 pendingServices = cont
                 cont.invokeOnCancellation {
                     dispatch_async(bleQueue) {
                         if (pendingServices === cont) pendingServices = null
+                        abandonAttemptOnQueue(attempt)
                     }
                 }
                 p.discoverServices(serviceCbuuids)
@@ -300,10 +333,12 @@ internal class CoreBluetoothGattTransport(
                     cont.resumeWith(Result.failure(IllegalStateException("Bluetooth disconnected")))
                     return@dispatch_async
                 }
+                val attempt = attempts.current
                 pendingCharacteristics = cont
                 cont.invokeOnCancellation {
                     dispatch_async(bleQueue) {
                         if (pendingCharacteristics === cont) pendingCharacteristics = null
+                        abandonAttemptOnQueue(attempt)
                     }
                 }
                 p.discoverCharacteristics(charCbuuids, forService = service)
@@ -337,6 +372,7 @@ internal class CoreBluetoothGattTransport(
                     cont.resumeWith(Result.failure(IllegalStateException("missing ${role.name}")))
                     return@dispatch_async
                 }
+                val attempt = attempts.current
                 pendingNotifyCharUuid = targetUuid
                 pendingNotify = cont
                 cont.invokeOnCancellation {
@@ -345,6 +381,7 @@ internal class CoreBluetoothGattTransport(
                             pendingNotify = null
                             pendingNotifyCharUuid = null
                         }
+                        abandonAttemptOnQueue(attempt)
                     }
                 }
                 p.setNotifyValue(true, forCharacteristic = char)
@@ -387,6 +424,14 @@ internal class CoreBluetoothGattTransport(
     // automatically when the WHOOP strap requires an authenticated/encrypted GATT operation.
     override fun bonded(address: String): Boolean = true
 
+    override fun reconcileRestored(pairedAddress: String?) {
+        dispatch_async(bleQueue) {
+            this.pairedAddress = pairedAddress
+            pairingKnown = true
+            reconcileRestoredOnQueue()
+        }
+    }
+
     override suspend fun bond(address: String): BondStatus = BondStatus.BONDED
 
     private suspend fun writeChunkWithResponse(targetUuid: String, chunk: ByteArray): NSError? =
@@ -402,7 +447,7 @@ internal class CoreBluetoothGattTransport(
                     cont.resumeWith(Result.failure(IllegalStateException("missing command characteristic")))
                     return@dispatch_async
                 }
-                val connection = p
+                val attempt = attempts.current
                 pendingWriteCharUuid = targetUuid
                 pendingWrite = cont
                 cont.invokeOnCancellation {
@@ -412,7 +457,7 @@ internal class CoreBluetoothGattTransport(
                             pendingWriteCharUuid = null
                         }
                         // A timed-out write can still complete later; drop the link instead of reusing it.
-                        if (activePeripheral === connection) shutdownOnQueue(emitDown = true)
+                        if (attempts.owns(attempt)) shutdownOnQueue(emitDown = true)
                     }
                 }
                 p.writeValue(
@@ -493,7 +538,6 @@ internal class CoreBluetoothGattTransport(
     }
 
     private fun resolvePeripheralOnQueue(rawAddress: String, normalized: String): CBPeripheral? {
-        restoredPeripherals[normalized]?.let { return it }
         discoveredPeripherals[normalized]?.let { return it }
         val nsUuid = try {
             NSUUID(uUIDString = rawAddress)
@@ -569,15 +613,58 @@ internal class CoreBluetoothGattTransport(
         maxWriteWithoutResponse = DEFAULT_MAX_WRITE_LENGTH
         characteristics.clear()
         finishConnectOnQueue(ConnectStatus.Down(0))
+        attempts.end()
         val current = activePeripheral
         activePeripheral = null
-        if (current != null) {
-            current.delegate = null
-            if (central.state == CBManagerStatePoweredOn) {
-                central.cancelPeripheralConnection(current)
-            }
-        }
+        if (current != null) cancelConnectionOnQueue(current)
         if (emitDown && up) connectionEvents.tryEmit(ConnectionEvent.Down(0))
+    }
+
+    /** A cancelled connect, or a bring-up operation that may still complete later, drops its link. */
+    private fun abandonAttemptOnQueue(attempt: Long?) {
+        if (attempts.owns(attempt)) shutdownOnQueue(emitDown = false)
+    }
+
+    private fun cancelConnectionOnQueue(peripheral: CBPeripheral) {
+        peripheral.delegate = null
+        if (central.state != CBManagerStatePoweredOn) return
+        val key = peripheral.identifier.UUIDString.uppercase()
+        if (peripheral.state != CBPeripheralStateDisconnected && key !in closing) {
+            closing[key] = CompletableDeferred()
+        }
+        central.cancelPeripheralConnection(peripheral)
+    }
+
+    /** True when [peripheral] was being cancelled; its terminal callback belongs to no attempt. */
+    private fun closedOnQueue(peripheral: CBPeripheral): Boolean {
+        val waiter = closing.remove(peripheral.identifier.UUIDString.uppercase()) ?: return false
+        waiter.complete(Unit)
+        return true
+    }
+
+    private fun releaseClosingOnQueue() {
+        closing.values.forEach { it.complete(Unit) }
+        closing.clear()
+    }
+
+    // Below PoweredOff every CBPeripheral from this manager is invalid; connect retrieves by UUID again.
+    private fun forgetPeripheralsOnQueue() {
+        (restoredPeripherals.values + discoveredPeripherals.values).forEach { it.delegate = null }
+        restoredPeripherals.clear()
+        discoveredPeripherals.clear()
+        restoredScan = false
+    }
+
+    private fun reconcileRestoredOnQueue() {
+        if (!pairingKnown || central.state != CBManagerStatePoweredOn) return
+        val cleanup = restoredCleanup(restoredPeripherals.keys, restoredScan, pairedAddress, scanRequested)
+        for (key in cleanup.cancel) {
+            val peripheral = restoredPeripherals.remove(key) ?: continue
+            diag.log("ios cancelling restored link to unpaired id=$key")
+            cancelConnectionOnQueue(peripheral)
+        }
+        if (cleanup.stopScan) central.stopScan()
+        restoredScan = false
     }
 
     private fun uuidFor(role: NotifyRole): Uuid {
@@ -610,17 +697,16 @@ internal class CoreBluetoothGattTransport(
 
     private fun Uuid.toCbuuid(): CBUUID = CBUUID.UUIDWithString(toString())
 
-    private suspend fun onBleQueue(block: () -> Unit) {
-        val done = CompletableDeferred<Unit>()
+    private suspend fun <T> onBleQueue(block: () -> T): T {
+        val done = CompletableDeferred<T>()
         dispatch_async(bleQueue) {
             try {
-                block()
-                done.complete(Unit)
+                done.complete(block())
             } catch (failed: Throwable) {
                 done.completeExceptionally(failed)
             }
         }
-        done.await()
+        return done.await()
     }
 
     private inner class CentralDelegate : NSObject(), CBCentralManagerDelegateProtocol {
@@ -635,14 +721,16 @@ internal class CoreBluetoothGattTransport(
             }
             val nowOn = state == CBManagerStatePoweredOn
             if (nowOn) {
+                reconcileRestoredOnQueue()
                 if (lastReportedPoweredOn != true) {
                     lastReportedPoweredOn = true
                     connectionEvents.tryEmit(ConnectionEvent.AdapterOn)
                 }
-            } else if (state == CBManagerStatePoweredOff || state == CBManagerStateResetting ||
-                state == CBManagerStateUnauthorized
-            ) {
+            } else {
                 shutdownOnQueue(emitDown = false)
+                // No terminal callback follows once the radio is down.
+                releaseClosingOnQueue()
+                if (state != CBManagerStatePoweredOff) forgetPeripheralsOnQueue()
                 if (lastReportedPoweredOn != false) {
                     lastReportedPoweredOn = false
                     connectionEvents.tryEmit(ConnectionEvent.AdapterOff)
@@ -654,6 +742,7 @@ internal class CoreBluetoothGattTransport(
             val peripherals = (willRestoreState[CBCentralManagerRestoredStatePeripheralsKey] as? List<*>)
                 ?.filterIsInstance<CBPeripheral>()
                 .orEmpty()
+            restoredScan = willRestoreState[CBCentralManagerRestoredStateScanServicesKey] != null
             for (p in peripherals) {
                 val key = p.identifier.UUIDString.uppercase()
                 restoredPeripherals[key] = p
@@ -662,7 +751,7 @@ internal class CoreBluetoothGattTransport(
                     refreshMaxWriteLengthsOnQueue(p)
                 }
             }
-            diag.log("ios central restored peripherals=${peripherals.size}")
+            diag.log("ios central restored peripherals=${peripherals.size} scan=$restoredScan")
         }
 
         override fun centralManager(
@@ -697,6 +786,7 @@ internal class CoreBluetoothGattTransport(
             didFailToConnectPeripheral: CBPeripheral,
             error: NSError?,
         ) {
+            if (closedOnQueue(didFailToConnectPeripheral)) return
             if (didFailToConnectPeripheral !== activePeripheral) return
             activePeripheral = null
             wasUp = false
@@ -711,6 +801,7 @@ internal class CoreBluetoothGattTransport(
         ) {
             val key = didDisconnectPeripheral.identifier.UUIDString.uppercase()
             restoredPeripherals.remove(key)
+            if (closedOnQueue(didDisconnectPeripheral)) return
             if (didDisconnectPeripheral !== activePeripheral) return
             val code = error?.code?.toInt() ?: 0
             failPendingOperationsOnQueue("Bluetooth disconnected ($code)")
@@ -811,6 +902,7 @@ internal class CoreBluetoothGattTransport(
         const val DEFAULT_RESTORE_IDENTIFIER = "app.circlet.strap.central"
         private const val DIRECT_CONNECT_MS = 20_000L
         private const val STATE_SETTLE_MS = 2_000L
+        private const val TERMINAL_CALLBACK_MS = 5_000L
     }
 }
 

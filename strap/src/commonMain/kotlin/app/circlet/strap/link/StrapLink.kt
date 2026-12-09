@@ -347,6 +347,7 @@ internal class StrapLink(
         val name = ports.prefs.strapName()
         val last = ports.prefs.lastSync()
         val generation = ports.prefs.pairedGeneration()
+        transport.reconcileRestored(address?.takeIf { it.isNotBlank() })
         if (address.isNullOrBlank()) {
             keep = false
             host.onForgotten()

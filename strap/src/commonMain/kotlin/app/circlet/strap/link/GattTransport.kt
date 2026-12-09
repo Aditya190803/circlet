@@ -84,6 +84,12 @@ interface GattTransport {
     fun bonded(address: String): Boolean
 
     suspend fun bond(address: String): BondStatus
+
+    /**
+     * Names the persisted pairing ([pairedAddress] null when unpaired) so a stack that restores
+     * connections across process launches can drop any it restored for a strap that is not paired.
+     */
+    fun reconcileRestored(pairedAddress: String?) = Unit
 }
 
 /** ATT default payload length (MTU 23 minus 3-byte ATT header). */
