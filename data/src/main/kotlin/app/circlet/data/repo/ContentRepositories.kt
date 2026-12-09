@@ -22,13 +22,13 @@ import app.circlet.data.db.JournalTagEntity
 import app.circlet.data.db.Keys
 import app.circlet.data.db.KvEntity
 import app.circlet.data.pipeline.RecomputePipeline
-import java.time.Duration
-import java.time.LocalDate
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDate
 
 internal class JournalRepositoryImpl(
     private val store: Store,
@@ -180,7 +180,7 @@ internal class AlarmControllerImpl(
 
     override suspend fun set(alarm: StrapAlarm): Outcome<Unit> {
         if (alarm.id.isBlank()) return Outcome.Err(CoreError.Invalid("alarm needs an id"))
-        if (alarm.smartWake.isNegative) return Outcome.Err(CoreError.Invalid("smart wake cannot be negative"))
+        if (alarm.smartWake.isNegative()) return Outcome.Err(CoreError.Invalid("smart wake cannot be negative"))
         store.ready.await()
         store.lock.withLock { store.io { store.database.alarms().upsert(alarm.toEntity()) } }
         reload()
@@ -206,11 +206,11 @@ internal class AlarmControllerImpl(
     }
 
     override suspend fun setSmartWake(id: String, window: Duration): Outcome<Unit> {
-        if (window.isNegative) return Outcome.Err(CoreError.Invalid("smart wake cannot be negative"))
+        if (window.isNegative()) return Outcome.Err(CoreError.Invalid("smart wake cannot be negative"))
         store.ready.await()
         val found = store.lock.withLock { store.io { store.database.alarms().get(id) != null } }
         if (!found) return Outcome.Err(CoreError.Invalid("no alarm with that id"))
-        store.lock.withLock { store.io { store.database.alarms().smartWake(id, window.toMillis()) } }
+        store.lock.withLock { store.io { store.database.alarms().smartWake(id, window.inWholeMilliseconds) } }
         reload()
         return Outcome.Ok(Unit)
     }

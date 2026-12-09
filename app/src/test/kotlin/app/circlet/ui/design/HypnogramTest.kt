@@ -2,8 +2,9 @@ package app.circlet.ui.design
 
 import app.circlet.core.SleepEpoch
 import app.circlet.core.SleepStage
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -12,9 +13,9 @@ class HypnogramTest {
     private val night = Instant.parse("2026-10-23T23:00:00Z")
 
     private fun epoch(minute: Long, stage: SleepStage, minutes: Long = 1) =
-        SleepEpoch(night.plusSeconds(minute * 60), stage, Duration.ofMinutes(minutes))
+        SleepEpoch(night + (minute * 60).seconds, stage, minutes.minutes)
 
-    private fun at(minute: Long) = night.plusSeconds(minute * 60)
+    private fun at(minute: Long) = night + (minute * 60).seconds
 
     @Test
     fun touchingEpochsOfOneStageMergeIntoOneRun() {

@@ -1,17 +1,17 @@
 package app.circlet.ui.day
 
 import app.circlet.core.SleepEdit
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SleepEditLogicTest {
-    private val zone = ZoneId.of("UTC")
-    private val date = LocalDate.of(2026, 6, 15)
+    private val zone = TimeZone.UTC
+    private val date = LocalDate(2026, 6, 15)
 
     @Test
     fun anAddedNightStartsAtElevenToSevenOnceMorningHasPassed() {

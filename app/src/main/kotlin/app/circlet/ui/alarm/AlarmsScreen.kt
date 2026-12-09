@@ -49,7 +49,7 @@ import app.circlet.ui.design.body
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
 import app.circlet.ui.state.containerViewModel
-import java.time.LocalTime
+import kotlinx.datetime.LocalTime
 
 /** The alarm being edited in the sheet. [isNew] is true for an alarm not yet saved. */
 private data class Editing(val alarm: StrapAlarm, val isNew: Boolean)
@@ -214,7 +214,7 @@ private fun AlarmEditor(
     val minuteOk = minuteValue != null && minuteValue in 0..59
     val parsed: LocalTime? =
         if (hourValue != null && minuteValue != null && hourOk && minuteOk) {
-            LocalTime.of(if (twentyFourHour) hourValue else withPeriod(hourValue % 12, pm), minuteValue)
+            LocalTime(if (twentyFourHour) hourValue else withPeriod(hourValue % 12, pm), minuteValue)
         } else {
             null
         }

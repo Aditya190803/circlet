@@ -1,7 +1,8 @@
 package app.circlet.ui.portability
 
 import app.circlet.core.BackupSettings
-import java.time.Duration
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
 /** Why a backup setting cannot be saved. */
 enum class BackupProblem {
@@ -22,7 +23,7 @@ fun BackupProblem.words(): String = when (this) {
 }
 
 /** The intervals the screen offers, in the order they are shown. */
-val BACKUP_INTERVALS: List<Duration> = listOf(Duration.ofDays(1), Duration.ofDays(7))
+val BACKUP_INTERVALS: List<Duration> = listOf(1.days, 7.days)
 
 /** Labels for [BACKUP_INTERVALS], index for index. */
 val BACKUP_INTERVAL_LABELS: List<String> = listOf("Daily", "Weekly")

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
+import kotlinx.datetime.toLocalDateTime
 
 private const val MIN_GAP_MS = 60_000L
 
@@ -63,7 +64,7 @@ object WidgetUpdater {
         val zone = { container.time.zone() }
         val date = flow {
             while (true) {
-                emit(container.time.now().atZone(zone()).toLocalDate())
+                emit(container.time.now().toLocalDateTime(zone()).date)
                 delay(MIN_GAP_MS)
             }
         }.distinctUntilChanged()

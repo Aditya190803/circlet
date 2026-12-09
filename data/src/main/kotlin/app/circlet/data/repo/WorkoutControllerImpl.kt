@@ -19,10 +19,11 @@ import app.circlet.data.db.ActivityEntity
 import app.circlet.data.db.LIVE_ROW
 import app.circlet.data.db.LiveWorkoutEntity
 import app.circlet.data.pipeline.RecomputePipeline
-import java.time.Duration
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 
 internal class WorkoutControllerImpl(
     private val store: Store,
@@ -45,7 +46,7 @@ internal class WorkoutControllerImpl(
             maxHeartRateBpm = null,
         )
         memory.liveSamples = 0
-        memory.liveTickMillis = now.toEpochMilli()
+        memory.liveTickMillis = now.toEpochMilliseconds()
         memory.zoneSeconds.fill(0)
         persist(workout)
         return Outcome.Ok(Unit)
@@ -68,15 +69,15 @@ internal class WorkoutControllerImpl(
     override suspend fun stop(): Outcome<Activity> {
         val current = memory.live.value ?: return Outcome.Err(CoreError.Invalid("no workout is being recorded"))
         val end = store.time.now()
-        if (!end.isAfter(current.startedAt)) {
+        if (end <= current.startedAt) {
             return Outcome.Err(CoreError.Invalid("workout has not started"))
         }
         val closed = current.closingPause(end)
         val zone = store.time.zone()
-        val date = current.startedAt.atZone(zone).toLocalDate()
+        val date = current.startedAt.toLocalDateTime(zone).date
         val weight = memory.profile.value.weightKg
         val activity = Activity(
-            id = "m-${current.startedAt.toEpochMilli()}",
+            id = "m-${current.startedAt.toEpochMilliseconds()}",
             source = ActivitySource.MANUAL,
             sport = current.sport,
             sportConfidence = null,
@@ -99,7 +100,7 @@ internal class WorkoutControllerImpl(
             db.activities().insert(listOf(activity.toStored(date.toString(), userEdited = false)))
             db.liveWorkout().clear()
             db.dirty().mark(date.toString())
-            val endDate = end.atZone(zone).toLocalDate()
+            val endDate = end.toLocalDateTime(zone).date
             if (endDate != date) db.dirty().mark(endDate.toString())
         }
         memory.live.value = null
@@ -116,16 +117,16 @@ internal class WorkoutControllerImpl(
         val window = rejectedActivityWindow(activity.start, activity.end, store.time.now())
         if (window != null) return Outcome.Err(CoreError.Invalid(window))
         val zone = store.time.zone()
-        val date = activity.start.atZone(zone).toLocalDate().toString()
-        val endDate = activity.end.atZone(zone).toLocalDate().toString()
+        val date = activity.start.toLocalDateTime(zone).date.toString()
+        val endDate = activity.end.toLocalDateTime(zone).date.toString()
         store.io {
             store.database.activities().insert(
                 listOf(existing.copy(
                     source = activity.source.name,
                     userEdited = true,
                     localDate = date,
-                    startMillis = activity.start.toEpochMilli(),
-                    endMillis = activity.end.toEpochMilli(),
+                    startMillis = activity.start.toEpochMilliseconds(),
+                    endMillis = activity.end.toEpochMilliseconds(),
                     payload = ActivityCodec.encode(activity),
                 )),
             )
@@ -205,7 +206,7 @@ internal fun liveCalories(zones: ZoneMinutes, weightKg: Double?): Int {
     }.roundToInt()
 }
 
-internal fun zoneIndex(bpm: Int, profile: app.circlet.core.Profile, on: java.time.LocalDate): Int {
+internal fun zoneIndex(bpm: Int, profile: app.circlet.core.Profile, on: LocalDate): Int {
     if (profile.customZones.size == 5) {
         val ordered = profile.customZones.sortedBy { it.index }
         for (zone in ordered) {
@@ -233,20 +234,20 @@ private fun Activity.toStored(date: String, userEdited: Boolean): ActivityEntity
     source = source.name,
     userEdited = userEdited,
     suppressed = false,
-    startMillis = start.toEpochMilli(),
-    endMillis = end.toEpochMilli(),
+    startMillis = start.toEpochMilliseconds(),
+    endMillis = end.toEpochMilliseconds(),
     payload = ActivityCodec.encode(this),
 )
 
 private fun mergeActivities(activities: List<Activity>): Activity {
-    val longer = activities.maxBy { Duration.between(it.start, it.end) }
-    val minutes = activities.map { Duration.between(it.start, it.end).toMinutes().coerceAtLeast(1) }
+    val longer = activities.maxBy { it.end - it.start }
+    val minutes = activities.map { (it.end - it.start).inWholeMinutes.coerceAtLeast(1) }
     val total = minutes.sum()
     val average = activities.zip(minutes).sumOf { (activity, span) ->
         (activity.averageHeartRateBpm.value ?: 0).toLong() * span
     } / total
     return longer.copy(
-        id = "m-${activities.minOf { it.start.toEpochMilli() }}",
+        id = "m-${activities.minOf { it.start.toEpochMilliseconds() }}",
         source = ActivitySource.MANUAL,
         sportConfidence = null,
         start = activities.minOf { it.start },

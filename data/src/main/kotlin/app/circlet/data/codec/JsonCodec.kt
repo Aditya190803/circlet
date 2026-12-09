@@ -49,9 +49,9 @@ import app.circlet.core.WellnessFlag
 import app.circlet.core.WellnessKind
 import app.circlet.core.WorkoutPause
 import app.circlet.core.ZoneMinutes
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -71,18 +71,18 @@ internal object DayCodec {
             day.heartRateByMinute.forEach { bpm -> if (bpm == null) put(JSONObject.NULL) else put(bpm) }
         })
         put("sleepNeed", JSONObject().apply {
-            put("duration", metricJson(day.sleepNeed.duration) { put("value", it.toMillis()) })
-            day.sleepNeed.recommendedBedtime?.let { put("bedtime", it.toEpochMilli()) }
+            put("duration", metricJson(day.sleepNeed.duration) { put("value", it.inWholeMilliseconds) })
+            day.sleepNeed.recommendedBedtime?.let { put("bedtime", it.toEpochMilliseconds()) }
             day.sleepNeed.breakdown?.let { breakdown ->
                 put("breakdown", JSONObject().apply {
-                    put("baseline", metricJson(breakdown.baseline) { put("value", it.toMillis()) })
-                    put("debt", breakdown.debt.toMillis())
-                    put("strain", breakdown.strain.toMillis())
-                    put("napCredit", breakdown.napCredit.toMillis())
+                    put("baseline", metricJson(breakdown.baseline) { put("value", it.inWholeMilliseconds) })
+                    put("debt", breakdown.debt.inWholeMilliseconds)
+                    put("strain", breakdown.strain.inWholeMilliseconds)
+                    put("napCredit", breakdown.napCredit.inWholeMilliseconds)
                 })
             }
         })
-        put("sleepDebt", metricJson(day.sleepDebt.shortfall) { put("value", it.toMillis()) })
+        put("sleepDebt", metricJson(day.sleepDebt.shortfall) { put("value", it.inWholeMilliseconds) })
         put("sleepDebtTrackedNights", day.sleepDebt.trackedNights)
         put("sleepPerformance", metricJson(day.sleepPerformance.percent) { put("value", it) })
         put("sleepConsistency", metricJson(day.sleepConsistency.index) { put("value", it) })
@@ -112,24 +112,24 @@ internal object DayCodec {
             },
             sleepNeed = json.getJSONObject("sleepNeed").let { need ->
                 SleepNeed(
-                    duration = need.readMetric("duration") { Duration.ofMillis(getLong("value")) },
+                    duration = need.readMetric("duration") { getLong("value").milliseconds },
                     recommendedBedtime = if (need.has("bedtime") && !need.isNull("bedtime")) {
-                        Instant.ofEpochMilli(need.getLong("bedtime"))
+                        Instant.fromEpochMilliseconds(need.getLong("bedtime"))
                     } else {
                         null
                     },
                     breakdown = need.optJSONObject("breakdown")?.let {
                         SleepNeedBreakdown(
-                            it.readMetric("baseline") { Duration.ofMillis(getLong("value")) },
-                            Duration.ofMillis(it.getLong("debt")),
-                            Duration.ofMillis(it.getLong("strain")),
-                            Duration.ofMillis(it.getLong("napCredit")),
+                            it.readMetric("baseline") { getLong("value").milliseconds },
+                            it.getLong("debt").milliseconds,
+                            it.getLong("strain").milliseconds,
+                            it.getLong("napCredit").milliseconds,
                         )
                     },
                 )
             },
             sleepDebt = SleepDebt(
-                if (json.has("sleepDebtTrackedNights")) json.readMetric("sleepDebt") { Duration.ofMillis(getLong("value")) }
+                if (json.has("sleepDebtTrackedNights")) json.readMetric("sleepDebt") { getLong("value").milliseconds }
                 else Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
                 json.optInt("sleepDebtTrackedNights"),
             ),
@@ -208,8 +208,8 @@ internal fun defaultProfile(): Profile = Profile(
 internal object SpotCodec {
     fun encode(check: HrvSpotCheck): String = JSONObject().apply {
         put("id", check.id)
-        put("at", check.at.toEpochMilli())
-        put("duration", check.duration.toMillis())
+        put("at", check.at.toEpochMilliseconds())
+        put("duration", check.duration.inWholeMilliseconds)
         put("hrv", hrvJson(check.hrv))
     }.toString()
 
@@ -217,8 +217,8 @@ internal object SpotCodec {
         val json = JSONObject(payload)
         return HrvSpotCheck(
             id = json.getString("id"),
-            at = Instant.ofEpochMilli(json.getLong("at")),
-            duration = Duration.ofMillis(json.getLong("duration")),
+            at = Instant.fromEpochMilliseconds(json.getLong("at")),
+            duration = json.getLong("duration").milliseconds,
             hrv = hrv(json.getJSONObject("hrv")),
         )
     }
@@ -228,7 +228,7 @@ internal object LiveCodec {
     fun encode(workout: LiveWorkout, samples: Int, lastTickMillis: Long, beats: List<Int> = emptyList()): String =
         JSONObject().apply {
             put("sport", workout.sport.name)
-            put("startedAt", workout.startedAt.toEpochMilli())
+            put("startedAt", workout.startedAt.toEpochMilliseconds())
             workout.heartRateBpm?.let { put("heartRate", it) }
             put("strain", workout.strain)
             put("calories", workout.caloriesKcal)
@@ -237,7 +237,7 @@ internal object LiveCodec {
             workout.maxHeartRateBpm?.let { put("max", it) }
             put("samples", samples)
             put("lastTick", lastTickMillis)
-            workout.pausedAt?.let { put("pausedAt", it.toEpochMilli()) }
+            workout.pausedAt?.let { put("pausedAt", it.toEpochMilliseconds()) }
             put("pausedSeconds", workout.pausedSeconds)
             put("pauses", pausesJson(workout.pauses))
             put("beats", beatsJson(beats))
@@ -247,7 +247,7 @@ internal object LiveCodec {
         val json = JSONObject(payload)
         val workout = LiveWorkout(
             sport = Sport.valueOf(json.getString("sport")),
-            startedAt = Instant.ofEpochMilli(json.getLong("startedAt")),
+            startedAt = Instant.fromEpochMilliseconds(json.getLong("startedAt")),
             heartRateBpm = json.optionalInt("heartRate"),
             strain = json.getDouble("strain"),
             caloriesKcal = json.getInt("calories"),
@@ -255,7 +255,7 @@ internal object LiveCodec {
             averageHeartRateBpm = json.optionalInt("average"),
             maxHeartRateBpm = json.optionalInt("max"),
             pausedAt = if (json.has("pausedAt") && !json.isNull("pausedAt")) {
-                Instant.ofEpochMilli(json.getLong("pausedAt"))
+                Instant.fromEpochMilliseconds(json.getLong("pausedAt"))
             } else {
                 null
             },
@@ -266,7 +266,7 @@ internal object LiveCodec {
         return StoredLive(
             workout,
             json.optInt("samples"),
-            json.optLong("lastTick", workout.startedAt.toEpochMilli()),
+            json.optLong("lastTick", workout.startedAt.toEpochMilliseconds()),
             beats,
         )
     }
@@ -293,14 +293,14 @@ internal fun JournalEntry.toEntityNote(): String = note
 private fun sleepJson(session: SleepSession): JSONObject = JSONObject().apply {
     put("id", session.id)
     put("kind", session.kind.name)
-    put("start", session.start.toEpochMilli())
-    put("end", session.end.toEpochMilli())
+    put("start", session.start.toEpochMilliseconds())
+    put("end", session.end.toEpochMilliseconds())
     put("epochs", JSONArray().apply {
         session.epochs.forEach { epoch ->
             put(JSONObject().apply {
-                put("start", epoch.start.toEpochMilli())
+                put("start", epoch.start.toEpochMilliseconds())
                 put("stage", epoch.stage.name)
-                put("duration", epoch.duration.toMillis())
+                put("duration", epoch.duration.inWholeMilliseconds)
             })
         }
     })
@@ -308,47 +308,47 @@ private fun sleepJson(session: SleepSession): JSONObject = JSONObject().apply {
         session.cycles.forEach { cycle ->
             put(JSONObject().apply {
                 put("number", cycle.number)
-                put("start", cycle.start.toEpochMilli())
-                put("end", cycle.end.toEpochMilli())
+                put("start", cycle.start.toEpochMilliseconds())
+                put("end", cycle.end.toEpochMilliseconds())
             })
         }
     })
-    put("latency", session.latency.toMillis())
+    put("latency", session.latency.inWholeMilliseconds)
     put("efficiency", metricJson(session.efficiency) { put("value", it) })
     put("wakes", JSONArray().apply {
         session.wakeEvents.forEach { wake ->
             put(JSONObject().apply {
-                put("at", wake.at.toEpochMilli())
-                put("duration", wake.duration.toMillis())
+                put("at", wake.at.toEpochMilliseconds())
+                put("duration", wake.duration.inWholeMilliseconds)
             })
         }
     })
-    put("inBed", session.timeInBed.toMillis())
-    put("asleep", session.timeAsleep.toMillis())
+    put("inBed", session.timeInBed.inWholeMilliseconds)
+    put("asleep", session.timeAsleep.inWholeMilliseconds)
 }
 
 private fun sleep(json: JSONObject): SleepSession = SleepSession(
     id = json.getString("id"),
     kind = SleepKind.valueOf(json.getString("kind")),
-    start = Instant.ofEpochMilli(json.getLong("start")),
-    end = Instant.ofEpochMilli(json.getLong("end")),
+    start = Instant.fromEpochMilliseconds(json.getLong("start")),
+    end = Instant.fromEpochMilliseconds(json.getLong("end")),
     epochs = json.getJSONArray("epochs").objects().map { epoch ->
         SleepEpoch(
-            Instant.ofEpochMilli(epoch.getLong("start")),
+            Instant.fromEpochMilliseconds(epoch.getLong("start")),
             SleepStage.valueOf(epoch.getString("stage")),
-            Duration.ofMillis(epoch.getLong("duration")),
+            epoch.getLong("duration").milliseconds,
         )
     },
     cycles = json.getJSONArray("cycles").objects().map { cycle ->
-        SleepCycle(cycle.getInt("number"), Instant.ofEpochMilli(cycle.getLong("start")), Instant.ofEpochMilli(cycle.getLong("end")))
+        SleepCycle(cycle.getInt("number"), Instant.fromEpochMilliseconds(cycle.getLong("start")), Instant.fromEpochMilliseconds(cycle.getLong("end")))
     },
-    latency = Duration.ofMillis(json.getLong("latency")),
+    latency = json.getLong("latency").milliseconds,
     efficiency = json.readMetric("efficiency") { getInt("value") },
     wakeEvents = json.getJSONArray("wakes").objects().map { wake ->
-        WakeEvent(Instant.ofEpochMilli(wake.getLong("at")), Duration.ofMillis(wake.getLong("duration")))
+        WakeEvent(Instant.fromEpochMilliseconds(wake.getLong("at")), wake.getLong("duration").milliseconds)
     },
-    timeInBed = Duration.ofMillis(json.getLong("inBed")),
-    timeAsleep = Duration.ofMillis(json.getLong("asleep")),
+    timeInBed = json.getLong("inBed").milliseconds,
+    timeAsleep = json.getLong("asleep").milliseconds,
 )
 
 private fun recoveryJson(recovery: Recovery): JSONObject = JSONObject().apply {
@@ -393,7 +393,7 @@ private fun stressJson(stress: DayStress): JSONObject = JSONObject().apply {
     put("timeline", JSONArray().apply {
         stress.timeline.forEach { point ->
             put(JSONObject().apply {
-                put("at", point.at.toEpochMilli())
+                put("at", point.at.toEpochMilliseconds())
                 put("score", point.score)
             })
         }
@@ -403,13 +403,13 @@ private fun stressJson(stress: DayStress): JSONObject = JSONObject().apply {
 private fun stress(json: JSONObject): DayStress = DayStress(
     score = json.readMetric("score") { getDouble("value") },
     timeline = json.getJSONArray("timeline").objects().map { point ->
-        StressPoint(Instant.ofEpochMilli(point.getLong("at")), point.getDouble("score"))
+        StressPoint(Instant.fromEpochMilliseconds(point.getLong("at")), point.getDouble("score"))
     },
 )
 
 private fun heartJson(heart: DayHeart): JSONObject = JSONObject().apply {
     put("resting", metricJson(heart.resting.bpm) { put("value", it) })
-    heart.resting.lowestAt?.let { put("restingLowestAt", it.toEpochMilli()) }
+    heart.resting.lowestAt?.let { put("restingLowestAt", it.toEpochMilliseconds()) }
     put("hrv", hrvJson(heart.hrv))
     put("respiratory", metricJson(heart.respiratoryRate.breathsPerMinute) { put("value", it) })
     put("average", metricJson(heart.averageBpm) { put("value", it) })
@@ -419,7 +419,7 @@ private fun heartJson(heart: DayHeart): JSONObject = JSONObject().apply {
 private fun heart(json: JSONObject): DayHeart = DayHeart(
     resting = RestingHeartRate(
         json.readMetric("resting") { getInt("value") },
-        if (json.has("restingLowestAt")) Instant.ofEpochMilli(json.getLong("restingLowestAt")) else null,
+        if (json.has("restingLowestAt")) Instant.fromEpochMilliseconds(json.getLong("restingLowestAt")) else null,
     ),
     hrv = hrv(json.getJSONObject("hrv")),
     respiratoryRate = RespiratoryRate(json.readMetric("respiratory") { getDouble("value") }),
@@ -455,8 +455,8 @@ private fun activityJson(activity: Activity): JSONObject = JSONObject().apply {
     put("source", activity.source.name)
     put("sport", activity.sport.name)
     activity.sportConfidence?.let { put("sportConfidence", it.name) }
-    put("start", activity.start.toEpochMilli())
-    put("end", activity.end.toEpochMilli())
+    put("start", activity.start.toEpochMilliseconds())
+    put("end", activity.end.toEpochMilliseconds())
     put("strain", metricJson(activity.strain) { put("value", it) })
     put("average", metricJson(activity.averageHeartRateBpm) { put("value", it) })
     put("max", metricJson(activity.maxHeartRateBpm) { put("value", it) })
@@ -474,8 +474,8 @@ private fun activity(json: JSONObject): Activity = Activity(
     source = ActivitySource.valueOf(json.getString("source")),
     sport = Sport.valueOf(json.getString("sport")),
     sportConfidence = json.optString("sportConfidence").ifBlank { null }?.let(Confidence::valueOf),
-    start = Instant.ofEpochMilli(json.getLong("start")),
-    end = Instant.ofEpochMilli(json.getLong("end")),
+    start = Instant.fromEpochMilliseconds(json.getLong("start")),
+    end = Instant.fromEpochMilliseconds(json.getLong("end")),
     strain = json.readMetric("strain") { getDouble("value") },
     averageHeartRateBpm = json.readMetric("average") { getInt("value") },
     maxHeartRateBpm = json.readMetric("max") { getInt("value") },
@@ -564,14 +564,14 @@ private fun reference(json: JSONObject): MetricReference {
 private fun pausesJson(pauses: List<WorkoutPause>): JSONArray = JSONArray().apply {
     pauses.forEach { pause ->
         put(JSONObject().apply {
-            put("start", pause.start.toEpochMilli())
-            put("end", pause.end.toEpochMilli())
+            put("start", pause.start.toEpochMilliseconds())
+            put("end", pause.end.toEpochMilliseconds())
         })
     }
 }
 
 private fun pauses(array: JSONArray): List<WorkoutPause> = array.objects().map { pause ->
-    WorkoutPause(Instant.ofEpochMilli(pause.getLong("start")), Instant.ofEpochMilli(pause.getLong("end")))
+    WorkoutPause(Instant.fromEpochMilliseconds(pause.getLong("start")), Instant.fromEpochMilliseconds(pause.getLong("end")))
 }
 
 private fun beatsJson(beats: List<Int>): JSONArray = JSONArray().apply { beats.forEach { put(it) } }

@@ -2,9 +2,10 @@ package app.circlet.data.repo
 
 import app.circlet.core.StrapAlarm
 import app.circlet.data.db.AlarmEntity
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.LocalTime
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
 
 internal fun AlarmEntity.toAlarm(): StrapAlarm = StrapAlarm(
     id = id,
@@ -14,14 +15,14 @@ internal fun AlarmEntity.toAlarm(): StrapAlarm = StrapAlarm(
     } else {
         weekdays.split(",").map { DayOfWeek.valueOf(it) }.toSet()
     },
-    smartWake = Duration.ofMillis(smartWakeMillis),
+    smartWake = smartWakeMillis.milliseconds,
     enabled = enabled,
 )
 
 internal fun StrapAlarm.toEntity(): AlarmEntity = AlarmEntity(
     id = id,
     time = time.toString(),
-    weekdays = weekdays.sortedBy { it.value }.joinToString(",") { it.name },
-    smartWakeMillis = smartWake.toMillis(),
+    weekdays = weekdays.sortedBy { it.isoDayNumber }.joinToString(",") { it.name },
+    smartWakeMillis = smartWake.inWholeMilliseconds,
     enabled = enabled,
 )

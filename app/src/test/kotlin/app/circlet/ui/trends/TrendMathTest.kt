@@ -2,9 +2,11 @@ package app.circlet.ui.trends
 
 import app.circlet.core.MetricKind
 import app.circlet.core.TrendRange
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.minus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,31 +14,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrendMathTest {
-    private val today = LocalDate.of(2026, 10, 10)
+    private val today = LocalDate(2026, 10, 10)
 
     @Test
     fun monthGridStartsWithLeadingBlanksUnderTheRightWeekday() {
         // 1 October 2026 is a Thursday, so Monday to Wednesday are blank.
-        val grid = monthGrid(YearMonth.of(2026, 10))
+        val grid = monthGrid(YearMonth(2026, 10))
         assertEquals(3, grid.takeWhile { it == null }.size)
-        assertEquals(LocalDate.of(2026, 10, 1), grid[3])
+        assertEquals(LocalDate(2026, 10, 1), grid[3])
         assertEquals(DayOfWeek.THURSDAY, grid[3]!!.dayOfWeek)
     }
 
     @Test
     fun monthGridIsMondayFirstAndPadsTheLastWeek() {
-        val grid = monthGrid(YearMonth.of(2026, 10))
+        val grid = monthGrid(YearMonth(2026, 10))
         assertEquals(35, grid.size)
         assertEquals(0, grid.size % 7)
         assertEquals(31, grid.count { it != null })
         assertNull(grid.last())
-        assertEquals(LocalDate.of(2026, 10, 31), grid[33])
+        assertEquals(LocalDate(2026, 10, 31), grid[33])
     }
 
     @Test
     fun monthGridWithoutLeadingOrTrailingBlanksWhenWeeksFillExactly() {
         // 1 February 2027 is a Monday and the month has 28 days, so every cell is a day.
-        val grid = monthGrid(YearMonth.of(2027, 2))
+        val grid = monthGrid(YearMonth(2027, 2))
         assertEquals(28, grid.size)
         assertTrue(grid.none { it == null })
     }
@@ -44,7 +46,7 @@ class TrendMathTest {
     @Test
     fun february2026HasSixLeadingBlanksAndOneTrailingBlank() {
         // 1 February 2026 is a Sunday.
-        val grid = monthGrid(YearMonth.of(2026, 2))
+        val grid = monthGrid(YearMonth(2026, 2))
         assertEquals(6, grid.takeWhile { it == null }.size)
         assertEquals(35, grid.size)
         assertNull(grid.last())
@@ -52,16 +54,16 @@ class TrendMathTest {
 
     @Test
     fun everyDayLandsInTheColumnOfItsWeekday() {
-        monthGrid(YearMonth.of(2026, 2)).forEachIndexed { index, day ->
-            if (day != null) assertEquals(DayOfWeek.of(index % 7 + 1), day.dayOfWeek)
+        monthGrid(YearMonth(2026, 2)).forEachIndexed { index, day ->
+            if (day != null) assertEquals(DayOfWeek(index % 7 + 1), day.dayOfWeek)
         }
     }
 
     @Test
     fun weekStartIsTheMondayOfTheSameIsoWeek() {
-        assertEquals(LocalDate.of(2026, 10, 5), currentWeekStart(today))
-        assertEquals(LocalDate.of(2026, 9, 28), currentWeekStart(LocalDate.of(2026, 10, 4)))
-        assertEquals(LocalDate.of(2026, 10, 5), currentWeekStart(LocalDate.of(2026, 10, 5)))
+        assertEquals(LocalDate(2026, 10, 5), currentWeekStart(today))
+        assertEquals(LocalDate(2026, 9, 28), currentWeekStart(LocalDate(2026, 10, 4)))
+        assertEquals(LocalDate(2026, 10, 5), currentWeekStart(LocalDate(2026, 10, 5)))
     }
 
     @Test
@@ -113,45 +115,45 @@ class TrendMathTest {
 
     @Test
     fun weekWindowsAreSevenDaysEndingToday() {
-        assertEquals(DayWindow(LocalDate.of(2026, 10, 4), today), currentWindow(TrendRange.WEEK, today))
-        assertEquals(DayWindow(LocalDate.of(2026, 9, 27), LocalDate.of(2026, 10, 3)), previousWindow(TrendRange.WEEK, today))
+        assertEquals(DayWindow(LocalDate(2026, 10, 4), today), currentWindow(TrendRange.WEEK, today))
+        assertEquals(DayWindow(LocalDate(2026, 9, 27), LocalDate(2026, 10, 3)), previousWindow(TrendRange.WEEK, today))
     }
 
     @Test
     fun monthWindowsAreThirtyDaysEndingToday() {
-        assertEquals(DayWindow(LocalDate.of(2026, 9, 11), today), currentWindow(TrendRange.MONTH, today))
-        assertEquals(DayWindow(LocalDate.of(2026, 8, 12), LocalDate.of(2026, 9, 10)), previousWindow(TrendRange.MONTH, today))
+        assertEquals(DayWindow(LocalDate(2026, 9, 11), today), currentWindow(TrendRange.MONTH, today))
+        assertEquals(DayWindow(LocalDate(2026, 8, 12), LocalDate(2026, 9, 10)), previousWindow(TrendRange.MONTH, today))
     }
 
     @Test
     fun cannotNavigateToAWeekAfterThisOne() {
-        assertFalse(canShowWeekAfter(LocalDate.of(2026, 10, 5), today))
-        assertTrue(canShowWeekAfter(LocalDate.of(2026, 9, 28), today))
+        assertFalse(canShowWeekAfter(LocalDate(2026, 10, 5), today))
+        assertTrue(canShowWeekAfter(LocalDate(2026, 9, 28), today))
     }
 
     @Test
     fun shiftingWeekForwardStopsAtTheCurrentWeek() {
-        assertEquals(LocalDate.of(2026, 10, 5), shiftWeek(LocalDate.of(2026, 10, 5), 1, today))
-        assertEquals(LocalDate.of(2026, 10, 5), shiftWeek(LocalDate.of(2026, 9, 28), 1, today))
+        assertEquals(LocalDate(2026, 10, 5), shiftWeek(LocalDate(2026, 10, 5), 1, today))
+        assertEquals(LocalDate(2026, 10, 5), shiftWeek(LocalDate(2026, 9, 28), 1, today))
     }
 
     @Test
     fun shiftingWeekBackwardGoesToThePreviousMonday() {
-        assertEquals(LocalDate.of(2026, 9, 21), shiftWeek(LocalDate.of(2026, 9, 28), -1, today))
+        assertEquals(LocalDate(2026, 9, 21), shiftWeek(LocalDate(2026, 9, 28), -1, today))
     }
 
     @Test
     fun shiftingWeekFromAMidWeekDateSnapsToItsMonday() {
         // 25 September 2026 is a Friday, so it sits in the week of Monday 21 September; one week back is 14 September.
-        assertEquals(LocalDate.of(2026, 9, 14), shiftWeek(LocalDate.of(2026, 9, 25), -1, today))
+        assertEquals(LocalDate(2026, 9, 14), shiftWeek(LocalDate(2026, 9, 25), -1, today))
     }
 
     @Test
     fun monthNavigationStopsAtTheCurrentMonth() {
-        assertFalse(canShowMonthAfter(YearMonth.of(2026, 10), today))
-        assertTrue(canShowMonthAfter(YearMonth.of(2026, 9), today))
-        assertEquals(YearMonth.of(2026, 10), shiftMonth(YearMonth.of(2026, 9), 3, today))
-        assertEquals(YearMonth.of(2026, 7), shiftMonth(YearMonth.of(2026, 10), -3, today))
+        assertFalse(canShowMonthAfter(YearMonth(2026, 10), today))
+        assertTrue(canShowMonthAfter(YearMonth(2026, 9), today))
+        assertEquals(YearMonth(2026, 10), shiftMonth(YearMonth(2026, 9), 3, today))
+        assertEquals(YearMonth(2026, 7), shiftMonth(YearMonth(2026, 10), -3, today))
     }
 
     @Test
@@ -166,10 +168,10 @@ class TrendMathTest {
     fun monthTallySkipsUnscoredDaysAndSplitsRecoveryBandsLikeTheDial() {
         val tally = monthTally(
             mapOf(
-                today.minusDays(4) to 80.0,
-                today.minusDays(3) to 66.6,
-                today.minusDays(2) to 34.0,
-                today.minusDays(1) to 33.4,
+                today.minus(4, DateTimeUnit.DAY) to 80.0,
+                today.minus(3, DateTimeUnit.DAY) to 66.6,
+                today.minus(2, DateTimeUnit.DAY) to 34.0,
+                today.minus(1, DateTimeUnit.DAY) to 33.4,
                 today to null,
             ),
         )

@@ -14,8 +14,8 @@ import app.circlet.ui.design.Palette
 import app.circlet.ui.design.StatRow
 import app.circlet.ui.design.body
 import app.circlet.ui.design.hoursMinutes
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 /** How soon after falling asleep the heart reached its slowest, and whether that was in the first half of the night. */
 data class HeartSettle(val afterSleep: Duration, val early: Boolean)
@@ -23,8 +23,8 @@ data class HeartSettle(val afterSleep: Duration, val early: Boolean)
 /** Null when [lowestAt] falls outside the night. */
 fun heartSettle(sleep: SleepSession, lowestAt: Instant?): HeartSettle? {
     if (lowestAt == null || lowestAt < sleep.start || lowestAt > sleep.end) return null
-    val half = sleep.start.plus(Duration.between(sleep.start, sleep.end).dividedBy(2))
-    return HeartSettle(Duration.between(sleep.start, lowestAt), lowestAt <= half)
+    val half = sleep.start + (sleep.end - sleep.start) / 2
+    return HeartSettle(lowestAt - sleep.start, lowestAt <= half)
 }
 
 /**
@@ -37,7 +37,7 @@ fun HeartSettleCard(sleep: SleepSession, lowestAt: Instant?) {
     val format = LocalTimeFormat.current
     Card("Recovery index") {
         StatRow("Lowest heart rate", format.time(lowestAt!!))
-        StatRow("After falling asleep", hoursMinutes(settle.afterSleep.toMinutes().toInt()))
+        StatRow("After falling asleep", hoursMinutes(settle.afterSleep.inWholeMinutes.toInt()))
         Spacer(Modifier.height(8.dp))
         Text(
             if (settle.early) {

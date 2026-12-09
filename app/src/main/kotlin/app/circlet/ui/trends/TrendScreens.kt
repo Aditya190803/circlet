@@ -73,13 +73,17 @@ import app.circlet.ui.design.narrowDay
 import app.circlet.ui.design.number
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.containerViewModel
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
+import java.time.DayOfWeek as JavaDayOfWeek
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.plus
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toJavaYearMonth
 
 /** The month calendar, the per-metric overview, and the entry rows to the recap and records. */
 @Composable
@@ -307,7 +311,7 @@ private fun MetricStatRow(row: KindRow, onClick: () -> Unit) {
 @Composable
 private fun WeekdayHeader() {
     Row(Modifier.fillMaxWidth()) {
-        DayOfWeek.values().forEach { day ->
+        JavaDayOfWeek.values().forEach { day ->
             Text(
                 day.getDisplayName(TextStyle.NARROW, LocalConfiguration.current.locales[0]),
                 style = label(11.sp, Palette.Faint),
@@ -405,13 +409,13 @@ private fun CalendarCell(
         return
     }
     // Future days and days with nothing recorded show their number, dimmed, so the grid reads as a calendar.
-    if (date.isAfter(today) || !values.containsKey(date)) {
-        MonthCell(day = date.dayOfMonth, fraction = null, color = Palette.Faint, today = date == today, enabled = false, onClick = {})
+    if (date > today || !values.containsKey(date)) {
+        MonthCell(day = date.day, fraction = null, color = Palette.Faint, today = date == today, enabled = false, onClick = {})
         return
     }
     val score = values[date]
     MonthCell(
-        day = date.dayOfMonth,
+        day = date.day,
         fraction = score?.let { calendarFraction(kind, it) },
         color = kind.calendarColor(score),
         today = date == today,
@@ -430,7 +434,7 @@ private fun TrendBody(kind: MetricKind, trend: MetricTrend) {
             labels = if (isWeek) {
                 dates.map { it.narrowDay() }
             } else {
-                dates.mapIndexed { index, date -> if (index % 5 == 0) date.dayOfMonth.toString() else "" }
+                dates.mapIndexed { index, date -> if (index % 5 == 0) date.day.toString() else "" }
             },
             max = maxOf(trend.stats.max ?: 0.0, 1.0).toFloat(),
             colors = trend.points.map { point ->
@@ -586,13 +590,13 @@ private fun RecordKind.withUnit(value: Double): String = joinUnit(format(value),
 private fun signed(value: Double): String = (if (value > 0) "+" else "") + value.decimal(1)
 
 private fun monthTitle(month: YearMonth): String =
-    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+    month.toJavaYearMonth().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
 
 private fun weekLabel(weekStart: LocalDate): String =
-    "${weekStart.shortDate("d MMM")} to ${weekStart.plusDays(6).shortDate("d MMM")}"
+    "${weekStart.shortDate("d MMM")} to ${weekStart.plus(6, DateTimeUnit.DAY).shortDate("d MMM")}"
 
 private fun windowLabel(window: DayWindow): String =
     "${window.from.shortDate("d MMM")} to ${window.to.shortDate("d MMM")}"
 
 private fun LocalDate.shortDate(pattern: String = "d MMM yyyy"): String =
-    format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+    toJavaLocalDate().format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))

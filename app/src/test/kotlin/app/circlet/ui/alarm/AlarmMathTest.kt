@@ -1,12 +1,13 @@
 package app.circlet.ui.alarm
 
 import app.circlet.core.StrapAlarm
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlarmMathTest {
-    private val utc = ZoneId.of("UTC")
+    private val utc = TimeZone.UTC
     private val english = Locale.ENGLISH
 
     private fun alarm(
@@ -53,15 +54,15 @@ class AlarmMathTest {
 
     @Test
     fun formatAlarmTimeIn24HourMode() {
-        assertEquals("06:30", formatAlarmTime(LocalTime.of(6, 30), twentyFourHour = true, locale = english))
-        assertEquals("23:05", formatAlarmTime(LocalTime.of(23, 5), twentyFourHour = true, locale = english))
+        assertEquals("06:30", formatAlarmTime(LocalTime(6, 30), twentyFourHour = true, locale = english))
+        assertEquals("23:05", formatAlarmTime(LocalTime(23, 5), twentyFourHour = true, locale = english))
     }
 
     @Test
     fun formatAlarmTimeIn12HourMode() {
-        assertEquals("6:30 AM", formatAlarmTime(LocalTime.of(6, 30), twentyFourHour = false, locale = english))
-        assertEquals("12:00 PM", formatAlarmTime(LocalTime.of(12, 0), twentyFourHour = false, locale = english))
-        assertEquals("12:15 AM", formatAlarmTime(LocalTime.of(0, 15), twentyFourHour = false, locale = english))
+        assertEquals("6:30 AM", formatAlarmTime(LocalTime(6, 30), twentyFourHour = false, locale = english))
+        assertEquals("12:00 PM", formatAlarmTime(LocalTime(12, 0), twentyFourHour = false, locale = english))
+        assertEquals("12:15 AM", formatAlarmTime(LocalTime(0, 15), twentyFourHour = false, locale = english))
     }
 
     @Test
@@ -99,24 +100,24 @@ class AlarmMathTest {
     @Test
     fun smartWakeOptionMapsWindowsToNearestMark() {
         assertEquals(0, smartWakeOption(Duration.ZERO))
-        assertEquals(0, smartWakeOption(Duration.ofMinutes(-5)))
-        assertEquals(1, smartWakeOption(Duration.ofMinutes(15)))
-        assertEquals(1, smartWakeOption(Duration.ofMinutes(20)))
-        assertEquals(2, smartWakeOption(Duration.ofMinutes(30)))
-        assertEquals(2, smartWakeOption(Duration.ofMinutes(45)))
+        assertEquals(0, smartWakeOption((-5).minutes))
+        assertEquals(1, smartWakeOption(15.minutes))
+        assertEquals(1, smartWakeOption(20.minutes))
+        assertEquals(2, smartWakeOption(30.minutes))
+        assertEquals(2, smartWakeOption(45.minutes))
     }
 
     @Test
     fun smartWakeCaptionIsEmptyWhenOff() {
         assertEquals("", smartWakeCaption(Duration.ZERO))
-        assertEquals("Smart wake 15 min", smartWakeCaption(Duration.ofMinutes(15)))
-        assertEquals("Smart wake 30 min", smartWakeCaption(Duration.ofMinutes(30)))
+        assertEquals("Smart wake 15 min", smartWakeCaption(15.minutes))
+        assertEquals("Smart wake 30 min", smartWakeCaption(30.minutes))
     }
 
     @Test
     fun smartWakeOptionsHaveOffFifteenAndThirtyMinutes() {
         assertEquals(
-            listOf(Duration.ZERO, Duration.ofMinutes(15), Duration.ofMinutes(30)),
+            listOf(Duration.ZERO, 15.minutes, 30.minutes),
             SMART_WAKE_OPTIONS,
         )
     }
@@ -125,8 +126,8 @@ class AlarmMathTest {
     fun earliestNextPicksSoonestEnabledAlarm() {
         // 2026-10-12 is a Monday. Both alarms repeat on weekdays.
         val after = Instant.parse("2026-10-11T12:00:00Z") // Sunday noon
-        val early = alarm("early", LocalTime.of(6, 0), WEEK_ORDER.take(5).toSet())
-        val late = alarm("late", LocalTime.of(9, 0), WEEK_ORDER.take(5).toSet())
+        val early = alarm("early", LocalTime(6, 0), WEEK_ORDER.take(5).toSet())
+        val late = alarm("late", LocalTime(9, 0), WEEK_ORDER.take(5).toSet())
 
         val next = earliestNext(listOf(late, early), after, utc)
 
@@ -144,7 +145,7 @@ class AlarmMathTest {
     @Test
     fun newAlarmIsWeekdaysAtSevenSwitchedOn() {
         val alarm = newAlarm()
-        assertEquals(LocalTime.of(7, 0), alarm.time)
+        assertEquals(LocalTime(7, 0), alarm.time)
         assertEquals(WEEK_ORDER.take(5).toSet(), alarm.weekdays)
         assertEquals(Duration.ZERO, alarm.smartWake)
         assertTrue(alarm.enabled)

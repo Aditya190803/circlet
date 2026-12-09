@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import app.circlet.ui.design.minutesWords
+import app.circlet.ui.design.secondsFrom
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import app.circlet.core.ActivitySource
 import app.circlet.core.Outcome
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
+import app.circlet.ui.day.truncateToMinutes
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
@@ -78,11 +80,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import app.circlet.ui.design.SmallButton
 import app.circlet.ui.design.number
-import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -97,9 +99,12 @@ import app.circlet.ui.design.Icon
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.caps
-import app.circlet.ui.design.hoursMinutes
-import java.time.LocalDate
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 
 @Composable
 fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit) {
@@ -109,7 +114,7 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
     val dayHeartRate by vm.dayHeartRate.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val format = LocalTimeFormat.current
-    val today = LocalDate.now(format.zone)
+    val today = Clock.System.todayIn(format.zone)
     var confirming by remember { mutableStateOf(false) }
     var changingSport by remember { mutableStateOf(false) }
     var editingTime by remember { mutableStateOf(false) }
@@ -153,7 +158,7 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
             val track = route
             if (ready != null && track != null) {
                 RouteCard(ready, track) {
-                    exportGpx.launch("circlet-${ready.sport.name.lowercase()}-${ready.start.atZone(format.zone).toLocalDate()}.gpx")
+                    exportGpx.launch("circlet-${ready.sport.name.lowercase()}-${ready.start.toLocalDateTime(format.zone).date}.gpx")
                 }
             }
             if (ready != null) {
@@ -184,9 +189,9 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
     }
 
     if (editingTime && ready != null) {
-        val now = remember { Instant.now() }
-        var startAt by remember { mutableStateOf(ready.start.truncatedTo(ChronoUnit.MINUTES)) }
-        var endAt by remember { mutableStateOf(ready.end.truncatedTo(ChronoUnit.MINUTES)) }
+        val now = remember { Clock.System.now() }
+        var startAt by remember { mutableStateOf(ready.start.truncateToMinutes()) }
+        var endAt by remember { mutableStateOf(ready.end.truncateToMinutes()) }
         val problem = timeProblem(startAt, endAt, now)
         Sheet(title = "Edit time", onDismiss = { editingTime = false }) {
             TimeStepper("Start", startAt, null, format) { startAt = it }
@@ -194,7 +199,7 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
             TimeStepper("End", endAt, startAt, format) { endAt = it }
             Spacer(Modifier.height(Space.md))
             if (problem == null) {
-                Text("Duration  ${minutesWords(Duration.between(startAt, endAt).toMinutes())}", style = label(12.sp, Palette.Dim))
+                Text("Duration  ${minutesWords((endAt - startAt).inWholeMinutes)}", style = label(12.sp, Palette.Dim))
             } else {
                 Text(problem.sentence(), style = body(14.sp, Palette.Warn))
             }
@@ -232,7 +237,7 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
 private fun RouteCard(activity: Activity, points: List<RoutePoint>, onExport: () -> Unit) {
     val metres = Route.distanceM(points)
     val kind = activity.sport.routeKind()
-    val moving = Duration.between(activity.start, activity.end).seconds - activity.pausedSeconds
+    val moving = (activity.end - activity.start).inWholeSeconds - activity.pausedSeconds
     val pace = kind?.let { RoutePace.of(it, metres, moving) }
     Card("Route") {
         Row(Modifier.fillMaxWidth()) {
@@ -285,7 +290,7 @@ private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: Time
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("TIME IN ZONES", style = caps(11.sp), modifier = Modifier.weight(1f))
         Text("DURATION ", style = caps(10.sp, Palette.Dim))
-        Text(Duration.between(activity.start, activity.end).hoursMinutes(), style = number(15.sp))
+        Text((activity.end - activity.start).hoursMinutes(), style = number(15.sp))
     }
     ZoneRows(activity)
     Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
@@ -379,9 +384,9 @@ private fun ZoneRows(activity: Activity) {
 
 /** The slice of a day's per-minute heart rate that falls inside [activity]. */
 private fun workoutMinutes(day: List<Int?>, activity: Activity, date: LocalDate, format: TimeFormat): List<Int?> {
-    val dayStart = date.atStartOfDay(format.zone).toInstant()
-    val from = (Duration.between(dayStart, activity.start).toMinutes().toInt()).coerceIn(0, day.size)
-    val to = (Duration.between(dayStart, activity.end).toMinutes().toInt() + 1).coerceIn(from, day.size)
+    val dayStart = date.atStartOfDayIn(format.zone)
+    val from = (secondsFrom(dayStart, activity.start) / 60).toInt().coerceIn(0, day.size)
+    val to = (secondsFrom(dayStart, activity.end) / 60 + 1).toInt().coerceIn(from, day.size)
     return day.subList(from, to)
 }
 
@@ -427,9 +432,9 @@ internal fun TimeStepper(title: String, at: Instant, dayOf: Instant?, format: Ti
     val otherDay = dayOf != null && localDay(at, format.zone) != localDay(dayOf, format.zone)
     Text(if (otherDay) "$title · ${dayLabel(localDay(at, format.zone))}" else title, style = label(12.sp, Palette.Dim))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SmallButton("−10") { onChange(at.minusSeconds(600)) }
+        SmallButton("−10") { onChange(at - 600.seconds) }
         Spacer(Modifier.width(Space.sm))
-        SmallButton("−1") { onChange(at.minusSeconds(60)) }
+        SmallButton("−1") { onChange(at - 60.seconds) }
         Text(
             format.time(at),
             style = number(28.sp, Palette.White),
@@ -437,10 +442,10 @@ internal fun TimeStepper(title: String, at: Instant, dayOf: Instant?, format: Ti
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        SmallButton("+1") { onChange(at.plusSeconds(60)) }
+        SmallButton("+1") { onChange(at + 60.seconds) }
         Spacer(Modifier.width(Space.sm))
-        SmallButton("+10") { onChange(at.plusSeconds(600)) }
+        SmallButton("+10") { onChange(at + 600.seconds) }
     }
 }
 
-private fun dayLabel(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
+private fun dayLabel(day: LocalDate): String = day.toJavaLocalDate().format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))

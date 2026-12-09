@@ -59,6 +59,8 @@ import app.circlet.ui.design.title
 import app.circlet.ui.state.Loadable
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
 
 /** The card at the top of the Health tab: Circlet Age, how far it sits from the calendar, and Pace of Aging. */
 @Composable
@@ -395,7 +397,7 @@ private fun AgeTrend(healthspan: Healthspan) {
 }
 
 @Composable
-private fun PaceTrend(paces: List<Pair<java.time.LocalDate, Double>>) {
+private fun PaceTrend(paces: List<Pair<LocalDate, Double>>) {
     WeeklyChart(dates = paces.map { it.first }, low = -1.0, high = 3.0, steps = 4, format = { "${it.decimal()}x" }) { x, y ->
         val line = Path()
         paces.forEachIndexed { i, (_, pace) -> if (i == 0) line.moveTo(x(i), y(pace)) else line.lineTo(x(i), y(pace)) }
@@ -406,7 +408,7 @@ private fun PaceTrend(paces: List<Pair<java.time.LocalDate, Double>>) {
 /** Gridlines at [steps] + 1 levels, month names along the bottom, and [draw] given x by index and y by value. */
 @Composable
 private fun WeeklyChart(
-    dates: List<java.time.LocalDate>,
+    dates: List<LocalDate>,
     low: Double,
     high: Double,
     steps: Int = 3,
@@ -429,7 +431,7 @@ private fun WeeklyChart(
         }
         dates.forEachIndexed { i, date ->
             if (i == 0 || date.month != dates[i - 1].month) {
-                val month = measurer.measure(date.format(months), axis)
+                val month = measurer.measure(date.toJavaLocalDate().format(months), axis)
                 val left = (x(i) - month.size.width / 2f).coerceIn(0f, size.width - month.size.width)
                 drawText(month, topLeft = Offset(left, bottom + 6.dp.toPx()))
             }

@@ -53,8 +53,8 @@ import app.circlet.core.SleepSession
 import app.circlet.core.SleepStage
 import app.circlet.core.StressPoint
 import app.circlet.core.ZoneMinutes
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @Composable
 private fun DayAxis() {
@@ -263,9 +263,9 @@ internal data class StageRun(val stage: SleepStage, val start: Instant, val end:
 internal fun stageRuns(epochs: List<SleepEpoch>): List<StageRun> {
     val runs = mutableListOf<StageRun>()
     for (epoch in epochs.sortedBy { it.start }) {
-        val end = epoch.start.plus(epoch.duration)
+        val end = epoch.start + epoch.duration
         val last = runs.lastOrNull()
-        if (last != null && last.stage == epoch.stage && !epoch.start.isAfter(last.end)) {
+        if (last != null && last.stage == epoch.stage && epoch.start <= last.end) {
             runs[runs.lastIndex] = last.copy(end = maxOf(last.end, end))
         } else {
             runs += StageRun(epoch.stage, epoch.start, end)
@@ -276,7 +276,7 @@ internal fun stageRuns(epochs: List<SleepEpoch>): List<StageRun> {
 
 /** The run a touch at [at] reads. In a gap or past the end it holds the run that last began. */
 internal fun runAt(runs: List<StageRun>, at: Instant): StageRun? =
-    runs.lastOrNull { !it.start.isAfter(at) } ?: runs.firstOrNull()
+    runs.lastOrNull { it.start <= at } ?: runs.firstOrNull()
 
 /** Lanes top to bottom, lightest to deepest, as hypnograms are read. */
 private val StageLanes = listOf(SleepStage.AWAKE, SleepStage.REM, SleepStage.LIGHT, SleepStage.DEEP)
@@ -293,9 +293,9 @@ private val StageGutter = 44.dp
 fun Hypnogram(session: SleepSession, modifier: Modifier = Modifier) {
     val format = LocalTimeFormat.current
     val runs = remember(session.id, session.epochs) { stageRuns(session.epochs) }
-    val span = Duration.between(session.start, session.end).seconds.coerceAtLeast(1).toFloat()
+    val span = (session.end - session.start).inWholeSeconds.coerceAtLeast(1).toFloat()
     var touch by remember(session.id) { mutableStateOf<Float?>(null) }
-    val touchedAt = touch?.let { session.start.plusSeconds((span * it).toLong()) }
+    val touchedAt = touch?.let { session.start + (span * it).toLong().seconds }
     val held = touchedAt?.let { runAt(runs, it) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -306,7 +306,7 @@ fun Hypnogram(session: SleepSession, modifier: Modifier = Modifier) {
                 val at = touchedAt.coerceIn(held.start, held.end)
                 Text("  ${format.time(at)}", style = label(11.sp, Palette.Dim))
                 Spacer(Modifier.weight(1f))
-                Text(minutesWords(Duration.between(held.start, held.end).toMinutes()), style = label(10.sp, Palette.Faint))
+                Text(minutesWords((held.end - held.start).inWholeMinutes), style = label(10.sp, Palette.Faint))
             } else {
                 Text("Hold and drag to read", style = label(10.sp, Palette.Ghost))
             }
@@ -328,7 +328,7 @@ fun Hypnogram(session: SleepSession, modifier: Modifier = Modifier) {
                     .semantics { contentDescription = "Sleep stages across the night, ${session.cycles.size} cycles" },
             ) {
                 val lane = size.height / StageLanes.size
-                fun x(at: Instant) = size.width * Duration.between(session.start, at).seconds / span
+                fun x(at: Instant) = size.width * (at - session.start).inWholeSeconds / span
                 fun y(stage: SleepStage) = lane * (StageLanes.indexOf(stage) + 0.5f)
                 for (stage in StageLanes) {
                     drawLine(Palette.CardLine, Offset(0f, y(stage)), Offset(size.width, y(stage)), 1.dp.toPx())
@@ -371,10 +371,10 @@ fun Hypnogram(session: SleepSession, modifier: Modifier = Modifier) {
 @Composable
 fun StageBreakdown(session: SleepSession, modifier: Modifier = Modifier) {
     val minutes = StageLanes.associateWith { stage ->
-        session.epochs.filter { it.stage == stage }.sumOf { it.duration.toMinutes() }
+        session.epochs.filter { it.stage == stage }.sumOf { it.duration.inWholeMinutes }
     }
     val staged = minutes.values.sum().coerceAtLeast(1)
-    val inBed = session.timeInBed.toMinutes().coerceAtLeast(1)
+    val inBed = session.timeInBed.inWholeMinutes.coerceAtLeast(1)
     val reveal = rememberReveal(session.id, durationMs = 620)
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(8.dp)) {
@@ -523,6 +523,13 @@ fun ZoneBars(zones: ZoneMinutes?) {
 
 private val RoundBar = androidx.compose.foundation.shape.RoundedCornerShape(5.dp)
 
+/** Whole seconds from [start] to [at], rounded down like `java.time.Duration.getSeconds`. */
+internal fun secondsFrom(start: Instant, at: Instant): Long {
+    val span = at - start
+    val whole = span.inWholeSeconds
+    return if (span < whole.seconds) whole - 1 else whole
+}
+
 /**
  * Stress through one day. Each point is a bar at its time of day, taller and warmer as the
  * score rises. [dayStart] is local midnight. An empty list draws the grid with [emptyText].
@@ -533,12 +540,12 @@ fun StressTimeline(points: List<StressPoint>, dayStart: Instant, emptyText: Stri
     var touch by remember(dayStart) { mutableStateOf<Float?>(null) }
     val filled = remember(points, dayStart) {
         points.mapNotNull { point ->
-            Duration.between(dayStart, point.at).seconds.takeIf { it in 0 until 24 * 3600L }?.let { (it / 3600).toInt() }
+            secondsFrom(dayStart, point.at).takeIf { it in 0 until 24 * 3600L }?.let { (it / 3600).toInt() }
         }.toSet()
     }
     val hour = touch?.let { scrubHour(filled, it) }
     val inHour = hour?.let { h ->
-        points.filter { Duration.between(dayStart, it.at).seconds in h * 3600L until (h + 1) * 3600L }
+        points.filter { secondsFrom(dayStart, it.at) in h * 3600L until (h + 1) * 3600L }
     }.orEmpty()
     Column(modifier) {
         ScrubReadout(
@@ -560,7 +567,7 @@ fun StressTimeline(points: List<StressPoint>, dayStart: Instant, emptyText: Stri
                 val slot = size.width / 24f
                 val bar = slot * 0.6f
                 for (point in points) {
-                    val hours = Duration.between(dayStart, point.at).seconds / 3600f
+                    val hours = secondsFrom(dayStart, point.at) / 3600f
                     if (hours < 0f || hours >= 24f) continue
                     val height = size.height * (point.score / 100.0).toFloat().coerceIn(0.04f, 1f)
                     val dim = hour != null && hours.toInt() != hour

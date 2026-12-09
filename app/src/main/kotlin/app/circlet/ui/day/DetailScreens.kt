@@ -195,7 +195,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
-            RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.toMinutes()?.toDouble(), Palette.Sleep) {
+            RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.inWholeMinutes?.toDouble(), Palette.Sleep) {
                 hoursMinutes(it.toInt())
             }
         }
@@ -210,8 +210,8 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                     )
                 }
                 Row(Modifier.fillMaxWidth()) {
-                    StatCell("Fell asleep in", sleep.latency.toMinutes().toString(), "min", modifier = Modifier.weight(1f))
-                    val awake = sleep.wakeEvents.sumOf { it.duration.toMinutes() }
+                    StatCell("Fell asleep in", sleep.latency.inWholeMinutes.toString(), "min", modifier = Modifier.weight(1f))
+                    val awake = sleep.wakeEvents.sumOf { it.duration.inWholeMinutes }
                     StatCell(
                         "Wake events", sleep.wakeEvents.size.toString(), if (awake > 0) "· $awake min" else "",
                         modifier = Modifier.weight(1f),
@@ -242,7 +242,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
         Card("Hours of sleep") {
             val week = state.week
             WeekBars(
-                week.map { it.sleep.value?.timeAsleep?.toMinutes()?.toFloat() }, week.dayLabels(), 600f,
+                week.map { it.sleep.value?.timeAsleep?.inWholeMinutes?.toFloat() }, week.dayLabels(), 600f,
                 week.map { Palette.Sleep }, week.map { it.sleep.value?.timeAsleep?.hoursMinutes() ?: "" },
             )
         }

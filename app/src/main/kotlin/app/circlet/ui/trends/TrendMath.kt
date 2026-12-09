@@ -7,18 +7,24 @@ import app.circlet.core.TrendRange
 import app.circlet.core.toIsoWeekStart
 import app.circlet.ui.design.RECOVERY_HIGH_FROM
 import app.circlet.ui.design.RECOVERY_MID_FROM
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
 import kotlin.math.roundToInt
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.onDay
+import kotlinx.datetime.plus
+import kotlinx.datetime.yearMonth
 
 /**
  * The cells of a month calendar, Monday first. Null entries are blanks: leading blanks
  * line day 1 up under its weekday, trailing blanks complete the last week.
  */
 fun monthGrid(month: YearMonth): List<LocalDate?> {
-    val leading = month.atDay(1).dayOfWeek.value - DayOfWeek.MONDAY.value
-    val days: List<LocalDate?> = (1..month.lengthOfMonth()).map { month.atDay(it) }
+    val leading = month.firstDay.dayOfWeek.isoDayNumber - DayOfWeek.MONDAY.isoDayNumber
+    val days: List<LocalDate?> = (1..month.numberOfDays).map { month.onDay(it) }
     val used = leading + days.size
     val trailing = (WEEK_LENGTH - used % WEEK_LENGTH) % WEEK_LENGTH
     return List(leading) { null } + days + List(trailing) { null }
@@ -91,11 +97,11 @@ fun TrendRange.length(): Int = when (this) {
 }
 
 fun currentWindow(range: TrendRange, today: LocalDate): DayWindow =
-    DayWindow(today.minusDays(range.length() - 1L), today)
+    DayWindow(today.minus(range.length() - 1L, DateTimeUnit.DAY), today)
 
 /** The equal period immediately before [currentWindow]. */
 fun previousWindow(range: TrendRange, today: LocalDate): DayWindow =
-    DayWindow(today.minusDays(2L * range.length() - 1), today.minusDays(range.length().toLong()))
+    DayWindow(today.minus(2L * range.length() - 1, DateTimeUnit.DAY), today.minus(range.length().toLong(), DateTimeUnit.DAY))
 
 /** The Monday of the week containing [today]. Nothing after it can be shown. */
 fun currentWeekStart(today: LocalDate): LocalDate = today.toIsoWeekStart()
@@ -105,17 +111,17 @@ fun canShowWeekAfter(weekStart: LocalDate, today: LocalDate): Boolean =
 
 /** Moves [weekStart] by whole weeks and stops at the current week. */
 fun shiftWeek(weekStart: LocalDate, weeks: Long, today: LocalDate): LocalDate =
-    minOf(weekStart.toIsoWeekStart().plusWeeks(weeks), currentWeekStart(today))
+    minOf(weekStart.toIsoWeekStart().plus(weeks, DateTimeUnit.WEEK), currentWeekStart(today))
 
 /** Moves [month] by whole months and stops at the month containing [today]. */
 fun shiftMonth(month: YearMonth, months: Long, today: LocalDate): YearMonth =
-    minOf(month.plusMonths(months), YearMonth.from(today))
+    minOf(month.plus(months, DateTimeUnit.MONTH), today.yearMonth)
 
-fun canShowMonthAfter(month: YearMonth, today: LocalDate): Boolean = month < YearMonth.from(today)
+fun canShowMonthAfter(month: YearMonth, today: LocalDate): Boolean = month < today.yearMonth
 
 /** Every date in [window], oldest first. */
-fun DayWindow.dates(): List<LocalDate> = generateSequence(from) { it.plusDays(1) }
-    .takeWhile { !it.isAfter(to) }
+fun DayWindow.dates(): List<LocalDate> = generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }
+    .takeWhile { it <= to }
     .toList()
 
 /** One day on a trend line. [value] is null when the day has no reading. */

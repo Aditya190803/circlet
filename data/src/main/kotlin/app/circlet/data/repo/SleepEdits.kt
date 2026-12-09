@@ -2,22 +2,22 @@ package app.circlet.data.repo
 
 import app.circlet.core.SleepEdit
 import app.circlet.data.db.SleepEditEntity
-import java.time.Instant
+import kotlin.time.Instant
 
 internal fun SleepEditEntity.toEdit(): SleepEdit = SleepEdit(
-    start = startEpoch?.let(Instant::ofEpochSecond),
-    end = endEpoch?.let(Instant::ofEpochSecond),
+    start = startEpoch?.let(Instant::fromEpochSeconds),
+    end = endEpoch?.let(Instant::fromEpochSeconds),
     deleted = deleted,
-    rejectedNaps = rejectedNaps.split(',').mapNotNull { it.toLongOrNull() }.map(Instant::ofEpochSecond).toSet(),
+    rejectedNaps = rejectedNaps.split(',').mapNotNull { it.toLongOrNull() }.map(Instant::fromEpochSeconds).toSet(),
 )
 
 internal fun SleepEdit.toEntity(date: String): SleepEditEntity {
     val window = window
     return SleepEditEntity(
         date = date,
-        startEpoch = window?.first?.epochSecond,
-        endEpoch = window?.second?.epochSecond,
+        startEpoch = window?.first?.epochSeconds,
+        endEpoch = window?.second?.epochSeconds,
         deleted = deleted,
-        rejectedNaps = rejectedNaps.map { it.epochSecond }.sorted().joinToString(","),
+        rejectedNaps = rejectedNaps.map { it.epochSeconds }.sorted().joinToString(","),
     )
 }

@@ -1,7 +1,8 @@
 package app.circlet.ui.stress
 
 import app.circlet.core.StressPoint
-import java.time.Duration
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /** The three stress bands. The cut-offs match `Palette.stress`, so a band always has its colour. */
 enum class StressBand { LOW, MEDIUM, HIGH }
@@ -37,13 +38,13 @@ data class BandMinutes(val low: Int, val medium: Int, val high: Int) {
  * one, which is capped at [maxGap] so a long pause (the strap off the wrist)
  * does not count as time in a band. Samples out of order are ignored.
  */
-fun bandMinutes(points: List<StressPoint>, maxGap: Duration = Duration.ofMinutes(10)): BandMinutes {
-    val seconds = LongArray(StressBand.values().size)
+fun bandMinutes(points: List<StressPoint>, maxGap: Duration = 10.minutes): BandMinutes {
+    val seconds = LongArray(StressBand.entries.size)
     points.zipWithNext { current, next ->
-        val gap = Duration.between(current.at, next.at)
-        if (!gap.isNegative && !gap.isZero) {
+        val gap = next.at - current.at
+        if (gap > Duration.ZERO) {
             val counted = if (gap > maxGap) maxGap else gap
-            seconds[bandOf(current.score).ordinal] += counted.seconds
+            seconds[bandOf(current.score).ordinal] += counted.inWholeSeconds
         }
     }
     fun minutes(band: StressBand): Int = (seconds[band.ordinal] / 60).toInt()

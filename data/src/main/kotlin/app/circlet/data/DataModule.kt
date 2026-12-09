@@ -40,9 +40,13 @@ import app.circlet.data.repo.WorkoutControllerImpl
 import app.circlet.data.repo.WorkoutStoreImpl
 import app.circlet.data.repo.applyRetention
 import app.circlet.data.repo.documentStore
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -215,7 +219,7 @@ class CircletData internal constructor(
      * every stored day, its neighbours, and every local date the samples now fall
      * on as dirty, then asks the pipeline to recompute them off the main thread.
      */
-    suspend fun noteZone(zone: ZoneId) {
+    suspend fun noteZone(zone: TimeZone) {
         val changed = store.lock.withLock { store.io { rebaseZone(zone) } }
         if (changed) pipeline.nudge()
     }
@@ -232,28 +236,28 @@ class CircletData internal constructor(
         pipeline.nudge()
     }
 
-    private fun rebaseZone(zone: ZoneId): Boolean {
+    private fun rebaseZone(zone: TimeZone): Boolean {
         val kv = store.database.kv()
         val previous = kv.get(Keys.ZONE)
         kv.put(KvEntity(Keys.ZONE, zone.id))
         if (previous == null || previous == zone.id) return false
-        val old = runCatching { ZoneId.of(previous) }.getOrNull()
+        val old = runCatching { TimeZone.of(previous) }.getOrNull()
         val dates = LinkedHashSet<LocalDate>()
         for (iso in store.database.days().dates()) {
             val date = runCatching { LocalDate.parse(iso) }.getOrNull() ?: continue
             dates += date
-            dates += date.minusDays(1)
-            dates += date.plusDays(1)
+            dates += date.minus(1, DateTimeUnit.DAY)
+            dates += date.plus(1, DateTimeUnit.DAY)
         }
         val first = store.database.samples().earliest()
         val last = store.database.samples().latest()
         if (first != null && last != null) {
             for (candidate in listOfNotNull(old, zone)) {
-                var cursor = Instant.ofEpochSecond(first).atZone(candidate).toLocalDate()
-                val end = Instant.ofEpochSecond(last).atZone(candidate).toLocalDate()
-                while (!cursor.isAfter(end)) {
+                var cursor = Instant.fromEpochSeconds(first).toLocalDateTime(candidate).date
+                val end = Instant.fromEpochSeconds(last).toLocalDateTime(candidate).date
+                while (cursor <= end) {
                     dates += cursor
-                    cursor = cursor.plusDays(1)
+                    cursor = cursor.plus(1, DateTimeUnit.DAY)
                 }
             }
         }
@@ -294,4 +298,4 @@ class CircletData internal constructor(
 /** The backup worker looks the open store up by this hook. */
 internal fun currentData(): CircletData? = CircletDataHolder.current
 
-internal fun backupStamp(at: Instant): String = at.toEpochMilli().toString().padStart(13, '0')
+internal fun backupStamp(at: Instant): String = at.toEpochMilliseconds().toString().padStart(13, '0')

@@ -2,13 +2,24 @@ package app.circlet.ui.day
 
 import app.circlet.core.SleepEdit
 import app.circlet.core.SleepSession
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.hours
 import java.time.temporal.ChronoUnit
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toInstant
 
-private val DEFAULT_NIGHT = Duration.ofHours(8)
+private val DEFAULT_NIGHT = 8.hours
+
+// Android's own Instant.truncatedTo, so edits keep the platform's rounding (Android 12 differs before 1970).
+internal fun Instant.truncateToMinutes(): Instant = toJavaInstant().truncatedTo(ChronoUnit.MINUTES).toKotlinInstant()
+
+private fun Instant.truncateToSeconds(): Instant = toJavaInstant().truncatedTo(ChronoUnit.SECONDS).toKotlinInstant()
 
 /**
  * Where the bed and wake steppers start: the detected night, or an 11 PM to 7 AM night
@@ -16,14 +27,15 @@ private val DEFAULT_NIGHT = Duration.ofHours(8)
  */
 internal fun suggestedSleepWindow(
     date: LocalDate,
-    zone: ZoneId,
+    zone: TimeZone,
     now: Instant,
     detected: SleepSession?,
 ): Pair<Instant, Instant> {
-    if (detected != null) return detected.start.truncatedTo(ChronoUnit.MINUTES) to detected.end.truncatedTo(ChronoUnit.MINUTES)
-    val usual = date.atTime(7, 0).atZone(zone).toInstant()
-    val wake = minOf(usual, now.truncatedTo(ChronoUnit.MINUTES))
-    val bed = if (wake == usual) date.minusDays(1).atTime(23, 0).atZone(zone).toInstant() else wake.minus(DEFAULT_NIGHT)
+    if (detected != null) return detected.start.truncateToMinutes() to detected.end.truncateToMinutes()
+    val usual = LocalDateTime(date.year, date.month, date.day, 7, 0).toInstant(zone)
+    val wake = minOf(usual, now.truncateToMinutes())
+    val prev = date.minus(1, DateTimeUnit.DAY)
+    val bed = if (wake == usual) LocalDateTime(prev.year, prev.month, prev.day, 23, 0).toInstant(zone) else wake - DEFAULT_NIGHT
     return bed to wake
 }
 
@@ -38,7 +50,7 @@ internal fun SleepEdit?.withDetectedMain(): SleepEdit =
 
 internal fun SleepEdit?.withNap(start: Instant, counted: Boolean): SleepEdit {
     val edit = this ?: SleepEdit()
-    val second = start.truncatedTo(ChronoUnit.SECONDS)
+    val second = start.truncateToSeconds()
     return edit.copy(rejectedNaps = if (counted) edit.rejectedNaps - second else edit.rejectedNaps + second)
 }
 

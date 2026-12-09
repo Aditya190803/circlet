@@ -4,8 +4,8 @@ import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
 import app.circlet.data.codec.ActivityCodec
 import app.circlet.data.db.ActivityEntity
-import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
 
 private const val TOMBSTONE_SLACK_MS = 120_000L
 
@@ -38,15 +38,15 @@ internal fun blendActivities(
         }
         row.copy(
             payload = ActivityCodec.encode(blended),
-            startMillis = blended.start.toEpochMilli(),
-            endMillis = blended.end.toEpochMilli(),
+            startMillis = blended.start.toEpochMilliseconds(),
+            endMillis = blended.end.toEpochMilliseconds(),
         )
     }
     val autos = computed.filter { activity ->
         activity.source == ActivitySource.AUTO &&
             activity.id !in stickyIds &&
-            tombstones.none { abs(activity.start.toEpochMilli() - it.startMillis) <= TOMBSTONE_SLACK_MS } &&
-            kept.none { overlaps(it.startMillis, it.endMillis, activity.start.toEpochMilli(), activity.end.toEpochMilli()) }
+            tombstones.none { abs(activity.start.toEpochMilliseconds() - it.startMillis) <= TOMBSTONE_SLACK_MS } &&
+            kept.none { overlaps(it.startMillis, it.endMillis, activity.start.toEpochMilliseconds(), activity.end.toEpochMilliseconds()) }
     }.map { it.toEntity(date, userEdited = false, suppressed = false) }
     return kept + autos + tombstones
 }
@@ -57,8 +57,8 @@ internal fun Activity.toEntity(date: LocalDate, userEdited: Boolean, suppressed:
     source = source.name,
     userEdited = userEdited,
     suppressed = suppressed,
-    startMillis = start.toEpochMilli(),
-    endMillis = end.toEpochMilli(),
+    startMillis = start.toEpochMilliseconds(),
+    endMillis = end.toEpochMilliseconds(),
     payload = ActivityCodec.encode(this),
 )
 

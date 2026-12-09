@@ -20,6 +20,7 @@ import app.circlet.core.Sport
 import androidx.health.connect.client.records.metadata.Device
 import java.time.ZoneOffset
 import kotlin.reflect.KClass
+import kotlin.time.toJavaInstant
 
 internal class HealthConnectGateway(private val context: Context) : HealthRecordClient {
     override suspend fun status(enabled: Boolean): HealthConnectStatus {
@@ -100,57 +101,57 @@ private fun HealthWrite.toRecord(): Record {
     }
     return when (kind) {
         HealthKind.SLEEP -> SleepSessionRecord(
-            startTime = start,
+            startTime = start.toJavaInstant(),
             startZoneOffset = offset,
-            endTime = end,
+            endTime = end.toJavaInstant(),
             endZoneOffset = offset,
             stages = stages.map { stage ->
                 SleepSessionRecord.Stage(
-                    startTime = stage.start,
-                    endTime = stage.end,
+                    startTime = stage.start.toJavaInstant(),
+                    endTime = stage.end.toJavaInstant(),
                     stage = stage.stage.toHealth(),
                 )
             },
             metadata = metadata,
         )
         HealthKind.RESTING_HEART_RATE -> RestingHeartRateRecord(
-            time = start,
+            time = start.toJavaInstant(),
             zoneOffset = offset,
             beatsPerMinute = checkNotNull(bpm),
             metadata = metadata,
         )
         HealthKind.HRV -> HeartRateVariabilityRmssdRecord(
-            time = start,
+            time = start.toJavaInstant(),
             zoneOffset = offset,
             heartRateVariabilityMillis = checkNotNull(hrvRmssdMs),
             metadata = metadata,
         )
         HealthKind.RESPIRATORY_RATE -> RespiratoryRateRecord(
-            time = start,
+            time = start.toJavaInstant(),
             zoneOffset = offset,
             rate = checkNotNull(breathsPerMinute),
             metadata = metadata,
         )
         HealthKind.ACTIVE_ENERGY -> ActiveCaloriesBurnedRecord(
-            startTime = start,
+            startTime = start.toJavaInstant(),
             startZoneOffset = offset,
-            endTime = end,
+            endTime = end.toJavaInstant(),
             endZoneOffset = offset,
             energy = Energy.kilocalories(checkNotNull(activeKcal)),
             metadata = metadata,
         )
         HealthKind.WORKOUTS -> ExerciseSessionRecord(
-            startTime = start,
+            startTime = start.toJavaInstant(),
             startZoneOffset = offset,
-            endTime = end,
+            endTime = end.toJavaInstant(),
             endZoneOffset = offset,
             exerciseType = checkNotNull(sport).toExerciseType(),
             metadata = metadata,
         )
         HealthKind.STEPS -> StepsRecord(
-            startTime = start,
+            startTime = start.toJavaInstant(),
             startZoneOffset = offset,
-            endTime = end,
+            endTime = end.toJavaInstant(),
             endZoneOffset = offset,
             count = checkNotNull(steps),
             metadata = metadata,

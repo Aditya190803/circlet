@@ -2,17 +2,21 @@ package app.circlet.ui.alarm
 
 import app.circlet.core.ScheduledAlarm
 import app.circlet.core.StrapAlarm
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
+import java.time.DayOfWeek as JavaDayOfWeek
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.toJavaLocalTime
 
 /** Monday first, the order the weekday chips are drawn in. */
-val WEEK_ORDER: List<DayOfWeek> = DayOfWeek.values().toList()
+val WEEK_ORDER: List<DayOfWeek> = DayOfWeek.entries
 
 private val WEEKDAYS = setOf(
     DayOfWeek.MONDAY,
@@ -24,20 +28,20 @@ private val WEEKDAYS = setOf(
 private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
 /** The three smart-wake choices, in the order the segmented control shows them. Zero is off. */
-val SMART_WAKE_OPTIONS: List<Duration> = listOf(Duration.ZERO, Duration.ofMinutes(15), Duration.ofMinutes(30))
+val SMART_WAKE_OPTIONS: List<Duration> = listOf(Duration.ZERO, 15.minutes, 30.minutes)
 
 /** Minutes between the marks on the minute stepper. */
 const val MINUTE_STEP = 5
 
 /** The soonest enabled alarm strictly after [after], or null when none is enabled and repeating. */
-fun earliestNext(alarms: List<StrapAlarm>, after: Instant, zone: ZoneId): ScheduledAlarm? =
+fun earliestNext(alarms: List<StrapAlarm>, after: Instant, zone: TimeZone): ScheduledAlarm? =
     alarms
         .mapNotNull { alarm -> alarm.nextFire(after, zone)?.let { ScheduledAlarm(alarm, it) } }
         .minByOrNull { it.at }
 
 /** Three-letter weekday for a chip, such as "Mon". */
 fun shortDay(day: DayOfWeek, locale: Locale = Locale.getDefault()): String =
-    day.getDisplayName(TextStyle.SHORT, locale)
+    JavaDayOfWeek.of(day.isoDayNumber).getDisplayName(TextStyle.SHORT, locale)
 
 /** What the days of an alarm say: "No days", "Every day", "Weekdays", "Weekends", or the short names. */
 fun describeDays(days: Set<DayOfWeek>, locale: Locale = Locale.getDefault()): String = when {
@@ -50,7 +54,7 @@ fun describeDays(days: Set<DayOfWeek>, locale: Locale = Locale.getDefault()): St
 
 /** "06:30" in 24-hour mode, "6:30 AM" otherwise. Matches the clock used across the app. */
 fun formatAlarmTime(time: LocalTime, twentyFourHour: Boolean, locale: Locale = Locale.getDefault()): String =
-    time.format(DateTimeFormatter.ofPattern(if (twentyFourHour) "HH:mm" else "h:mm a", locale))
+    time.toJavaLocalTime().format(DateTimeFormatter.ofPattern(if (twentyFourHour) "HH:mm" else "h:mm a", locale))
 
 /** The hour as the stepper shows it: 0-23 in 24-hour mode, 1-12 otherwise. */
 fun displayHour(hour24: Int, twentyFourHour: Boolean): Int = when {
@@ -69,8 +73,8 @@ fun withPeriod(hour24: Int, pm: Boolean): Int = hour24 % 12 + if (pm) 12 else 0
 
 /** Index into [SMART_WAKE_OPTIONS] for a stored window. Anything between the marks goes to the nearer one. */
 fun smartWakeOption(window: Duration): Int = when {
-    window.isZero || window.isNegative -> 0
-    window.seconds <= 22 * 60 + 30 -> 1
+    window <= Duration.ZERO -> 0
+    window.inWholeSeconds <= 22 * 60 + 30 -> 1
     else -> 2
 }
 

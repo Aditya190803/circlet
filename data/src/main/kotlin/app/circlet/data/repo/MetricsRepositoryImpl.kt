@@ -20,8 +20,6 @@ import app.circlet.data.codec.ProfileCodec
 import app.circlet.data.codec.SpotCodec
 import app.circlet.data.codec.defaultProfile
 import app.circlet.data.pipeline.RecomputePipeline
-import java.time.DayOfWeek
-import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,6 +29,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 
 internal class MetricsRepositoryImpl(
     private val store: Store,
@@ -53,22 +57,22 @@ internal class MetricsRepositoryImpl(
         if (to < from) return flowOf(emptyList())
         val dates = ArrayList<LocalDate>()
         var date = from
-        while (!date.isAfter(to)) {
+        while (date <= to) {
             dates += date
-            date = date.plusDays(1)
+            date = date.plus(1, DateTimeUnit.DAY)
         }
         if (dates.size == 1) return observeDay(dates.first()).map { listOf(it) }
         return combine(dates.map { observeDay(it) }) { days -> days.toList() }
     }
 
     override suspend fun trend(metric: MetricKind, range: TrendRange): Outcome<List<TrendPoint>> = storage {
-        val today = store.time.now().atZone(store.time.zone()).toLocalDate()
+        val today = store.time.now().toLocalDateTime(store.time.zone()).date
         val from = when (range) {
-            TrendRange.WEEK -> today.minusDays(6)
-            TrendRange.MONTH -> today.minusDays(29)
+            TrendRange.WEEK -> today.minus(6, DateTimeUnit.DAY)
+            TrendRange.MONTH -> today.minus(29, DateTimeUnit.DAY)
         }
         settle()
-        val historyFrom = if (metric == MetricKind.SLEEP_DEBT) from.minusDays(SLEEP_DEBT_WINDOW_DAYS - 1L) else from
+        val historyFrom = if (metric == MetricKind.SLEEP_DEBT) from.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY) else from
         Outcome.Ok(store.insightEngine.trend(loadRange(historyFrom, today), metric).filter { it.date >= from })
     }
 
@@ -83,15 +87,15 @@ internal class MetricsRepositoryImpl(
         }
         return storage {
             settle()
-            Outcome.Ok(store.insightEngine.weeklyRecap(weekStart, loadRange(weekStart, weekStart.plusDays(6))))
+            Outcome.Ok(store.insightEngine.weeklyRecap(weekStart, loadRange(weekStart, weekStart.plus(6, DateTimeUnit.DAY))))
         }
     }
 
     override suspend fun healthspan(): Outcome<Healthspan> = storage {
-        val today = store.time.now().atZone(store.time.zone()).toLocalDate()
+        val today = store.time.now().toLocalDateTime(store.time.zone()).date
         settle()
         val profile = store.io { store.database.profile().get()?.let { ProfileCodec.decode(it.payload) } } ?: defaultProfile()
-        val days = loadRange(today.minusDays(HEALTHSPAN_LOOKBACK_DAYS.toLong()), today.minusDays(1))
+        val days = loadRange(today.minus(HEALTHSPAN_LOOKBACK_DAYS.toLong(), DateTimeUnit.DAY), today.minus(1, DateTimeUnit.DAY))
         Outcome.Ok(store.insightEngine.healthspan(days, profile, today))
     }
 
@@ -120,7 +124,7 @@ internal class MetricsRepositoryImpl(
                         val previous = dao.get(iso)?.toEdit()?.window
                         if (edit == null || edit.isEmpty) dao.delete(iso) else dao.upsert(edit.toEntity(iso))
                         val touchedDates = (previous?.toList().orEmpty() + window?.toList().orEmpty())
-                            .map { it.atZone(zone).toLocalDate().toString() }.toSet() + iso
+                            .map { it.toLocalDateTime(zone).date.toString() }.toSet() + iso
                         val earliest = touchedDates.min()
                         val laterDates = store.database.days().range(earliest, "9999-12-31")
                             .filter { it.algorithmVersion != IMPORTED_ALGORITHM_VERSION }
@@ -168,9 +172,9 @@ internal class MetricsRepositoryImpl(
             val activities = store.database.activities().range(from.toString(), to.toString()).groupBy { it.localDate }
             buildList {
                 var date = from
-                while (!date.isAfter(to)) {
+                while (date <= to) {
                     add(assemble(date, rows[date.toString()], activities[date.toString()].orEmpty()))
-                    date = date.plusDays(1)
+                    date = date.plus(1, DateTimeUnit.DAY)
                 }
             }
         }

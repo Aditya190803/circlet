@@ -6,7 +6,9 @@ import app.circlet.core.CorrelationMetric
 import app.circlet.core.JournalTag
 import app.circlet.core.Metric
 import app.circlet.core.TagCorrelation
-import java.time.LocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -16,7 +18,7 @@ import org.junit.Test
 
 class JournalRulesTest {
 
-    private val today = LocalDate.of(2026, 10, 10)
+    private val today = LocalDate(2026, 10, 10)
 
     private fun tag(id: String, name: String = id, builtIn: Boolean = false) = JournalTag(id, name, builtIn)
 
@@ -186,7 +188,7 @@ class JournalRulesTest {
 
     @Test
     fun shiftingBackOneDayGoesToYesterday() {
-        assertEquals(LocalDate.of(2026, 10, 9), shiftDay(today, -1, today))
+        assertEquals(LocalDate(2026, 10, 9), shiftDay(today, -1, today))
     }
 
     @Test
@@ -197,12 +199,12 @@ class JournalRulesTest {
 
     @Test
     fun clampLeavesPastDatesAlone() {
-        val past = LocalDate.of(2026, 9, 1)
+        val past = LocalDate(2026, 9, 1)
         assertEquals(past, clampToToday(past, today))
     }
 
     @Test
     fun clampPullsFutureDatesBackToToday() {
-        assertEquals(today, clampToToday(today.plusDays(3), today))
+        assertEquals(today, clampToToday(today.plus(3, DateTimeUnit.DAY), today))
     }
 }

@@ -16,13 +16,15 @@ import app.circlet.data.health.healthWrites
 import app.circlet.data.health.writeMeasured
 import app.circlet.data.repo.Store
 import app.circlet.data.repo.assemble
-import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 
 private const val HISTORY_DAYS = 60L
 private const val SPARSE_HISTORY_DAYS = 14
@@ -136,7 +138,7 @@ internal class RecomputePipeline(
                         DaySummaryEntity(
                             date = iso,
                             algorithmVersion = store.dayEngine.algorithmVersion,
-                            computedAtMillis = store.time.now().toEpochMilli(),
+                            computedAtMillis = store.time.now().toEpochMilliseconds(),
                             payload = DayCodec.encode(summary),
                         ),
                     )
@@ -153,7 +155,7 @@ internal class RecomputePipeline(
     /** Caller holds the database write lock and runs on the IO dispatcher. */
     private fun queueHealthExport(iso: String) {
         val kv = store.database.kv()
-        val version = maxOf((kv.get("health_version:$iso")?.toLongOrNull() ?: 0) + 1, store.time.now().toEpochMilli())
+        val version = maxOf((kv.get("health_version:$iso")?.toLongOrNull() ?: 0) + 1, store.time.now().toEpochMilliseconds())
         kv.put(KvEntity("health_version:$iso", version.toString()))
         kv.put(KvEntity("health_pending:$iso", version.toString()))
     }
@@ -179,8 +181,8 @@ internal class RecomputePipeline(
         val zone = store.time.zone()
         val window = sampleWindow(date, zone)
         val samples = store.database.samples().range(window.first, window.last).map { it.toSample() }
-        val historyTo = date.minusDays(1).toString()
-        val windowStart = date.minusDays(HISTORY_DAYS).toString()
+        val historyTo = date.minus(1, DateTimeUnit.DAY).toString()
+        val windowStart = date.minus(HISTORY_DAYS, DateTimeUnit.DAY).toString()
         val recentRows = store.database.days().range(windowStart, historyTo)
         // Fourteen recent nights with a recovery score are enough of a baseline.
         // Fewer than that, and an imported history older than this window still counts:

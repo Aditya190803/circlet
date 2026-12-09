@@ -24,15 +24,17 @@ import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
 import app.circlet.data.importer.parseWhoopCycles
 import app.circlet.data.repo.MetricsRepositoryImpl
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toJavaLocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,8 +50,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class ImportBaselineTest {
-    private val zone = ZoneId.of("UTC")
-    private val today = LocalDate.of(2026, 6, 15)
+    private val zone = TimeZone.UTC
+    private val today = LocalDate(2026, 6, 15)
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val header = "Cycle start time,Cycle end time,Cycle timezone,Recovery score %,Resting heart rate (bpm)," +
         "Heart rate variability (ms),Skin temp (celsius),Blood oxygen %,Day Strain,Energy burned (cal),Max HR (bpm)," +
@@ -79,7 +81,7 @@ class ImportBaselineTest {
     fun storedImportsCountOnTheNextStartWithoutImportingAgain() = runBlocking {
         val opened = open()
         try {
-            val now = opened.time.now().toEpochMilli()
+            val now = opened.time.now().toEpochMilliseconds()
             for (day in parseWhoopCycles(cyclesCsv())) {
                 opened.data.database.days().upsert(
                     DaySummaryEntity(day.date.toString(), IMPORTED_ALGORITHM_VERSION, now, DayCodec.encode(day)),
@@ -91,7 +93,7 @@ class ImportBaselineTest {
             assertImportedHistory(opened.engine.history)
             assertEquals(6, opened.data.database.days().get(today.toString())!!.algorithmVersion)
             assertEquals(IMPORTED_ALGORITHM_VERSION, opened.data.database.days().get("2026-01-01")!!.algorithmVersion)
-            assertEquals(6, opened.data.database.days().get(today.minusDays(1).toString())!!.algorithmVersion)
+            assertEquals(6, opened.data.database.days().get(today.minus(1, DateTimeUnit.DAY).toString())!!.algorithmVersion)
         } finally {
             opened.close()
         }
@@ -100,21 +102,21 @@ class ImportBaselineTest {
     private fun assertImportedHistory(history: List<DaySummary>?) {
         val days = checkNotNull(history)
         assertTrue(days.count { it.recovery.score.present } >= 14)
-        assertTrue(days.any { it.date.isBefore(today.minusDays(60)) })
-        val imported = days.single { it.date == LocalDate.of(2026, 1, 10) }
+        assertTrue(days.any { it.date < today.minus(60, DateTimeUnit.DAY) })
+        val imported = days.single { it.date == LocalDate(2026, 1, 10) }
         assertEquals(50, imported.recovery.score.value)
         assertEquals(40.0, imported.heart.hrv.rmssdMs.value!!, 0.0)
         assertEquals(45, imported.heart.resting.bpm.value)
         assertEquals(13.0, imported.heart.respiratoryRate.breathsPerMinute.value!!, 0.0)
         assertEquals(70, imported.sleepPerformance.percent.value)
-        val recent = days.single { it.date == today.minusDays(1) }
+        val recent = days.single { it.date == today.minus(1, DateTimeUnit.DAY) }
         assertNull(recent.recovery.score.value)
     }
 
     private fun strapDays(opened: Opened, version: Int) {
-        val now = opened.time.now().toEpochMilli()
+        val now = opened.time.now().toEpochMilliseconds()
         for (ago in 0..14) {
-            val date = today.minusDays(ago.toLong())
+            val date = today.minus(ago, DateTimeUnit.DAY)
             val day = emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)
             opened.data.database.days().upsert(
                 DaySummaryEntity(date.toString(), version, now, DayCodec.encode(day)),
@@ -125,8 +127,8 @@ class ImportBaselineTest {
     private fun cyclesCsv(): String {
         val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         val rows = (1..20).joinToString("\n") { dayOfMonth ->
-            val date = LocalDate.of(2026, 1, dayOfMonth)
-            fun at(value: LocalDateTime) = value.format(stamp)
+            val date = LocalDate(2026, 1, dayOfMonth).toJavaLocalDate()
+            fun at(value: java.time.LocalDateTime) = value.format(stamp)
             listOf(
                 at(date.minusDays(1).atTime(23, 10)),
                 at(date.atTime(23, 0)),

@@ -24,8 +24,10 @@ import app.circlet.data.codec.defaultProfile
 import app.circlet.data.db.CircletDatabase
 import app.circlet.data.db.Keys
 import app.circlet.data.db.openDatabase
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +35,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 
 internal class Store(
     val context: Context,
@@ -54,7 +58,7 @@ internal class Store(
     val cloud = cloudSession?.let { app.circlet.data.cloud.CloudMirror(this.database, it) }
 
     suspend fun <T> io(block: () -> T): T = withContext(io) { if (cloud == null) block() else cloud.local(block) }
-    suspend fun ensureCloudSamples(date: java.time.LocalDate): Boolean = withContext(io) { cloud?.ensureSamples(date, time.zone()) ?: true }
+    suspend fun ensureCloudSamples(date: LocalDate): Boolean = withContext(io) { cloud?.ensureSamples(date, time.zone()) ?: true }
     suspend fun prepareCloudExport() = withContext(io) { cloud?.loadForExport() }
 }
 
@@ -90,7 +94,7 @@ internal class Memory(private val store: Store) {
                 tags = db.journal().tags().map { JournalTag(it.id, it.name, it.builtIn) },
                 address = db.kv().get(Keys.PAIRED_ADDRESS),
                 name = db.kv().get(Keys.PAIRED_NAME),
-                lastSync = db.kv().get(Keys.LAST_SYNC)?.toLongOrNull()?.let(Instant::ofEpochMilli),
+                lastSync = db.kv().get(Keys.LAST_SYNC)?.toLongOrNull()?.let(Instant::fromEpochMilliseconds),
                 onboarding = db.kv().get(Keys.ONBOARDING) == "true",
                 backup = readBackup(db),
                 healthEnabled = db.kv().get(Keys.HEALTH_ENABLED) == "true",
@@ -126,7 +130,7 @@ internal class Memory(private val store: Store) {
     }
 
     fun refreshChecks() {
-        val today = store.time.now().atZone(store.time.zone()).toLocalDate()
+        val today = store.time.now().toLocalDateTime(store.time.zone()).date
         val device = readDeviceChecks(store.context)
         val body = profile.value
         checks.value = OnboardingChecks(
@@ -167,7 +171,7 @@ internal fun defaultSettings(): UserSettings = UserSettings(
 
 internal fun defaultBackup(): BackupSettings = BackupSettings(
     enabled = false,
-    interval = Duration.ofHours(24),
+    interval = 24.hours,
     folderUri = null,
     lastBackup = null,
 )
@@ -208,18 +212,18 @@ internal fun readBackup(db: CircletDatabase): BackupSettings {
     val defaults = defaultBackup()
     return BackupSettings(
         enabled = db.kv().get(Keys.BACKUP_ENABLED) == "true",
-        interval = db.kv().get(Keys.BACKUP_INTERVAL)?.toLongOrNull()?.let(Duration::ofMillis) ?: defaults.interval,
+        interval = db.kv().get(Keys.BACKUP_INTERVAL)?.toLongOrNull()?.milliseconds ?: defaults.interval,
         folderUri = db.kv().get(Keys.BACKUP_FOLDER),
-        lastBackup = db.kv().get(Keys.LAST_BACKUP)?.toLongOrNull()?.let(Instant::ofEpochMilli),
+        lastBackup = db.kv().get(Keys.LAST_BACKUP)?.toLongOrNull()?.let(Instant::fromEpochMilliseconds),
     )
 }
 
 internal fun applyRetention(db: CircletDatabase, now: Instant) {
     val rawDays = db.kv().get(Keys.RAW_RETENTION)?.toLongOrNull() ?: 14L
-    if (rawDays > 0) db.rawRecords().deleteBefore(now.minus(Duration.ofDays(rawDays)).epochSecond)
+    if (rawDays > 0) db.rawRecords().deleteBefore((now - rawDays.days).epochSeconds)
     val sampleDays = db.kv().get(Keys.SAMPLE_RETENTION)?.toLongOrNull()
     if (sampleDays != null && sampleDays > 0) {
-        val cutoff = now.minus(Duration.ofDays(sampleDays)).epochSecond
+        val cutoff = (now - sampleDays.days).epochSeconds
         // An hour still waiting for its cloud upload is kept until Firebase has it.
         val waiting = oldestUnsentHour(db)?.let { it * 3600 }
         db.samples().deleteBefore(if (waiting == null) cutoff else minOf(cutoff, waiting))

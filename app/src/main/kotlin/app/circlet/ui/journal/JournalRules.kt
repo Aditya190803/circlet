@@ -4,9 +4,11 @@ import app.circlet.core.CorrelationMetric
 import app.circlet.core.JournalTag
 import app.circlet.core.TagCorrelation
 import app.circlet.ui.design.decimal
-import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.abs
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /** Each side of a correlation needs at least this many logged days. Same rule the core uses for an effect. */
 const val MIN_DAYS_PER_SIDE = 2
@@ -71,7 +73,7 @@ fun tagNameProblem(name: String, existing: List<JournalTag>): String? {
 fun newCustomTagId(): String = "custom-${UUID.randomUUID()}"
 
 /** A date moved by [days], never after [today]. */
-fun shiftDay(date: LocalDate, days: Long, today: LocalDate): LocalDate = clampToToday(date.plusDays(days), today)
+fun shiftDay(date: LocalDate, days: Long, today: LocalDate): LocalDate = clampToToday(date.plus(days, DateTimeUnit.DAY), today)
 
 fun clampToToday(date: LocalDate, today: LocalDate): LocalDate = if (date > today) today else date
 

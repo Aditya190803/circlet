@@ -4,8 +4,11 @@ import app.circlet.core.Confidence
 import app.circlet.core.Metric
 import app.circlet.core.SleepKind
 import app.circlet.core.SleepSession
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,21 +18,21 @@ import org.junit.Test
 class HeartSettleTest {
     private val start = Instant.parse("2026-12-06T23:00:00Z")
     private val night = SleepSession(
-        "n", SleepKind.MAIN, start, start.plus(Duration.ofHours(8)), emptyList(), emptyList(),
-        Duration.ZERO, Metric.of(95, Confidence.HIGH), emptyList(), Duration.ofHours(8), Duration.ofHours(7),
+        "n", SleepKind.MAIN, start, start + 8.hours, emptyList(), emptyList(),
+        Duration.ZERO, Metric.of(95, Confidence.HIGH), emptyList(), 8.hours, 7.hours,
     )
 
     @Test fun earlyWhenTheLowestFallsInTheFirstHalf() {
-        val settle = heartSettle(night, start.plus(Duration.ofMinutes(165)))!!
-        assertEquals(Duration.ofMinutes(165), settle.afterSleep)
+        val settle = heartSettle(night, start + 165.minutes)!!
+        assertEquals(165.minutes, settle.afterSleep)
         assertTrue(settle.early)
-        assertFalse(heartSettle(night, start.plus(Duration.ofHours(6)))!!.early)
+        assertFalse(heartSettle(night, start + 6.hours)!!.early)
     }
 
     @Test fun nothingWhenTheTimeIsMissingOrOutsideTheNight() {
         assertNull(heartSettle(night, null))
-        assertNull(heartSettle(night, start.minusSeconds(60)))
-        assertNull(heartSettle(night, start.plus(Duration.ofHours(9))))
+        assertNull(heartSettle(night, start - 60.seconds))
+        assertNull(heartSettle(night, start + 9.hours))
     }
 
     @Test fun stressReadsOnWhoopsZeroToThreeScale() {

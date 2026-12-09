@@ -11,11 +11,9 @@ import app.circlet.core.StrapAlarm
 import app.circlet.core.StrapController
 import app.circlet.core.TimeSource
 import app.circlet.ui.design.words
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
 import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +24,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
 
 sealed interface AlarmUiState {
     object Loading : AlarmUiState
@@ -41,7 +41,7 @@ sealed interface AlarmUiState {
 /** A new alarm: 07:00 on weekdays, smart wake off, switched on. */
 fun newAlarm(): StrapAlarm = StrapAlarm(
     id = UUID.randomUUID().toString(),
-    time = LocalTime.of(7, 0),
+    time = LocalTime(7, 0),
     weekdays = WEEK_ORDER.take(5).toSet(),
     smartWake = Duration.ZERO,
     enabled = true,

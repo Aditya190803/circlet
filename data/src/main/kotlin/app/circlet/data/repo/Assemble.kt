@@ -8,7 +8,7 @@ import app.circlet.data.codec.ActivityCodec
 import app.circlet.data.codec.DayCodec
 import app.circlet.data.db.ActivityEntity
 import app.circlet.data.db.DaySummaryEntity
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** The activity table wins over the copy stored inside the day payload, so an edit shows up immediately. */
 internal fun assemble(date: LocalDate, row: DaySummaryEntity?, activities: List<ActivityEntity>): DaySummary {

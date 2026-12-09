@@ -1,8 +1,8 @@
 package app.circlet.data.cloud
 
 import app.circlet.data.db.CircletDatabase
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -76,7 +76,7 @@ internal class CloudMirror(
      * Samples for [date]'s window, from the cloud when this phone was restored and lacks them.
      * A phone that collected its own history never downloads: a day with no samples was not worn.
      */
-    fun ensureSamples(date: LocalDate, zone: ZoneId): Boolean {
+    fun ensureSamples(date: LocalDate, zone: TimeZone): Boolean {
         if (!session.preferences.getBoolean(KEY_RESTORED, false)) return true
         val window = app.circlet.data.pipeline.sampleWindow(date, zone)
         val hours = (window.first / 3600)..(window.last / 3600)

@@ -1,8 +1,9 @@
 package app.circlet.ui.portability
 
 import app.circlet.core.BackupSettings
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ class BackupRulesTest {
 
     private fun settings(
         enabled: Boolean = true,
-        interval: Duration = Duration.ofDays(1),
+        interval: Duration = 1.days,
         folderUri: String? = "content://tree/circlet",
     ) = BackupSettings(
         enabled = enabled,
@@ -40,7 +41,7 @@ class BackupRulesTest {
     fun negativeIntervalIsRejected() {
         assertEquals(
             BackupProblem.INTERVAL_NOT_POSITIVE,
-            validateBackup(settings(interval = Duration.ofDays(-1))),
+            validateBackup(settings(interval = (-1).days)),
         )
     }
 

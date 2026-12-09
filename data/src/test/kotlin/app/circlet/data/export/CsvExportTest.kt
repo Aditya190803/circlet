@@ -9,16 +9,19 @@ import app.circlet.core.Sport
 import app.circlet.core.ZoneMinutes
 import app.circlet.core.emptyDay
 import java.io.ByteArrayInputStream
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.zip.ZipInputStream
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CsvExportTest {
-    private val zone = ZoneOffset.ofHoursMinutes(5, 30)
-    private val date = LocalDate.of(2026, 3, 2)
+    private val zone = TimeZone.of("+05:30")
+    private val date = LocalDate(2026, 3, 2)
 
     @Test
     fun `fields with commas quotes or line breaks are quoted`() {
@@ -54,7 +57,7 @@ class CsvExportTest {
             sport = Sport.RUNNING,
             sportConfidence = null,
             start = start,
-            end = start.plusSeconds(1800),
+            end = start + 1800.seconds,
             strain = Metric.of(8.04, Confidence.HIGH),
             averageHeartRateBpm = Metric.of(140, Confidence.HIGH),
             maxHeartRateBpm = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
@@ -72,7 +75,7 @@ class CsvExportTest {
         val base = emptyDay(date, AbsentReason.NOT_WORN)
         val minutes = List(1440) { if (it == 1) 61 else null }
         val recent = base.copy(heartRateByMinute = minutes)
-        val old = recent.copy(date = date.minusDays(30))
+        val old = recent.copy(date = date.minus(30, DateTimeUnit.DAY))
         val lines = heartRateCsv(listOf(old, recent), date, zone).trimEnd().split("\r\n")
         assertEquals(listOf("minute,bpm", "2026-03-02T00:01:00+05:30,61"), lines)
     }

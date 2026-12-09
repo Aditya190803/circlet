@@ -9,7 +9,7 @@ import app.circlet.core.JournalTag
 import app.circlet.core.Outcome
 import app.circlet.core.TagCorrelation
 import app.circlet.ui.design.words
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

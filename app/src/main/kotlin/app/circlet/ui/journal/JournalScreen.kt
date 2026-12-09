@@ -62,7 +62,10 @@ import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.caps
 import app.circlet.ui.design.title
 import java.time.format.DateTimeFormatter
-import java.time.LocalDate
+import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.todayIn
 
 private val DateSaver = Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
 
@@ -70,7 +73,7 @@ private val DateSaver = Saver<LocalDate, String>(save = { it.toString() }, resto
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Unit) {
-    val today = LocalDate.now(LocalTimeFormat.current.zone)
+    val today = Clock.System.todayIn(LocalTimeFormat.current.zone)
     var shown by rememberSaveable(date, stateSaver = DateSaver) { mutableStateOf(clampToToday(date, today)) }
     val vm = containerViewModel { container, _ -> JournalViewModel(container.journal) }
     val messenger = LocalMessenger.current
@@ -101,7 +104,7 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                 }
             }
             Text(
-                "What happened on ${shown.format(DateTimeFormatter.ofPattern("MMMM d"))}?",
+                "What happened on ${shown.toJavaLocalDate().format(DateTimeFormatter.ofPattern("MMMM d"))}?",
                 style = title(17.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )

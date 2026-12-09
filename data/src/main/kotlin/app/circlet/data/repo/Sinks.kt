@@ -38,9 +38,12 @@ import app.circlet.data.db.RawRecordEntity
 import app.circlet.data.db.StrapEventEntity
 import app.circlet.data.pipeline.RecomputePipeline
 import app.circlet.data.pipeline.affectedDates
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 
 private const val INSERT_BATCH = 4_000
 
@@ -88,12 +91,12 @@ internal class SampleSinkImpl(
 internal class StrapEventSinkImpl(private val store: Store) : StrapEventSink {
     override suspend fun record(event: StrapEvent) {
         val row = when (event) {
-            is StrapEvent.Battery -> StrapEventEntity(atMillis = event.at.toEpochMilli(), kind = "battery", number = event.percent, flag = null)
-            is StrapEvent.Charging -> StrapEventEntity(atMillis = event.at.toEpochMilli(), kind = "charging", number = null, flag = event.charging)
-            is StrapEvent.Wrist -> StrapEventEntity(atMillis = event.at.toEpochMilli(), kind = "wrist", number = null, flag = event.onWrist)
-            is StrapEvent.DoubleTap -> StrapEventEntity(atMillis = event.at.toEpochMilli(), kind = "double_tap", number = null, flag = null)
+            is StrapEvent.Battery -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "battery", number = event.percent, flag = null)
+            is StrapEvent.Charging -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "charging", number = null, flag = event.charging)
+            is StrapEvent.Wrist -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "wrist", number = null, flag = event.onWrist)
+            is StrapEvent.DoubleTap -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "double_tap", number = null, flag = null)
             is StrapEvent.HighFrequencySyncPrompt -> StrapEventEntity(
-                atMillis = event.at.toEpochMilli(),
+                atMillis = event.at.toEpochMilliseconds(),
                 kind = "high_frequency_sync",
                 number = null,
                 flag = null,
@@ -137,7 +140,7 @@ internal class StrapPrefsImpl(
     override suspend fun lastSync(): Instant? = stored { memory.lastSync.value }
 
     override suspend fun setLastSync(at: Instant?) = stored {
-        putOrDelete(Keys.LAST_SYNC, at?.toEpochMilli()?.toString())
+        putOrDelete(Keys.LAST_SYNC, at?.toEpochMilliseconds()?.toString())
         memory.lastSync.value = at
         memory.refreshChecks()
     }
@@ -172,7 +175,7 @@ internal class WorkoutStoreImpl(
     private val pipeline: RecomputePipeline,
 ) : WorkoutStore {
     override suspend fun insert(activity: Activity) {
-        val date = activity.start.atZone(store.time.zone()).toLocalDate()
+        val date = activity.start.toLocalDateTime(store.time.zone()).date
         store.lock.withLock {
             store.io {
                 store.database.activities().insert(listOf(activity.row(date.toString(), userEdited = false)))
@@ -184,7 +187,7 @@ internal class WorkoutStoreImpl(
 
     override suspend fun update(activity: Activity) {
         val zone = store.time.zone()
-        val date = activity.start.atZone(zone).toLocalDate()
+        val date = activity.start.toLocalDateTime(zone).date
         store.lock.withLock {
             store.io {
                 val existing = store.database.activities().get(activity.id)
@@ -193,7 +196,7 @@ internal class WorkoutStoreImpl(
                 if (existing != null && existing.localDate != date.toString()) {
                     store.database.dirty().mark(existing.localDate)
                 }
-                val endDate = activity.end.atZone(zone).toLocalDate().toString()
+                val endDate = activity.end.toLocalDateTime(zone).date.toString()
                 if (endDate != date.toString()) store.database.dirty().mark(endDate)
             }
         }
@@ -228,7 +231,7 @@ internal class WorkoutStoreImpl(
                     val payload = LiveCodec.encode(
                         session.workout,
                         session.beats.size,
-                        session.workout.startedAt.toEpochMilli(),
+                        session.workout.startedAt.toEpochMilliseconds(),
                         session.beats,
                     )
                     store.database.liveWorkout().upsert(LiveWorkoutEntity(LIVE_ROW, payload))
@@ -261,8 +264,8 @@ internal class StoredSleepStage(private val store: Store) : SleepStageEstimate {
     private fun read(): SleepStage? {
         val now = store.time.now()
         val zone = store.time.zone()
-        val today = now.atZone(zone).toLocalDate()
-        for (date in listOf(today.minusDays(1), today)) {
+        val today = now.toLocalDateTime(zone).date
+        for (date in listOf(today.minus(1, DateTimeUnit.DAY), today)) {
             val row = store.database.days().get(date.toString()) ?: continue
             val summary = runCatching { DayCodec.decode(row.payload) }.getOrNull() ?: continue
             stageAt(summary, now)?.let { return it }
@@ -273,10 +276,10 @@ internal class StoredSleepStage(private val store: Store) : SleepStageEstimate {
     private fun stageAt(summary: DaySummary, now: Instant): SleepStage? {
         val sessions = listOfNotNull(summary.sleep.value) + summary.naps
         for (session in sessions) {
-            if (now.isBefore(session.start) || !now.isBefore(session.end)) continue
+            if (now < session.start || now >= session.end) continue
             for (epoch in session.epochs) {
-                val end = epoch.start.plus(epoch.duration)
-                if (!now.isBefore(epoch.start) && now.isBefore(end)) return epoch.stage
+                val end = epoch.start + epoch.duration
+                if (now >= epoch.start && now < end) return epoch.stage
             }
         }
         return null
@@ -293,12 +296,12 @@ internal class ProfileLiveLoad(
 ) : LiveStrainEstimator {
     override fun zoneOf(bpm: Int): Int? {
         if (!SignalBounds.plausibleBpm(bpm)) return null
-        return zoneIndex(bpm, memory.profile.value, store.time.now().atZone(store.time.zone()).toLocalDate())
+        return zoneIndex(bpm, memory.profile.value, store.time.now().toLocalDateTime(store.time.zone()).date)
     }
 
     override fun load(elapsed: Duration, heartRatesBpm: List<Int>): LiveLoad {
         val profile = memory.profile.value
-        val date = store.time.now().atZone(store.time.zone()).toLocalDate()
+        val date = store.time.now().toLocalDateTime(store.time.zone()).date
         val seconds = IntArray(ZoneMinutes.ZONE_COUNT)
         for (bpm in heartRatesBpm) {
             if (!SignalBounds.plausibleBpm(bpm)) continue
@@ -332,7 +335,7 @@ private fun Activity.row(date: String, userEdited: Boolean): ActivityEntity = Ac
     source = source.name,
     userEdited = userEdited,
     suppressed = false,
-    startMillis = start.toEpochMilli(),
-    endMillis = end.toEpochMilli(),
+    startMillis = start.toEpochMilliseconds(),
+    endMillis = end.toEpochMilliseconds(),
     payload = ActivityCodec.encode(this),
 )

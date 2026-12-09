@@ -12,9 +12,11 @@ import app.circlet.data.db.openMemoryDatabase
 import app.circlet.data.db.openNamedDatabase
 import app.circlet.data.repo.applyRetention
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -116,8 +118,8 @@ class CloudStorageTest {
         assertTrue(mirror.retryRestore())
         assertEquals("POUNDS", db.kv().get("mass"))
         assertTrue(db.samples().range(epoch, epoch).isEmpty())
-        val day = Instant.ofEpochSecond(epoch).atZone(ZoneOffset.UTC).toLocalDate()
-        assertTrue(mirror.ensureSamples(day, ZoneOffset.UTC))
+        val day = Instant.fromEpochSeconds(epoch).toLocalDateTime(TimeZone.UTC).date
+        assertTrue(mirror.ensureSamples(day, TimeZone.UTC))
         assertEquals(63, db.samples().range(epoch, epoch).single().heartRate)
         assertEquals(0, session.pendingCount())
     }
@@ -126,7 +128,7 @@ class CloudStorageTest {
         mirror.local { db.samples().insert(listOf(sample(epoch, 63))) }
         mirror = CloudMirror(db, session) { error("A phone with its own history must not download samples") }
         mirror.initialize()
-        assertTrue(mirror.ensureSamples(LocalDate.of(2020, 1, 1), ZoneOffset.UTC))
+        assertTrue(mirror.ensureSamples(LocalDate(2020, 1, 1), TimeZone.UTC))
     }
 
     @Test fun aRestoreNeverOverwritesALocalEditStillWaitingToUpload() {
@@ -232,7 +234,7 @@ class CloudStorageTest {
 
     @Test fun retentionKeepsSamplesWhoseHourHasNotUploaded() {
         mirror.initialize()
-        val now = Instant.ofEpochSecond(epoch).plusSeconds(10 * 86_400L)
+        val now = Instant.fromEpochSeconds(epoch) + (10 * 86_400L).seconds
         mirror.local {
             db.kv().put(KvEntity("sample_retention_days", "1"))
             db.samples().insert(listOf(sample(epoch, 63)))

@@ -1,8 +1,8 @@
 package app.circlet.ui.stress
 
 import app.circlet.core.StressPoint
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -10,7 +10,7 @@ import org.junit.Test
 class StressBandsTest {
     private val start = Instant.parse("2026-10-11T08:00:00Z")
 
-    private fun at(minutes: Long, score: Double) = StressPoint(start.plus(Duration.ofMinutes(minutes)), score)
+    private fun at(minutes: Long, score: Double) = StressPoint(start + minutes.minutes, score)
 
     @Test
     fun bandsFollowThePaletteCutOffs() {

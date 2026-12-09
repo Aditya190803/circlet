@@ -1,7 +1,13 @@
 package app.circlet.data
 
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -9,18 +15,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DemoDataTest {
-    private val zone = ZoneId.of("UTC")
-    private val end = LocalDate.of(2026, 6, 21)
+    private val zone = TimeZone.UTC
+    private val end = LocalDate(2026, 6, 21)
 
     @Test
     fun oneDayIsEmptyAndTheRestHaveNoon() {
         for (index in 0 until DemoData.DAY_COUNT) {
-            val date = end.minusDays((DemoData.DAY_COUNT - 1 - index).toLong())
-            val epoch = date.atTime(12, 0).atZone(zone).toEpochSecond()
+            val date = end.minus(DemoData.DAY_COUNT - 1 - index, DateTimeUnit.DAY)
+            val epoch = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(zone).epochSeconds
             val sample = DemoData.sampleOrNull(1L, zone, end, epoch)
             if (index == DemoData.EMPTY_DAY_INDEX) assertNull(sample) else assertNotNull(sample)
         }
-        val outside = end.plusDays(1).atTime(12, 0).atZone(zone).toEpochSecond()
+        val next = end.plus(1, DateTimeUnit.DAY)
+        val outside = LocalDateTime(next.year, next.month, next.day, 12, 0).toInstant(zone).epochSeconds
         assertNull(DemoData.sampleOrNull(1L, zone, end, outside))
     }
 
@@ -56,11 +63,11 @@ class DemoDataTest {
     }
 
     private fun epoch(index: Int, hour: Int, minuteOrSecond: Int): Long {
-        val date = end.minusDays((DemoData.DAY_COUNT - 1 - index).toLong())
+        val date = end.minus(DemoData.DAY_COUNT - 1 - index, DateTimeUnit.DAY)
         return if (minuteOrSecond < 60 && hour != 3) {
-            date.atTime(hour, minuteOrSecond).atZone(zone).toEpochSecond()
+            LocalDateTime(date.year, date.month, date.day, hour, minuteOrSecond).toInstant(zone).epochSeconds
         } else {
-            date.atTime(hour, 0).plusSeconds(minuteOrSecond.toLong()).atZone(zone).toEpochSecond()
+            (LocalDateTime(date.year, date.month, date.day, hour, 0).toInstant(zone) + minuteOrSecond.seconds).epochSeconds
         }
     }
 }

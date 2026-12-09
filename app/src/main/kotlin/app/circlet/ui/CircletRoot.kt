@@ -149,13 +149,13 @@ import app.circlet.ui.state.PairingViewModel
 import app.circlet.ui.state.containerViewModel
 import app.circlet.ui.strap.PairingFix
 import app.circlet.ui.strap.rememberAccess
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 
 /** The four destinations on the floating bar. Sleep, Recovery and Strain open from Home's dials. */
 enum class Tab(val route: String, val title: String, val glyph: Glyph) {
@@ -249,7 +249,7 @@ fun CircletRoot() {
     val prompts = remember { context.getSharedPreferences("circlet_ui", android.content.Context.MODE_PRIVATE) }
     var cloudPromptDismissed by remember { mutableStateOf(prompts.getBoolean("cloud_prompt_dismissed", false)) }
     if (cloudState.supported && !cloudState.signedIn && !cloudPromptDismissed) {
-        CircletTheme(TimeFormat(ZoneId.systemDefault(), DateFormat.is24HourFormat(context))) {
+        CircletTheme(TimeFormat(TimeZone.currentSystemDefault(), DateFormat.is24HourFormat(context))) {
             app.circlet.ui.portability.CloudSetupScreen(cloud) {
                 prompts.edit().putBoolean("cloud_prompt_dismissed", true).apply()
                 cloudPromptDismissed = true
@@ -273,7 +273,7 @@ fun CircletRoot() {
     }
     val container = opened?.getOrNull()
     if (container == null) {
-        CircletTheme(TimeFormat(ZoneId.systemDefault(), DateFormat.is24HourFormat(context))) {
+        CircletTheme(TimeFormat(TimeZone.currentSystemDefault(), DateFormat.is24HourFormat(context))) {
             Box(Modifier.fillMaxSize().background(Palette.Background).padding(24.dp), contentAlignment = Alignment.Center) {
                 if (opened == null) Text("Loading your cloud history…", color = Palette.Dim)
                 else app.circlet.ui.design.ErrorState("Your data could not be opened. Check your cloud connection and try again. Unsent changes have not been cleared.") { attempt++ }
@@ -611,7 +611,7 @@ private fun Shell(container: AppContainer, messenger: Messenger) {
                         onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
                         onOpenDay = { date ->
                             val target = minOf(date, state.today)
-                            day.shift(ChronoUnit.DAYS.between(state.date, target))
+                            day.shift(state.date.daysUntil(target).toLong())
                             nav.select(Tab.HOME)
                         },
                         onOpenRecap = { nav.navigate(Routes.RECAP) },

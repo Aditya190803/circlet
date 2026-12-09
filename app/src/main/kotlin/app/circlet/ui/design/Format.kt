@@ -9,19 +9,26 @@ import app.circlet.core.Sport
 import app.circlet.core.StrapError
 import app.circlet.core.SyncOutcome
 import app.circlet.core.SyncProgress
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.DayOfWeek as JavaDayOfWeek
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toJavaZoneId
 
 /** How clock times are written, resolved once from the user's setting and the device. */
-data class TimeFormat(val zone: ZoneId, val twentyFourHour: Boolean) {
+data class TimeFormat(val zone: TimeZone, val twentyFourHour: Boolean) {
     private val clock = DateTimeFormatter.ofPattern(if (twentyFourHour) "HH:mm" else "h:mm a")
 
-    fun time(instant: Instant): String = clock.format(instant.atZone(zone))
+    fun time(instant: Instant): String = clock.format(instant.toJavaInstant().atZone(zone.toJavaZoneId()))
 
     fun range(start: Instant, end: Instant): String = "${time(start)} – ${time(end)}"
 
@@ -30,11 +37,11 @@ data class TimeFormat(val zone: ZoneId, val twentyFourHour: Boolean) {
         get() = if (twentyFourHour) listOf("00", "06", "12", "18", "24") else listOf("12AM", "6AM", "12PM", "6PM", "12AM")
 }
 
-val LocalTimeFormat = staticCompositionLocalOf { TimeFormat(ZoneId.systemDefault(), twentyFourHour = false) }
+val LocalTimeFormat = staticCompositionLocalOf { TimeFormat(TimeZone.currentSystemDefault(), twentyFourHour = false) }
 
 fun hoursMinutes(minutes: Int): String = "%d:%02d".format(minutes / 60, minutes % 60)
 
-fun Duration.hoursMinutes(): String = hoursMinutes(toMinutes().toInt())
+fun Duration.hoursMinutes(): String = hoursMinutes(inWholeMinutes.toInt())
 
 /** Sync progress in words: "42 min" or "1 h 20 min". */
 fun minutesWords(minutes: Long): String {
@@ -60,7 +67,7 @@ fun SyncProgress.stalled(): Boolean =
 
 /** How long ago [since] was, in words: "Just now", "12 min ago", "3 h ago", "2 d ago". */
 fun agoWords(since: Instant, now: Instant): String {
-    val minutes = Duration.between(since, now).toMinutes().coerceAtLeast(0)
+    val minutes = (now - since).inWholeMinutes.coerceAtLeast(0)
     return when {
         minutes < 1 -> "Just now"
         minutes < 60 -> "$minutes min ago"
@@ -75,11 +82,11 @@ fun Int.grouped(): String = "%,d".format(this)
 
 fun dateTitle(date: LocalDate, today: LocalDate): String = when (date) {
     today -> "Today"
-    today.minusDays(1) -> "Yesterday"
-    else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+    today.minus(1, DateTimeUnit.DAY) -> "Yesterday"
+    else -> date.toJavaLocalDate().format(DateTimeFormatter.ofPattern("EEE, MMM d"))
 }
 
-fun LocalDate.narrowDay(): String = dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+fun LocalDate.narrowDay(): String = JavaDayOfWeek.of(dayOfWeek.isoDayNumber).getDisplayName(TextStyle.NARROW, Locale.getDefault())
 
 /** The plain sentence shown where a value would be. */
 fun AbsentReason.words(): String = when (this) {

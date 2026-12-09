@@ -45,8 +45,8 @@ import app.circlet.ui.design.words
 import app.circlet.ui.state.StrapAction
 import app.circlet.ui.strap.Access
 import app.circlet.ui.strap.AccessRows
-import java.time.Instant
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 /** WHOOP's Device settings: the paired strap and what keeps it syncing with the app closed. */
 @Composable
@@ -118,7 +118,7 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
         }
         StatRow("Battery", strap.batteryPercent?.roundToInt()?.toString(), if (strap.charging == true) "% · charging" else "%")
         Divider()
-        StatRow("Last sync", strap.lastSync?.let { agoWords(it, Instant.now()) } ?: "Not yet")
+        StatRow("Last sync", strap.lastSync?.let { agoWords(it, Clock.System.now()) } ?: "Not yet")
         strap.error?.let {
             Spacer(Modifier.height(8.dp))
             Text(it.words(), style = body(13.sp, Palette.Warn))

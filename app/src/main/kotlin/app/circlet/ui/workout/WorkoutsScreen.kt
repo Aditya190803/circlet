@@ -48,7 +48,9 @@ import app.circlet.ui.design.glyph
 import app.circlet.ui.design.label
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.containerViewModel
-import java.time.LocalDate
+import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.todayIn
 
 @Composable
 fun WorkoutsScreen(date: LocalDate, onBack: () -> Unit, onOpenActivity: (String) -> Unit, onStartWorkout: () -> Unit) {
@@ -56,7 +58,7 @@ fun WorkoutsScreen(date: LocalDate, onBack: () -> Unit, onOpenActivity: (String)
     val state by vm.state.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val format = LocalTimeFormat.current
-    val today = LocalDate.now(format.zone)
+    val today = Clock.System.todayIn(format.zone)
     LaunchedEffect(date) { vm.setDate(date) }
     LaunchedEffect(vm) { vm.messages.collect { messenger.show(it) } }
 
