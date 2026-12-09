@@ -17,9 +17,15 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":core"))
+            implementation(project(":analytics"))
+            implementation(project(":data"))
+            implementation(project(":strap"))
+            implementation(project(":ui"))
             implementation(libs.compose.multiplatform.runtime)
             implementation(libs.compose.multiplatform.foundation)
             implementation(libs.compose.multiplatform.ui)
+            implementation(libs.kotlinx.coroutines.core)
         }
     }
 }
