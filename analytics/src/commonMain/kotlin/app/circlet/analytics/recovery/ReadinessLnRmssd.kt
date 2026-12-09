@@ -13,9 +13,7 @@ import app.circlet.analytics.foundations.needBaselineNote
 import app.circlet.analytics.foundations.round6
 import app.circlet.analytics.foundations.stddev
 import kotlin.math.abs
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
 
 data class ReadinessLnRmssd(
     val lnRmssdToday: Double,
@@ -148,15 +146,31 @@ fun readinessLnRmssd(
     )
 }
 
-private val MINUTE_PRECISION_OFFSET = Regex("""^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})$""")
+// java.time's ISO_LOCAL_DATE_TIME with an optional ISO offset (Z, +HH, +HH:MM, +HH:MM:SS),
+// matched case-insensitively as java.time does.
+private val ISO_DATE_TIME = Regex(
+    """^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}(?::\d{2}(?::\d{2})?)?)?$""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Whether `OffsetDateTime.parse` or `LocalDateTime.parse` (after Dart's space-for-T) accepted [iso]. */
+internal fun isoDateTimeParses(iso: String): Boolean {
+    val m = ISO_DATE_TIME.matchEntire(iso) ?: return false
+    val (date, hour, minute, second, _, offset) = m.destructured
+    if (runCatching { LocalDate.parse(date) }.isFailure) return false
+    if (hour.toInt() > 23 || minute.toInt() > 59 || (second.isNotEmpty() && second.toInt() > 59)) return false
+    if (offset.isEmpty() || offset.equals("Z", ignoreCase = true)) return true
+    val parts = offset.drop(1).split(':').map { it.toInt() }
+    val hours = parts[0]
+    val minutes = parts.getOrElse(1) { 0 }
+    val seconds = parts.getOrElse(2) { 0 }
+    if (hours > 18 || minutes > 59 || seconds > 59) return false
+    return hours < 18 || (minutes == 0 && seconds == 0)
+}
 
 /** Dart `DateTime.tryParse`: a label the calendar window is allowed to trust. */
 private fun openStrapDateParses(label: String): Boolean {
     if (label.isEmpty()) return false
     if (runCatching { LocalDate.parse(label) }.isSuccess) return true
-    // java.time's ISO parsers ignore case (2026-10-04t23:59z) and take labels without seconds.
-    val iso = label.replace(' ', 'T').uppercase()
-    val withSeconds = MINUTE_PRECISION_OFFSET.matchEntire(iso)?.let { "${it.groupValues[1]}:00${it.groupValues[2]}" } ?: iso
-    if (runCatching { Instant.parse(withSeconds) }.isSuccess) return true
-    return runCatching { LocalDateTime.parse(iso) }.isSuccess
+    return isoDateTimeParses(label.replace(' ', 'T'))
 }
