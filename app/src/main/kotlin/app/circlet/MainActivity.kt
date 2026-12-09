@@ -16,7 +16,8 @@ class MainActivity : ComponentActivity() {
         AppBootstrap.attach(this)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        setContent { CircletRoot() }
+        val host = AndroidHost(this)
+        setContent { CircletRoot(host) }
     }
 
     @Deprecated("CompanionDeviceManager delivers the association through onActivityResult")

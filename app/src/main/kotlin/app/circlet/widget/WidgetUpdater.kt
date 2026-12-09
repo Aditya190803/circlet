@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
 import app.circlet.AppContainer
+import app.circlet.get
 import app.circlet.R
 import app.circlet.core.LinkState
 import java.util.concurrent.atomic.AtomicBoolean

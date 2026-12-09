@@ -12,6 +12,7 @@ import app.circlet.core.LiveWorkout
 import app.circlet.core.Route
 import app.circlet.core.RoutePoint
 import app.circlet.core.routeKind
+import app.circlet.ui.workout.RouteRecording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Records GPS fixes for the running workout. One instance per process, so the recording
  * keeps going when the live screen is left; the foreground service keeps the process alive.
  */
-class RouteRecorder private constructor(private val context: Context) {
+class RouteRecorder private constructor(private val context: Context) : RouteRecording {
     private val store = RouteStore(context)
     private val pointsState = MutableStateFlow<List<RoutePoint>>(emptyList())
     private val activeState = MutableStateFlow(false)
@@ -29,17 +30,15 @@ class RouteRecorder private constructor(private val context: Context) {
     private var thread: HandlerThread? = null
     private var listener: LocationListener? = null
 
-    /** Every fix kept so far for the running workout. */
-    val points: StateFlow<List<RoutePoint>> = pointsState.asStateFlow()
-    val active: StateFlow<Boolean> = activeState.asStateFlow()
+    override val points: StateFlow<List<RoutePoint>> = pointsState.asStateFlow()
+    override val active: StateFlow<Boolean> = activeState.asStateFlow()
 
-    fun hasPermission(): Boolean =
+    override fun hasPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** Starts recording the workout in [flow]. False when the sport has no route, permission is missing or GPS is unavailable. */
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun start(flow: StateFlow<LiveWorkout?>): Boolean {
+    override fun start(flow: StateFlow<LiveWorkout?>): Boolean {
         val workout = flow.value ?: return false
         if (workout.sport.routeKind() == null || !hasPermission()) return false
         if (activeState.value) return true
@@ -69,9 +68,8 @@ class RouteRecorder private constructor(private val context: Context) {
         return true
     }
 
-    /** Stops recording. The route is kept under [activityId], or discarded when it is null. */
     @Synchronized
-    fun stop(activityId: String?) {
+    override fun stop(activityId: String?) {
         val id = session ?: return
         listener?.let { context.getSystemService(LocationManager::class.java).removeUpdates(it) }
         thread?.quitSafely()
