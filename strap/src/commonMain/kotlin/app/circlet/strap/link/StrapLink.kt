@@ -32,6 +32,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 private const val SYNC_START_IDLE_TIMEOUT_MS = 20_000L
 private const val SYNC_PROGRESS_IDLE_TIMEOUT_MS = 60_000L
@@ -78,6 +80,9 @@ internal class StrapLink(
     private var keep = false
     private var accountLocked = false
     private var opening = false
+
+    /** Connection generation of the last drop that arrived while no saved pairing owned the link. */
+    private var droppedConnection: Long? = null
     private var directReconnect = false
     private var foregroundHeart = false
     private var workoutHeart = false
@@ -188,6 +193,7 @@ internal class StrapLink(
 
     override suspend fun pair(strap: FoundStrap): Outcome<Unit> {
         if (!user.tryLock()) return busy()
+        var saved = false
         try {
             if (!transport.bluetoothEnabled()) return strap(StrapError.BluetoothOff)
             if (!transport.hasConnectPermission()) return strap(StrapError.PermissionMissing)
@@ -195,6 +201,7 @@ internal class StrapLink(
             transport.stopScan()
             scanningFlow.value = false
             publish { it.copy(link = LinkState.CONNECTING, name = strap.name, error = null) }
+            droppedConnection = null
             val outcome = open(strap.address, autoConnect = false)
             if (outcome is Outcome.Err) {
                 publish {
@@ -206,13 +213,20 @@ internal class StrapLink(
                 transport.disconnect()
                 return outcome
             }
+            val connection = transport.connectionGeneration
             ports.prefs.setPairedAddress(strap.address)
             ports.prefs.setPairedGeneration(wire.generation)
             ports.prefs.setStrapName(strap.name)
             keep = true
+            saved = true
             host.onPaired(strap.address, askToAssociate = true)
-            sessionReady()
+            // A drop while the pairing was saved went unhandled because nothing owned the link yet.
+            if (droppedConnection == connection) onLinkDown() else sessionReady()
             return Outcome.Ok(Unit)
+        } catch (abandoned: Throwable) {
+            // Nothing reconnects or drops a link whose pairing was never saved.
+            if (!saved) withContext(NonCancellable) { transport.disconnect() }
+            throw abandoned
         } finally {
             user.unlock()
         }
@@ -396,7 +410,10 @@ internal class StrapLink(
     private fun onLinkDown() {
         wire.cancelPending()
         if (accountLocked) return
-        if (!keep || opening) return
+        if (!keep || opening) {
+            droppedConnection = transport.connectionGeneration
+            return
+        }
         if (stateFlow.value.link == LinkState.UNPAIRED) return
         diag.log("link disconnected pulled=$samplesPulled buffered=$samplesBuffered")
         heldHeart = false
