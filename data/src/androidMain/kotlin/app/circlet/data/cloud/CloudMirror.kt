@@ -1,6 +1,7 @@
 package app.circlet.data.cloud
 
 import app.circlet.data.db.CircletDatabase
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
@@ -132,8 +133,8 @@ internal class CloudMirror(
         return packCloudJson(JSONObject().put("hour", hour).put("rows", rows))
     }
 
-    private fun applyHour(row: CloudRow) = synchronized(monitor) {
-        val payload = row.payload ?: return@synchronized
+    private fun applyHour(row: CloudRow) = applying {
+        val payload = row.payload ?: return@applying
         val json = unpackCloudJson(payload)
         val hour = json.getLong("hour")
         require(hourKey(hour) == row.key) { "Cloud hour does not match its data." }
@@ -149,11 +150,14 @@ internal class CloudMirror(
         loadedHours += hour
     }
 
-    private fun applyDownloaded(row: CloudRow) = synchronized(monitor) {
-        if (session.outbox.contains(row.table, row.key)) return@synchronized
+    private fun applyDownloaded(row: CloudRow) = applying {
+        if (session.outbox.contains(row.table, row.key)) return@applying
         applyCloudRow(db, tables.getValue(row.table), row)
         db.execSQL("DELETE FROM cloud_changes WHERE table_name=? AND row_key=?", arrayOf(row.table, row.key))
     }
+
+    // A downloaded row waits for any [local] write to be captured, or it could replace that write and drop its marker.
+    private fun applying(block: () -> Unit) = runBlocking { localGate.withLock { synchronized(monitor, block) } }
 
     private fun hasHistory(): Boolean = db.query("SELECT EXISTS(SELECT 1 FROM samples) OR EXISTS(SELECT 1 FROM day_summaries)").use {
         it.moveToFirst() && it.getInt(0) == 1
