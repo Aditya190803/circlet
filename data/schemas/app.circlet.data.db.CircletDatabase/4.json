@@ -17,50 +17,42 @@
           {
             "fieldPath": "heartRate",
             "columnName": "heartRate",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "rr",
             "columnName": "rr",
-            "affinity": "BLOB",
-            "notNull": false
+            "affinity": "BLOB"
           },
           {
             "fieldPath": "gravity",
             "columnName": "gravity",
-            "affinity": "BLOB",
-            "notNull": false
+            "affinity": "BLOB"
           },
           {
             "fieldPath": "green",
             "columnName": "green",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "red",
             "columnName": "red",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "infrared",
             "columnName": "infrared",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "ambient",
             "columnName": "ambient",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "skinTempCount",
             "columnName": "skinTempCount",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "generation",
@@ -72,14 +64,12 @@
           {
             "fieldPath": "skinTemperatureCentiC",
             "columnName": "skinTemperatureCentiC",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "bandState",
             "columnName": "bandState",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -87,9 +77,7 @@
           "columnNames": [
             "epochSecond"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "raw_records",
@@ -130,8 +118,7 @@
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_raw_records_epochSecond` ON `${TABLE_NAME}` (`epochSecond`)"
           }
-        ],
-        "foreignKeys": []
+        ]
       },
       {
         "tableName": "strap_events",
@@ -158,14 +145,12 @@
           {
             "fieldPath": "number",
             "columnName": "number",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "flag",
             "columnName": "flag",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -184,8 +169,7 @@
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_strap_events_atMillis` ON `${TABLE_NAME}` (`atMillis`)"
           }
-        ],
-        "foreignKeys": []
+        ]
       },
       {
         "tableName": "day_summaries",
@@ -221,9 +205,7 @@
           "columnNames": [
             "date"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "activities",
@@ -294,8 +276,7 @@
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_activities_localDate` ON `${TABLE_NAME}` (`localDate`)"
           }
-        ],
-        "foreignKeys": []
+        ]
       },
       {
         "tableName": "journal_tags",
@@ -325,9 +306,7 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "journal_entries",
@@ -357,9 +336,7 @@
           "columnNames": [
             "date"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "alarms",
@@ -401,9 +378,7 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "kv",
@@ -427,9 +402,7 @@
           "columnNames": [
             "key"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "profile",
@@ -453,9 +426,7 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "spot_checks",
@@ -496,8 +467,7 @@
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_spot_checks_localDate` ON `${TABLE_NAME}` (`localDate`)"
           }
-        ],
-        "foreignKeys": []
+        ]
       },
       {
         "tableName": "dirty_days",
@@ -521,9 +491,7 @@
           "columnNames": [
             "date"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "live_workout",
@@ -547,9 +515,7 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "sleep_edits",
@@ -564,14 +530,12 @@
           {
             "fieldPath": "startEpoch",
             "columnName": "start_epoch",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "endEpoch",
             "columnName": "end_epoch",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "deleted",
@@ -591,12 +555,9 @@
           "columnNames": [
             "date"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       }
     ],
-    "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
       "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6da8ef3fa248f99ddb14e119ad28348b')"
