@@ -149,7 +149,7 @@ fun readinessLnRmssd(
 // java.time's ISO_LOCAL_DATE_TIME with an optional ISO offset (Z, +HH, +HH:MM, +HH:MM:SS),
 // matched case-insensitively as java.time does.
 private val ISO_DATE_TIME = Regex(
-    """^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}(?::\d{2}(?::\d{2})?)?)?$""",
+    """^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{0,9}))?)?(Z|[+-]\d{2}(?::\d{2}(?::\d{2})?)?)?$""",
     RegexOption.IGNORE_CASE,
 )
 

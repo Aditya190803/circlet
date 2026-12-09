@@ -25,6 +25,11 @@ class WhoopExportTest {
     private val noSleep = "2026-10-01 23:40:00,2026-10-02 23:00:00,UTC+05:30,,,,,,8.1,1900,140,70,,,,,,,,,,,,,,"
     private val blank = "2026-10-03 23:00:00,,UTC+05:30,,,,,,,,,,,,,,,,,,,,,,,"
 
+    @Test(expected = ArithmeticException::class)
+    fun aDurationTooLongForJavaTimeIsRefusedAsBefore() {
+        parseWhoopCycles("$header\n" + full.replace(",421,465,", ",1e18,465,"))
+    }
+
     @Test
     fun aFullRowBecomesTheDayTheUserWokeOn() {
         val day = parseWhoopCycles("$header\n$full").single()
