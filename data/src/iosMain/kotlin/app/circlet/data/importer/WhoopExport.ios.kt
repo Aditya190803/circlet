@@ -15,34 +15,39 @@ import platform.zlib.inflateEnd
 import platform.zlib.inflateInit2
 import platform.zlib.z_stream
 
-/** Reads a named entry from a ZIP archive using central directory metadata (STORE or DEFLATE). */
+/**
+ * Reads a named entry from a ZIP archive using central directory metadata (STORE or DEFLATE).
+ * Offsets and sizes are unsigned 32-bit and checked against the archive, so a damaged one reads as null.
+ */
 internal actual fun readZipEntryUtf8(bytes: ByteArray, fileNameIgnoreCase: String): String? {
+    fun fits(start: Long, length: Long) = start >= 0 && length >= 0 && start + length <= bytes.size
     val eocd = findEocd(bytes) ?: return null
     val entryCount = u16(bytes, eocd + 10)
-    val centralOffset = u32(bytes, eocd + 16)
-    var pos = centralOffset
+    var pos = u32(bytes, eocd + 16)
     repeat(entryCount) {
-        if (pos + 46 > bytes.size || u32(bytes, pos) != 0x02014B50) return null
-        val method = u16(bytes, pos + 10)
-        val compressedSize = u32(bytes, pos + 20)
-        val uncompressedSize = u32(bytes, pos + 24)
-        val nameLen = u16(bytes, pos + 28)
-        val extraLen = u16(bytes, pos + 30)
-        val commentLen = u16(bytes, pos + 32)
-        val localOffset = u32(bytes, pos + 42)
-        if (pos + 46 + nameLen > bytes.size) return null
-        val name = bytes.decodeToString(pos + 46, pos + 46 + nameLen)
-        pos += 46 + nameLen + extraLen + commentLen
+        if (!fits(pos, 46) || u32(bytes, pos.toInt()) != 0x02014B50L) return null
+        val at = pos.toInt()
+        val method = u16(bytes, at + 10)
+        val compressedSize = u32(bytes, at + 20)
+        val uncompressedSize = u32(bytes, at + 24)
+        val nameLen = u16(bytes, at + 28)
+        val extraLen = u16(bytes, at + 30)
+        val commentLen = u16(bytes, at + 32)
+        val localOffset = u32(bytes, at + 42)
+        if (!fits(pos + 46, nameLen.toLong())) return null
+        val name = bytes.decodeToString(at + 46, at + 46 + nameLen)
+        pos += 46L + nameLen + extraLen + commentLen
         if (!name.endsWith("/") && name.substringAfterLast('/').equals(fileNameIgnoreCase, ignoreCase = true)) {
-            if (localOffset + 30 > bytes.size || u32(bytes, localOffset) != 0x04034B50) return null
-            val localNameLen = u16(bytes, localOffset + 26)
-            val localExtraLen = u16(bytes, localOffset + 28)
+            if (!fits(localOffset, 30) || u32(bytes, localOffset.toInt()) != 0x04034B50L) return null
+            val localNameLen = u16(bytes, localOffset.toInt() + 26)
+            val localExtraLen = u16(bytes, localOffset.toInt() + 28)
             val dataStart = localOffset + 30 + localNameLen + localExtraLen
-            val dataEnd = dataStart + compressedSize
-            if (dataStart < 0 || dataEnd > bytes.size) return null
+            if (!fits(dataStart, compressedSize)) return null
+            val start = dataStart.toInt()
+            val length = compressedSize.toInt()
             val payload = when (method) {
-                0 -> bytes.copyOfRange(dataStart, dataEnd)
-                8 -> inflateRaw(bytes, dataStart, compressedSize, uncompressedSize) ?: return null
+                0 -> bytes.copyOfRange(start, start + length)
+                8 -> inflateRaw(bytes, start, length, minOf(uncompressedSize, MAX_INITIAL_BUFFER).toInt()) ?: return null
                 else -> return null
             }
             return payload.decodeToString()
@@ -51,10 +56,13 @@ internal actual fun readZipEntryUtf8(bytes: ByteArray, fileNameIgnoreCase: Strin
     return null
 }
 
+// A damaged header can claim gigabytes; the inflate buffer starts small and grows to the real size.
+private const val MAX_INITIAL_BUFFER = 1L shl 20
+
 private fun findEocd(bytes: ByteArray): Int? {
     val minPos = maxOf(0, bytes.size - 65_557)
     for (i in bytes.size - 22 downTo minPos) {
-        if (u32(bytes, i) == 0x06054B50) return i
+        if (u32(bytes, i) == 0x06054B50L) return i
     }
     return null
 }
@@ -62,11 +70,11 @@ private fun findEocd(bytes: ByteArray): Int? {
 private fun u16(bytes: ByteArray, offset: Int): Int =
     (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
 
-private fun u32(bytes: ByteArray, offset: Int): Int =
-    (bytes[offset].toInt() and 0xFF) or
-        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-        ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
-        ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+private fun u32(bytes: ByteArray, offset: Int): Long =
+    (bytes[offset].toLong() and 0xFF) or
+        ((bytes[offset + 1].toLong() and 0xFF) shl 8) or
+        ((bytes[offset + 2].toLong() and 0xFF) shl 16) or
+        ((bytes[offset + 3].toLong() and 0xFF) shl 24)
 
 @OptIn(ExperimentalForeignApi::class)
 private fun inflateRaw(input: ByteArray, offset: Int, length: Int, expectedSize: Int): ByteArray? = memScoped {

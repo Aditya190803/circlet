@@ -147,6 +147,33 @@ class CloudStorageTest {
         assertEquals(1, session.outbox.count())
     }
 
+    @Test fun aRestoreRunningDuringALocalWriteWaitsForItToBeQueued() = runBlocking {
+        remote.exists = true
+        remote.rows += CloudRow("kv", cloudKey("mass"), packCloudJson(JSONObject().put("key", "mass").put("value", "KILOGRAM")))
+        val reading = java.util.concurrent.CountDownLatch(1)
+        mirror = CloudMirror(db, session) {
+            object : CloudRemote by remote {
+                override fun read(table: String, accept: (CloudRow) -> Unit) {
+                    if (table == "kv") reading.countDown()
+                    remote.read(table, accept)
+                }
+            }
+        }
+        mirror.initialize()
+        val restore = Thread { mirror.retryRestore() }
+        mirror.local {
+            db.kv().put(KvEntity("mass", "POUNDS"))
+            restore.start()
+            reading.await()
+            // The restore either applies the cloud row now or parks until this write is captured.
+            val settled = setOf(Thread.State.WAITING, Thread.State.TIMED_WAITING, Thread.State.TERMINATED)
+            while (restore.state !in settled) Thread.yield()
+        }
+        restore.join()
+        assertEquals("POUNDS", db.kv().get("mass"))
+        assertEquals("POUNDS", unpackCloudJson(session.outbox.page().single { it.row.table == "kv" }.row.payload!!).getString("value"))
+    }
+
     @Test fun anOfflineRestoreKeepsWaitingAndReportsNothingLost() {
         remote.fail = true
         mirror.initialize()

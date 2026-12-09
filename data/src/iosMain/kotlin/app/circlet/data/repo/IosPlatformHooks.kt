@@ -9,6 +9,7 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.datetime.LocalDate
 import platform.Foundation.NSData
+import platform.Foundation.NSURL
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
@@ -31,7 +32,7 @@ internal class IosPlatformDataHooks : PlatformDataHooks {
 
         @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
         override fun writeCsvZip(uri: String, bytes: ByteArray) {
-            val path = uri.removePrefix("file://")
+            val path = filePath(uri)
             val data = if (bytes.isEmpty()) {
                 NSData()
             } else {
@@ -46,7 +47,7 @@ internal class IosPlatformDataHooks : PlatformDataHooks {
 
         @OptIn(ExperimentalForeignApi::class)
         override fun readDocument(uri: String): ByteArray {
-            val path = uri.removePrefix("file://")
+            val path = filePath(uri)
             val data = NSData.dataWithContentsOfFile(path) ?: error("unreadable")
             val size = data.length.toInt()
             if (size == 0) return ByteArray(0)
@@ -59,3 +60,7 @@ internal class IosPlatformDataHooks : PlatformDataHooks {
             throw UnsupportedOperationException("Database snapshot restore is not yet available on iOS")
     }
 }
+
+/** A plain path as given; a file URL through Foundation, so escapes such as `%20` become the real name. */
+private fun filePath(uri: String): String =
+    if (uri.startsWith("file:")) NSURL.URLWithString(uri)?.path ?: error("Not a file URL: $uri") else uri
