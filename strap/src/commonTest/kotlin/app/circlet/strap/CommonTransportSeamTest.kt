@@ -46,6 +46,9 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -215,6 +218,53 @@ class CommonTransportSeamTest {
     }
 
     @Test
+    fun cancellingPairingBeforeItIsSavedDropsTheLink() = runTest {
+        val transport = CommonFakeTransport(StrapGeneration.GEN5)
+        val prefs = CommonMemoryPrefs()
+        val link = buildLink(transport, prefs = prefs)
+        runCurrent()
+
+        // Gen 5 waits 600 ms after discovery with no GATT operation pending.
+        val pairing = launch { link.pair(FoundStrap("IOS-UUID-GEN5", "WHOOP 5.0", -48)) }
+        runCurrent()
+        assertEquals(0, transport.disconnects)
+
+        pairing.cancel()
+        pairing.join()
+
+        assertEquals(1, transport.disconnects)
+        assertEquals(null, prefs.address)
+    }
+
+    @Test
+    fun dropWhileSavingFirstPairingReconnectsInsteadOfPublishingConnected() = runTest {
+        val transport = CommonFakeTransport(StrapGeneration.GEN5)
+        transport.onWrite = { frame ->
+            when (opcodeOf(frame)) {
+                0x91 -> transport.emit(NotifyRole.COMMANDS, gen5Reply(frame, gen5HelloBody(now)))
+                0x8D -> transport.emit(NotifyRole.COMMANDS, gen5Reply(frame, byteArrayOf(1, 0, 5, 87, 72, 79, 79, 80)))
+            }
+        }
+        val saveGate = CompletableDeferred<Unit>()
+        val prefs = CommonMemoryPrefs().apply { addressGate = saveGate }
+        val link = buildLink(transport, prefs = prefs)
+        runCurrent()
+
+        val pairing = async { link.pair(FoundStrap("IOS-UUID-GEN5", "WHOOP 5.0", -48)) }
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertTrue(prefs.saving)
+
+        transport.drop()
+        runCurrent()
+        saveGate.complete(Unit)
+        runCurrent()
+
+        assertTrue(pairing.await() is Outcome.Ok)
+        assertEquals(LinkState.RECONNECTING, link.state.value.link)
+    }
+
+    @Test
     fun transportDefaultWriteWithoutResponseAndMaxWriteLengthWorkInCommon() = runTest {
         val transport = CommonFakeTransport(StrapGeneration.GEN4)
         assertEquals(DEFAULT_MAX_WRITE_LENGTH, transport.maxWriteLength(withResponse = true))
@@ -265,11 +315,17 @@ class CommonTransportSeamTest {
         var synced: Instant? = null
         var generation: StrapGeneration? = null
         var stored: List<StrapAlarm> = emptyList()
+        var addressGate: CompletableDeferred<Unit>? = null
+        var saving = false
 
         override suspend fun pairedGeneration(): StrapGeneration? = generation
         override suspend fun setPairedGeneration(generation: StrapGeneration?) { this.generation = generation }
         override suspend fun pairedAddress(): String? = address
-        override suspend fun setPairedAddress(address: String?) { this.address = address }
+        override suspend fun setPairedAddress(address: String?) {
+            saving = true
+            addressGate?.await()
+            this.address = address
+        }
         override suspend fun strapName(): String? = name
         override suspend fun setStrapName(name: String?) { this.name = name }
         override suspend fun lastSync(): Instant? = synced
@@ -294,9 +350,14 @@ class CommonTransportSeamTest {
 
         val writes = mutableListOf<ByteArray>()
         var onWrite: suspend (ByteArray) -> Unit = {}
+        var disconnects = 0
 
         fun emit(role: NotifyRole, frame: ByteArray) {
             check(noteFlow.tryEmit(GattNotice(role, frame, connectionGeneration)))
+        }
+
+        fun drop() {
+            check(eventFlow.tryEmit(ConnectionEvent.Down(19)))
         }
 
         override fun bluetoothEnabled(): Boolean = true
@@ -308,7 +369,9 @@ class CommonTransportSeamTest {
             connectionGeneration++
             return ConnectStatus.Up
         }
-        override suspend fun disconnect() = Unit
+        override suspend fun disconnect() {
+            disconnects++
+        }
         override suspend fun requestMtu(mtu: Int) = Unit
         override suspend fun discover(): Boolean = true
         override suspend fun subscribe(role: NotifyRole) = Unit
