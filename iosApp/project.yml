@@ -17,6 +17,8 @@ targets:
       - path: Circlet
         excludes:
           - Info.plist
+      - path: ../NOTICE.md
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: Circlet
@@ -68,6 +70,17 @@ targets:
             TASK="linkDebugFramework${TARGET}"
           fi
           ./gradlew ":ioskit:${TASK}" < /dev/null
+    postCompileScripts:
+      - name: Copy Compose Resources
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          # Compose Multiplatform reads resources from compose-resources/ in the app bundle.
+          # A static framework cannot carry them, so the shared UI's fonts are copied here.
+          DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/compose-resources/composeResources/app.circlet.ui.resources"
+          rm -rf "$DEST"
+          mkdir -p "$DEST"
+          cp -R "$SRCROOT/../ui/src/commonMain/composeResources/." "$DEST/"
 
 schemes:
   Circlet:

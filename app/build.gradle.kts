@@ -111,6 +111,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":ui"))
     // -Pcirclet.coreOnly builds the UI against :core and its fakes alone, for when a backend module is mid-change.
     if (!providers.gradleProperty("circlet.coreOnly").isPresent) {
         implementation(project(":protocol"))

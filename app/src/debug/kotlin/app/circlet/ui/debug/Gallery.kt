@@ -119,6 +119,9 @@ import app.circlet.ui.state.today
 import app.circlet.ui.state.valueOrNull
 import app.circlet.ui.strap.Access
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 
 private class Entry(val group: String, val name: String, val content: @Composable () -> Unit)
 
@@ -147,7 +150,7 @@ private fun DayUiState.loading() = copy(day = Loadable.Loading, history = emptyL
 
 private fun DayUiState.failed() = copy(day = Loadable.Failed("Circlet could not read this day from its storage."), history = emptyList())
 
-private fun DayUiState.yesterday() = copy(date = today.minusDays(1), history = history.dropLast(1), day = Loadable.Ready(history[history.size - 2]))
+private fun DayUiState.yesterday() = copy(date = today.minus(1, DateTimeUnit.DAY), history = history.dropLast(1), day = Loadable.Ready(history[history.size - 2]))
 
 private val entries = listOf(
     Entry("Home", "Populated") { Home(demoDay(FakeScenario.PAIRED)) },
@@ -462,7 +465,7 @@ private fun Charts() {
         ZoneBars(null)
     }
     Card("Stress timeline") {
-        val start = state.date.atStartOfDay(SystemTimeSource.zone()).toInstant()
+        val start = state.date.atStartOfDayIn(SystemTimeSource.zone())
         StressTimeline(day?.stress?.timeline.orEmpty(), start, "")
         Spacer(Modifier.height(16.dp))
         StressTimeline(emptyList(), start, "Stress draws here once the strap has synced")

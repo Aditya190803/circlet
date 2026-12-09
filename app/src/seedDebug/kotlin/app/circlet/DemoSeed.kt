@@ -3,8 +3,9 @@ package app.circlet
 import android.content.Context
 import app.circlet.core.StrapPorts
 import app.circlet.data.DemoData
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 
 /**
  * Debug builds only: 21 days of 1 Hz history on first launch when no strap is
@@ -22,8 +23,8 @@ object DemoSeed {
         val prefs = context.getSharedPreferences(BackendSwitch.PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_SEEDED, false)) return
         if (ports.prefs.pairedAddress() != null) return
-        val zone = ZoneId.systemDefault()
-        DemoData.seed(ports.samples, SEED, zone, LocalDate.now(zone), System.currentTimeMillis() / 1000)
+        val zone = TimeZone.currentSystemDefault()
+        DemoData.seed(ports.samples, SEED, zone, Clock.System.todayIn(zone), System.currentTimeMillis() / 1000)
         prefs.edit().putBoolean(KEY_SEEDED, true).apply()
     }
 }

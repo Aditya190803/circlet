@@ -15,9 +15,10 @@ import app.circlet.core.StepCsv
 import app.circlet.core.StepReading
 import java.io.File
 import java.io.IOException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 private const val NUDGE_INTERVAL_MS = 5 * 60_000L
 private const val BATCH_LATENCY_US = 5_000_000
@@ -111,8 +112,8 @@ class PhoneStepRecorder(
         if (event.values.isEmpty() || !event.values[0].isFinite() || event.values[0] < 0) return
         val clock = eventClock ?: return
         val reading = StepReading(clock.epochMs(event.timestamp), event.values[0].toLong())
-        val zone = ZoneId.systemDefault()
-        val date = Instant.ofEpochMilli(reading.epochMs).atZone(zone).toLocalDate()
+        val zone = TimeZone.currentSystemDefault()
+        val date = Instant.fromEpochMilliseconds(reading.epochMs).toLocalDateTime(zone).date
         try {
             app.circlet.core.RecordingFiles.locked {
                 dir.mkdirs()

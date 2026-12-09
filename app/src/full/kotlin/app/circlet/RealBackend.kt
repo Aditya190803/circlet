@@ -16,8 +16,6 @@ import app.circlet.strap.StrapModule
 import app.circlet.strap.bg.StrapCompanion
 import app.circlet.strap.bg.StrapService
 import app.circlet.route.RouteRecorder
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +23,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 /**
  * The real backend. This file is compiled only in full builds (`src/full` is not
@@ -105,12 +108,12 @@ object RealBackend {
      */
     fun onZoneChanged(app: Context) {
         ensure(app.applicationContext)
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
+        val zone = TimeZone.currentSystemDefault()
+        val today = Clock.System.todayIn(zone)
         try {
             runBlocking {
                 data!!.noteZone(zone)
-                data!!.refreshDates(listOf(today.minusDays(1), today))
+                data!!.refreshDates(listOf(today.minus(1, DateTimeUnit.DAY), today))
             }
         } catch (error: Exception) {
             Log.w(TAG, "zone change failed", error)

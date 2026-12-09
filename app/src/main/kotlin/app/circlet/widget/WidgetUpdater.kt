@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
 import app.circlet.AppContainer
+import app.circlet.get
 import app.circlet.R
 import app.circlet.core.LinkState
 import java.util.concurrent.atomic.AtomicBoolean
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
+import kotlinx.datetime.toLocalDateTime
 
 private const val MIN_GAP_MS = 60_000L
 
@@ -63,7 +65,7 @@ object WidgetUpdater {
         val zone = { container.time.zone() }
         val date = flow {
             while (true) {
-                emit(container.time.now().atZone(zone()).toLocalDate())
+                emit(container.time.now().toLocalDateTime(zone()).date)
                 delay(MIN_GAP_MS)
             }
         }.distinctUntilChanged()

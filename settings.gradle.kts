@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "circlet"
-include(":core", ":protocol", ":analytics", ":data", ":strap", ":app", ":ioskit")
+include(":core", ":protocol", ":analytics", ":data", ":strap", ":ui", ":app", ":ioskit")
