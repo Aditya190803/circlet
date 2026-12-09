@@ -1,7 +1,7 @@
 package app.circlet.core
 
 /** `String.format(Locale.ROOT, "%.<digits>f", value)`: half-up rounding of the shortest decimal form. */
-internal expect fun fixedDecimal(value: Double, digits: Int): String
+expect fun fixedDecimal(value: Double, digits: Int): String
 
 /**
  * Rounds a plain or scientific decimal string (as `Double.toString` writes it) half-up to [digits]
