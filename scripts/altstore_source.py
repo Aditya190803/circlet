@@ -13,15 +13,16 @@ from typing import Any
 REPO = "Aditya190803/circlet"
 SOURCE_NAME = "Circlet"
 SOURCE_IDENTIFIER = "app.circlet.source"
-SOURCE_SUBTITLE = "Preview of Circlet for iPhone, a local WHOOP companion."
+SOURCE_SUBTITLE = "Preview of Circlet for iPhone, for WHOOP 4.0 and 5.0 straps."
 APP_NAME = "Circlet"
 BUNDLE_IDENTIFIER = "app.circlet"
 DEVELOPER_NAME = "Aditya190803"
-APP_SUBTITLE = "iPhone preview, strap support coming"
+APP_SUBTITLE = "Sleep, recovery and strain on your phone"
 APP_DESCRIPTION = (
-    "Preview: Circlet for iPhone is being ported from Android. This build shows a "
-    "placeholder screen; connecting your WHOOP 4.0 or 5.0 / MG strap and the sleep, "
-    "recovery and strain screens arrive in later updates through this source."
+    "Preview: Circlet for iPhone reads your WHOOP 4.0 or 5.0 / MG strap over Bluetooth and "
+    "works out sleep, recovery and strain on the phone, with no account or subscription. "
+    "It is new and not yet tested on many devices. Cloud backup, WHOOP history import and "
+    "route recording are Android-only for now. Not affiliated with WHOOP, Inc."
 )
 ICON_URL = (
     f"https://raw.githubusercontent.com/{REPO}/master/"
