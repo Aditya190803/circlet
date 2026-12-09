@@ -1,5 +1,8 @@
 package app.circlet.analytics.foundations
 
+// Always the sequential path; callback exceptions propagate unwrapped, exactly as on the
+// JVM when it runs sequentially (one core, or fewer than minTotal items).
+
 actual fun <T> orderedMap(count: Int, minTotal: Int, make: (Int) -> T): List<T> =
     if (count <= 0) emptyList() else List(count, make)
 

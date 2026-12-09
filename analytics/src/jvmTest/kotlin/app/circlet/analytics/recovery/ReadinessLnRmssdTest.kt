@@ -56,11 +56,22 @@ class ReadinessLnRmssdTest {
     @Test
     fun minutePrecisionOffsetLabelsStillCountAsDates() {
         val hist = listOf(3.0, 4.0, 5.0, 6.0)
-        for (last in listOf("2026-10-04T23:59Z", "2026-10-04t23:59z", "2026-10-04 23:59:30+05:30")) {
+        for (last in listOf("2026-10-04T23:59Z", "2026-10-04t23:59z", "2026-10-04 23:59:30+05:30", "2026-10-04T23:59+05", "2026-10-04T23:59:30.123456789-18:00", "2026-10-04T23:59")) {
             val dates = listOf("2026-09-01", "2026-09-02", "2026-09-03", last)
             val m = readinessLnRmssd(hist, dates = dates)
             assertFalse(last, m.present)
             assertTrue(last, m.note!!.contains("need_baseline"))
+        }
+    }
+
+    @Test
+    fun labelsJavaTimeRefusedStillFallBackToRows() {
+        val hist = listOf(4.0, 4.05, 3.95, 4.0, 4.1, 3.9, 4.0, 3.5)
+        val rows = readinessLnRmssd(hist, minNights = hist.size)
+        for (bad in listOf("2026-10-04T23:59:30+0530", "2026-10-04T23:59+19", "2026-10-04T24:00Z", "2026-02-30T10:00Z", "2026-10-04T23:59:30.1234567890Z")) {
+            val dates = (1..7).map { "2026-08-0$it" } + bad
+            val m = readinessLnRmssd(hist, dates = dates, minNights = hist.size)
+            assertEquals(bad, rows.value!!.z, m.value!!.z)
         }
     }
 
