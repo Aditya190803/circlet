@@ -16,12 +16,12 @@
       "tintColor": "#16EC06",
       "versions": [
         {
-          "version": "0.10.0",
-          "buildVersion": "53",
-          "date": "2026-12-09T12:37:04Z",
-          "localizedDescription": "Circlet for iPhone (preview), and pairing fixes on Android.\n\n**iPhone (preview)**\n- Circlet now has an iPhone app with the same screens. Install it with AltStore: add the source `https://raw.githubusercontent.com/Aditya190803/circlet/altstore/altstore-source.json` and install Circlet from it. AltStore keeps it signed and offers new versions.\n- This is the first iPhone build and hasn't been tested on many devices yet. Bluetooth reconnects in the background may be less reliable than on Android.\n- Not on iPhone yet: cloud backup, Health Connect, WHOOP history import, route recording and call buzz.\n\n**Android**\n- Cancelling a pairing before it finishes now disconnects the strap instead of leaving it connected.\n- If the strap drops out while a first pairing is being saved, Circlet reconnects instead of showing Connected.\n\nCirclet is an independent project, not affiliated with WHOOP, Inc.",
-          "downloadURL": "https://github.com/Aditya190803/circlet/releases/download/v0.10.0/Circlet-0.10.0.ipa",
-          "size": 12090362,
+          "version": "0.10.1",
+          "buildVersion": "54",
+          "date": "2026-12-11T02:40:34Z",
+          "localizedDescription": "Scores that line up with WHOOP.\n\n- Recovery now follows HRV and sleep the way WHOOP's does, with resting heart rate and breathing rate counting for little. Checked against a real WHOOP history, it lands within about 6 points of WHOOP's score.\n- Sleep debt now carries over from night to night as WHOOP's does, up to about 2 hours. It no longer piles up a whole week's shortfall, so your sleep need stops sitting at 11 hours.\n- Sleep performance now counts sleep efficiency and consistency as well as hours against need, and rounds instead of dropping the decimals.\n- Stored days are recalculated with the new scoring after the update.\n\nCirclet is an independent project, not affiliated with WHOOP, Inc.",
+          "downloadURL": "https://github.com/Aditya190803/circlet/releases/download/v0.10.1/Circlet-0.10.1.ipa",
+          "size": 12091088,
           "minOSVersion": "16.0"
         }
       ],
