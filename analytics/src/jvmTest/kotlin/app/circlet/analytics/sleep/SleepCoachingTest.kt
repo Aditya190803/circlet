@@ -30,7 +30,7 @@ class SleepCoachingTest {
             dayStrain = 10.5,
             napCreditSec = 1800.0,
         )
-        assertEquals(28800.0 + 1800.0 + 1.7 / (1 + Math.exp(6.5 / 3.5)) * 3600.0 - 1800.0, m.value!!.needSec, 1e-6)
+        assertEquals(28800.0 + 3600.0 + 1.7 / (1 + Math.exp(6.5 / 3.5)) * 3600.0 - 1800.0, m.value!!.needSec, 1e-6)
     }
 
     @Test

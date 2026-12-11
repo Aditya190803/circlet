@@ -80,11 +80,11 @@ class RecoveryDayTest {
     }
 
     @Test
-    fun theScaleIsCentredOnTheTypicalScoreAndGreenAtTheSpread() {
-        val history = List(30) { if (it % 2 == 0) 0.4 else -0.4 }
-        assertEquals(recoveryTypicalScore, personalRecoveryScore(0.0, history), 1e-9)
-        val sigma = maxOf(readinessCalibrationSigmaFloor, 0.4 * 1.4826)
-        assertEquals(67.0, personalRecoveryScore(recoveryGreenSpread * sigma, history), 1e-9)
+    fun theScaleIsLinearAroundTheTypicalScoreAndHeldInsideOneToNinetyNine() {
+        assertEquals(recoveryTypicalScore, recoveryScore(0.0), 1e-9)
+        assertEquals(recoveryTypicalScore + recoveryPointsPerZ, recoveryScore(1.0), 1e-9)
+        assertEquals(99.0, recoveryScore(5.0), 1e-9)
+        assertEquals(1.0, recoveryScore(-5.0), 1e-9)
     }
 
     @Test

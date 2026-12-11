@@ -57,7 +57,7 @@ fun sleepNeed(
     napCreditSec: Double,
 ): OsMetric<NeedSeconds> {
     val strainBonusSec = strainSleepBonus(dayStrain)
-    val adjusted = (baselineNeedSec + debtSleepTerm(sleepDebtSec) + strainBonusSec - napCreditSec)
+    val adjusted = (baselineNeedSec + sleepDebtSec + strainBonusSec - napCreditSec)
         .coerceIn(6 * 3600.0, 11 * 3600.0)
     return OsMetric(
         value = NeedSeconds(adjusted),

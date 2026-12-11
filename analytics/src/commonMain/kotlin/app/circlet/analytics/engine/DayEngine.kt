@@ -50,8 +50,10 @@ import kotlinx.datetime.toLocalDateTime
  * Bump when stored days need recomputing. Version 9 repairs phone-step timestamp reversals.
  * Version 11 scores skin temperature from the warm half of every night, on both strap families.
  * Version 13 records the sleep target breakdown and calculates the rolling sleep debt.
+ * Version 14 carries half the sleep debt balance into the need and scores personal stress.
+ * Version 15 scores recovery, sleep debt and sleep performance on fits to a WHOOP export.
  */
-const val CIRCLET_ALGORITHM_VERSION: Int = 14
+const val CIRCLET_ALGORITHM_VERSION: Int = 15
 
 /** The [InsightEngine] the app passes to storage. The maths live in [CircletInsight]. */
 fun circletInsightEngine(): InsightEngine = CircletInsight()

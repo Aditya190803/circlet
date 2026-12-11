@@ -153,12 +153,13 @@ data class CombinedReadinessZ(
 fun combineReadinessZ(
     used: List<ReadinessComponentZ>,
     autonomicWeight: Double = readinessAutonomicWeight,
+    pooledLabels: Set<String> = readinessAutonomicLabels,
 ): CombinedReadinessZ {
-    val nAuto = used.count { it.label in readinessAutonomicLabels }
+    val nAuto = used.count { it.label in pooledLabels }
     var weightSum = if (nAuto > 0) autonomicWeight else 0.0
     val raw = LinkedHashMap<String, Double>()
     for (u in used) {
-        val auto = u.label in readinessAutonomicLabels
+        val auto = u.label in pooledLabels
         if (!auto) weightSum += u.weight
         raw[u.label] = (if (auto) autonomicWeight / nAuto else u.weight) * u.orientedZ
     }
@@ -216,6 +217,7 @@ fun readinessComposite(
     minInputs: Int = readinessCompositeMinInputs,
     minWeightSum: Double = readinessCompositeMinWeight,
     compositeZHistory: List<Double> = emptyList(),
+    pooledLabels: Set<String> = readinessAutonomicLabels,
 ): OsMetric<Readiness> {
     val used = ArrayList<String>()
     val parts = ArrayList<ReadinessComponentZ>()
@@ -259,9 +261,9 @@ fun readinessComposite(
     }
     var autonomicWeight = 0.0
     for (inp in inputs) {
-        if (inp.label in readinessAutonomicLabels) autonomicWeight += inp.weight
+        if (inp.label in pooledLabels) autonomicWeight += inp.weight
     }
-    val combined = combineReadinessZ(parts, autonomicWeight)
+    val combined = combineReadinessZ(parts, autonomicWeight, pooledLabels)
     val weightSum = combined.weightSum
     val suffix = if (refusals.isEmpty()) "" else " Refused: ${refusals.joinToString("; ")}."
     if (used.size < minInputs || weightSum < minWeightSum) {

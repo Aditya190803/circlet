@@ -252,7 +252,7 @@ class DayEngineTest {
             importedNight(date.minus(ago, DateTimeUnit.DAY), 50 + ago, 40.0 + ago, 48 + (ago % 5), 14.0 + ago * 0.1, 70 + ago)
         }
         val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
-        assertEquals(14, engine.algorithmVersion)
+        assertEquals(15, engine.algorithmVersion)
         val summary = engine.computeDay(input(date, daySamples(date, 0, includeRun = false), now, history))
         assertEquals(CalibrationStatus.READY, summary.recovery.calibration)
         assertNotNull(summary.recovery.score.value)
