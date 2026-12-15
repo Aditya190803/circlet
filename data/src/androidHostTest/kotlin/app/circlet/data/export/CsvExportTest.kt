@@ -81,6 +81,18 @@ class CsvExportTest {
     }
 
     @Test
+    fun `heart rate minutes keep their wall-clock time on daylight saving days`() {
+        val london = TimeZone.of("Europe/London")
+        val springForward = LocalDate(2026, 3, 29)
+        val fallBack = LocalDate(2026, 10, 25)
+        fun dayWith(date: LocalDate) = emptyDay(date, AbsentReason.NOT_WORN)
+            .copy(heartRateByMinute = List(1440) { if (it == 0 || it == 3 * 60) 60 else null })
+        fun rows(date: LocalDate) = heartRateCsv(listOf(dayWith(date)), date, london).trimEnd().split("\r\n").drop(1)
+        assertEquals(listOf("2026-03-29T00:00:00Z,60", "2026-03-29T03:00:00+01:00,60"), rows(springForward))
+        assertEquals(listOf("2026-10-25T00:00:00+01:00,60", "2026-10-25T03:00:00Z,60"), rows(fallBack))
+    }
+
+    @Test
     fun `the zip holds the three files`() {
         val bytes = csvZip(listOf(emptyDay(date, AbsentReason.NOT_WORN)), date, zone)
         val names = mutableListOf<String>()

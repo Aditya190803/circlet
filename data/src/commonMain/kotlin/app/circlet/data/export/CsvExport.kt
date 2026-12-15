@@ -7,15 +7,16 @@ import app.circlet.core.MetricKind
 import app.circlet.core.fixedDecimal
 import app.circlet.core.reading
 import kotlin.math.abs
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.offsetIn
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
 private const val HEART_RATE_DAYS = 30L
@@ -104,9 +105,12 @@ internal fun heartRateCsv(days: List<DaySummary>, today: LocalDate, zone: TimeZo
     val rows = days.filter { it.date >= first && it.date <= today }
         .sortedBy { it.date }
         .flatMap { day ->
-            val midnight = day.date.atStartOfDayIn(zone)
+            // Index is the local wall-clock minute, not minutes since midnight, which differ on DST days.
             day.heartRateByMinute.mapIndexedNotNull { index, bpm ->
-                bpm?.let { listOf((midnight + index.minutes).local(zone), it.toString()) }
+                bpm?.let {
+                    val at = LocalDateTime(day.date, LocalTime(index / 60, index % 60)).toInstant(zone)
+                    listOf(at.local(zone), it.toString())
+                }
             }
         }
     return csv(listOf("minute", "bpm"), rows)
