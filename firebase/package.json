@@ -2,11 +2,11 @@
   "private": true,
   "scripts": {
     "test": "node run-tests.cjs",
-    "deploy": "npx --yes firebase-tools@15.38.1 deploy --only database"
+    "deploy": "npx --yes firebase-tools@15.40.0 deploy --only database"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
-    "firebase": "13.4.0"
+    "firebase": "13.5.1"
   },
   "overrides": {
     "@firebase/firestore": {
