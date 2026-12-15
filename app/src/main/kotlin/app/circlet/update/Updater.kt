@@ -108,13 +108,14 @@ class Updater private constructor(private val context: Context) {
         }
         job = scope.launch {
             _state.value = State.Downloading(release, null)
-            _state.value = try {
+            // commit() sets Installing before it hands the session over, and the installer's verdict can
+            // arrive before commit() returns, so success must not set the state again.
+            try {
                 commit(release)
-                State.Installing(release)
             } catch (failed: UpdateFailure) {
-                State.Failed(failed.message.orEmpty(), release)
+                _state.value = State.Failed(failed.message.orEmpty(), release)
             } catch (failed: IOException) {
-                State.Failed("The download stopped. Try again on a steadier connection.", release)
+                _state.value = State.Failed("The download stopped. Try again on a steadier connection.", release)
             }
         }
     }
