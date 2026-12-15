@@ -11,7 +11,7 @@ before(async () => {
 });
 after(async () => { await env?.cleanup(); });
 const row = () => ({ deleted: false, data: 'compressed-record', updatedAt: serverTimestamp() });
-const databaseSource = fs.readFileSync('../data/src/main/kotlin/app/circlet/data/db/CircletDatabase.kt', 'utf8');
+const databaseSource = fs.readFileSync('../data/src/commonMain/kotlin/app/circlet/data/db/CircletDatabase.kt', 'utf8');
 const currentSchema = Number(databaseSource.match(/const val VERSION\s*=\s*(\d+)/)[1]);
 
 test('the app schema and the previous published schema can upload atomically', async () => {
