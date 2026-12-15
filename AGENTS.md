@@ -34,9 +34,10 @@ the request into `docs/HANDOFF.md` under your task heading instead of editing it
 
 ## Fixed toolchain (do not change versions)
 
-- Gradle 8.10.2 (wrapper), AGP 8.7.3, Kotlin 2.0.21, KSP 2.0.21-1.0.28, JVM target 17
-- compileSdk 35, targetSdk 35, minSdk 31, applicationId and namespace root `app.circlet`
-- Compose BOM 2024.12.01, Room 2.6.1, kotlinx-coroutines 1.9.0, WorkManager 2.9.1, JUnit 4.13.2
+- Gradle 9.9.3 (wrapper), AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, JVM target 17
+- compileSdk 37, targetSdk 35, minSdk 31, applicationId and namespace root `app.circlet`
+- Compose BOM 2026.12.00, Compose Multiplatform 1.13.0, Room 2.8.5, kotlinx-coroutines 1.11.0,
+  WorkManager 2.12.0, JUnit 4.13.2
 - Versions live in `gradle/libs.versions.toml`. Add a dependency only when the task needs it,
   and say so in your report. No Firebase SDK, no analytics SDKs, no network libraries.
 - The only network use is the optional backup to the user's own Firebase project
