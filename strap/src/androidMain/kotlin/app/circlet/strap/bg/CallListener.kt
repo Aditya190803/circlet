@@ -31,9 +31,15 @@ class CallListener : NotificationListenerService() {
         }
     }
     private var watchingPhoneState = false
+    private var watchingMode = false
 
     override fun onListenerConnected() {
-        audio()?.addOnModeChangedListener(mainExecutor, modeChanged)
+        // AudioManager throws when a listener is added twice or removed when it is not registered,
+        // and onDestroy follows onListenerDisconnected when notification access is revoked.
+        if (!watchingMode) {
+            audio()?.addOnModeChangedListener(mainExecutor, modeChanged)
+            watchingMode = true
+        }
         if (!watchingPhoneState) {
             // PHONE_STATE is a protected system broadcast and is exempt from receiver export flags.
             registerReceiver(phoneStateChanged, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
@@ -43,7 +49,10 @@ class CallListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        audio()?.removeOnModeChangedListener(modeChanged)
+        if (watchingMode) {
+            audio()?.removeOnModeChangedListener(modeChanged)
+            watchingMode = false
+        }
         if (watchingPhoneState) {
             unregisterReceiver(phoneStateChanged)
             watchingPhoneState = false
