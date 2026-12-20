@@ -42,10 +42,7 @@ import app.circlet.ui.design.Space
 import app.circlet.ui.design.TileRow
 import app.circlet.ui.design.body
 import app.circlet.ui.design.hoursMinutes
-import app.circlet.ui.design.label
-import app.circlet.ui.design.minutesWords
 import app.circlet.ui.design.words
-import app.circlet.ui.workout.TimeStepper
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
@@ -82,9 +79,12 @@ class SleepEditor {
     var removing by mutableStateOf(false)
 }
 
-/** The sheets [editor] opens: edit or add the night, remove it, or bring back the detected one. */
+/**
+ * The sheets [editor] opens: edit or add the night, remove it, or bring back the detected one.
+ * [previous] is the day before, whose evening heart rate the night's timeline draws.
+ */
 @Composable
-fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate) {
+fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate, previous: DaySummary? = null) {
     val edit = rememberSleepEdit(date)
     val save = rememberSleepEditSaver(date)
     val format = LocalTimeFormat.current
@@ -93,17 +93,20 @@ fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate) {
     if (editor.editing) {
         val now = remember { Clock.System.now() }
         val initial = remember { suggestedSleepWindow(date, format.zone, now, sleep) }
-        var bed by remember { mutableStateOf(initial.first) }
-        var wake by remember { mutableStateOf(initial.second) }
+        var window by remember { mutableStateOf(initial) }
+        val span = remember { nightSpan(date, format.zone, now, initial) }
+        val heartRate = remember(span, format.zone, previous, day) { heartRateAcross(span, format.zone, listOfNotNull(previous, day)) }
+        val (bed, wake) = window
         val problem = rejectedSleepWindow(bed, wake, now)
         Sheet(title = if (sleep != null) "Edit sleep" else "Add sleep", onDismiss = { editor.editing = false }) {
-            TimeStepper("Bed", bed, null, format) { bed = it }
+            Text(
+                "Drag the handles to when you fell asleep and woke up. The line behind them is your heart rate.",
+                style = body(13.sp, Palette.Dim),
+            )
             Spacer(Modifier.height(Space.md))
-            TimeStepper("Wake", wake, bed, format) { wake = it }
-            Spacer(Modifier.height(Space.md))
-            if (problem == null) {
-                Text("In bed  ${minutesWords((wake - bed).inWholeMinutes)}", style = label(12.sp, Palette.Dim))
-            } else {
+            WindowTimeline(span, window, heartRate, Palette.Sleep, "FELL ASLEEP", "WOKE UP") { window = it }
+            if (problem != null) {
+                Spacer(Modifier.height(Space.sm))
                 Text(problem, style = body(14.sp, Palette.Warn))
             }
             Spacer(Modifier.height(Space.md))
@@ -162,6 +165,7 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
     val save = rememberSleepEditSaver(date)
     val rows = napRows(day.naps, edit)
     var adding by remember(date) { mutableStateOf(false) }
+    var changing by remember(date) { mutableStateOf<AddedNap?>(null) }
     Card("Naps") {
         if (rows.isEmpty) Text("No naps on this day.", style = body(13.sp, Palette.Faint))
         var shown = 0
@@ -175,7 +179,9 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
         rows.added.forEach { nap ->
             if (shown++ > 0) Divider()
             NapRow(
-                content = { TileRow((nap.end - nap.start).hoursMinutes(), Palette.Sleep, "Nap", "${format.time(nap.start)} · added") },
+                content = {
+                    TileRow((nap.end - nap.start).hoursMinutes(), Palette.Sleep, "Nap", "${format.time(nap.start)} · added") { changing = nap }
+                },
                 action = "Remove",
             ) { save(edit.withoutAddedNap(nap)) }
         }
@@ -193,46 +199,52 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
         Spacer(Modifier.height(Space.sm))
         SecondaryButton("Add nap", glyph = Glyph.Plus) { adding = true }
     }
+    val night = day.sleep.value?.let { it.start to it.end }
     if (adding) {
-        AddNapSheet(date, edit, day.sleep.value?.let { it.start to it.end }, onDismiss = { adding = false }) { nap ->
+        NapSheet(date, day, edit, night, null, onDismiss = { adding = false }) { nap ->
             adding = false
             save(edit.withAddedNap(nap))
         }
     }
+    changing?.let { old ->
+        NapSheet(date, day, edit.withoutAddedNap(old), night, old, onDismiss = { changing = null }) { nap ->
+            changing = null
+            save(edit.withoutAddedNap(old).withAddedNap(nap))
+        }
+    }
 }
 
-/** Start and end steppers for a nap the strap did not find. */
+/** A nap the strap did not find, set on a timeline: a new one, or [old] to change. */
 @Composable
-private fun AddNapSheet(
+private fun NapSheet(
     date: LocalDate,
+    day: DaySummary,
     edit: SleepEdit?,
     night: Pair<Instant, Instant>?,
+    old: AddedNap?,
     onDismiss: () -> Unit,
     onSave: (AddedNap) -> Unit,
 ) {
     val format = LocalTimeFormat.current
     val now = remember { Clock.System.now() }
-    val initial = remember { suggestedNapWindow(date, format.zone, now) }
-    var start by remember { mutableStateOf(initial.first) }
-    var end by remember { mutableStateOf(initial.second) }
-    val problem = rejectedNap(start, end, now, edit?.addedNaps.orEmpty(), night)
-    Sheet(title = "Add nap", onDismiss = onDismiss) {
+    val initial = remember { old?.let { it.start to it.end } ?: suggestedNapWindow(date, format.zone, now) }
+    var window by remember { mutableStateOf(initial) }
+    val span = remember { napSpan(date, format.zone, now, initial) }
+    val heartRate = remember(span, format.zone, day) { heartRateAcross(span, format.zone, listOf(day)) }
+    val problem = rejectedNap(window.first, window.second, now, edit?.addedNaps.orEmpty(), night)
+    Sheet(title = if (old == null) "Add nap" else "Edit nap", onDismiss = onDismiss) {
         Text(
             "For a nap the strap did not pick up. It counts toward your sleep and lowers tonight’s target.",
             style = body(13.sp, Palette.Dim),
         )
         Spacer(Modifier.height(Space.md))
-        TimeStepper("Fell asleep", start, null, format) { start = it }
-        Spacer(Modifier.height(Space.md))
-        TimeStepper("Woke up", end, start, format) { end = it }
-        Spacer(Modifier.height(Space.md))
-        if (problem == null) {
-            Text("Nap  ${minutesWords((end - start).inWholeMinutes)}", style = label(12.sp, Palette.Dim))
-        } else {
+        WindowTimeline(span, window, heartRate, Palette.Sleep, "FELL ASLEEP", "WOKE UP") { window = it }
+        if (problem != null) {
+            Spacer(Modifier.height(Space.sm))
             Text(problem, style = body(14.sp, Palette.Warn))
         }
         Spacer(Modifier.height(Space.md))
-        PrimaryButton("Save nap", enabled = problem == null) { onSave(AddedNap(start, end)) }
+        PrimaryButton(if (old == null) "Save nap" else "Save", enabled = problem == null) { onSave(AddedNap(window.first, window.second)) }
     }
 }
 
