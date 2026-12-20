@@ -1,0 +1,45 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+not found: ('Nap',) on screen: []
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+dump failed: 
+no previous-day control
+shot 02-naps-none-found
