@@ -244,7 +244,39 @@ def month_bars():
         shot("11-trend-month-tapped")
 
 
+def editor():
+    if not open_day_with_nap():
+        shot("e0-no-nap-day")
+        return
+    tap(find("Edit sleep"))
+    time.sleep(2)
+    shot("e1-edit-sleep-sheet")
+    track = find("FELL ASLEEP", exact=False)
+    if track and track[3] - track[1] > dp(100):
+        y = (track[1] + track[3]) // 2
+        sh("input", "tap", str(track[0] + int((track[2] - track[0]) * 0.72)), str(y))
+        time.sleep(1.2)
+        shot("e2-edit-sleep-moved")
+    go_back()
+    time.sleep(1)
+    scroll_to("NAPS", top=0.1, bottom=0.45)
+    add = scroll_to("ADD NAP", top=0.2, bottom=0.85)
+    tap(add)
+    time.sleep(2)
+    shot("e3-add-nap-sheet")
+    track = find("FELL ASLEEP", exact=False)
+    if track and track[3] - track[1] > dp(100):
+        y = (track[1] + track[3]) // 2
+        x0 = track[0] + int((track[2] - track[0]) * 0.47)
+        sh("input", "swipe", str(x0), str(y), str(x0 - dp(60)), str(y), "700")
+        time.sleep(1.2)
+        shot("e4-add-nap-dragged")
+
+
 use_demo_backend()
+if os.environ.get("ONLY_EDITOR") == "1":
+    step("editor", editor)
+    sys.exit(0)
 step("naps", naps)
 if os.environ.get("ONLY_NAPS") != "1":
     step("sleep_bars", sleep_bars)
