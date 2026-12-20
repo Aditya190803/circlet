@@ -112,7 +112,7 @@ private fun ProblemNote(problem: String?) {
         exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
     ) {
         Text(
-            last[0].orEmpty(),
+            (problem ?: last[0]).orEmpty(),
             style = body(14.sp, Palette.Warn),
             modifier = Modifier
                 .padding(top = Space.sm)

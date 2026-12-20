@@ -68,6 +68,15 @@ internal fun snapped(at: Instant, snap: Duration = SNAP): Instant {
     return Instant.fromEpochSeconds((at.epochSeconds.toDouble() / step).roundToLong() * step)
 }
 
+/**
+ * Whether [handle], moved to [at] from [window], sits on the furthest [moveHandle] lets it go:
+ * the edge of the span or now on one side, the shortest window from the other handle on the other.
+ */
+internal fun touchesLimit(span: EditSpan, window: Pair<Instant, Instant>, handle: Handle, at: Instant): Boolean = when (handle) {
+    Handle.START -> at <= span.start || at >= maxOf(span.start, minOf(window.second, span.latest) - SHORTEST)
+    Handle.END -> at >= span.latest || at <= minOf(window.first + SHORTEST, span.latest)
+}
+
 /** The handle nearer to a touch at [fraction] of the span; between them, the nearer edge still wins. */
 internal fun nearerHandle(span: EditSpan, window: Pair<Instant, Instant>, fraction: Float): Handle {
     val toStart = kotlin.math.abs(fraction - span.fraction(window.first))

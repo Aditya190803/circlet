@@ -60,6 +60,24 @@ class EditSpanTest {
     }
 
     @Test
+    fun aHandleTouchesItsLimitAtTheEdgeAndPastIt() {
+        val window = at("2026-06-15T14:00:00Z") to at("2026-06-15T14:30:00Z")
+        val span = napSpan(date, zone, now, window)
+        fun startAt(to: Instant) = moveHandle(span, window, Handle.START, to).first
+        assertEquals(false, touchesLimit(span, window, Handle.START, startAt(span.start + 5.minutes)))
+        assertEquals(true, touchesLimit(span, window, Handle.START, startAt(window.second)))
+        assertEquals(true, touchesLimit(span, window, Handle.START, startAt(span.start)))
+        assertEquals(true, touchesLimit(span, window, Handle.START, startAt(span.reach(-0.01f))))
+        assertEquals(true, touchesLimit(span, window, Handle.START, startAt(span.start - 1.minutes)))
+        fun endAt(to: Instant) = moveHandle(span, window, Handle.END, to).second
+        assertEquals(true, touchesLimit(span, window, Handle.END, endAt(now + 2.minutes)))
+        assertEquals(false, touchesLimit(span, window, Handle.END, endAt(now - 5.minutes)))
+        assertEquals(true, touchesLimit(span, window, Handle.END, endAt(window.first)))
+        assertEquals(false, touchesLimit(span, window, Handle.END, endAt(window.first + 15.minutes)))
+        assertEquals(true, touchesLimit(span, window, Handle.END, endAt(span.start)))
+    }
+
+    @Test
     fun theNearerHandleTakesATouch() {
         val span = EditSpan(at("2026-06-15T00:00:00Z"), at("2026-06-15T10:00:00Z"), at("2026-06-15T10:00:00Z"))
         val window = at("2026-06-15T02:00:00Z") to at("2026-06-15T08:00:00Z")

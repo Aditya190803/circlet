@@ -69,7 +69,8 @@ private val TrackHeight = 150.dp
  * its end lit between two handles. Drag a handle, or tap where it should go, to move it to the
  * nearest five minutes; the buttons under the track move the last handle touched by one minute.
  * A held handle grows and follows the finger; a tap or a button glides it. Each step ticks, a step
- * onto the hour ticks firmer, and reaching a limit (the span, now, the shortest window) buzzes once.
+ * onto the hour ticks firmer, and arriving at a limit (the span, now, the shortest window) buzzes once
+ * until the handle leaves it.
  * [startLabel] and [endLabel] name the two ends, such as FELL ASLEEP and WOKE UP.
  */
 @Composable
@@ -93,7 +94,7 @@ internal fun WindowTimeline(
     fun move(handle: Handle, to: Instant, snap: Duration = SNAP, tick: Boolean = true) {
         val next = moveHandle(span, current, handle, to, snap)
         val moved = if (handle == Handle.START) next.first else next.second
-        val limited = moved != snapped(to, snap)
+        val limited = touchesLimit(span, current, handle, moved)
         if (limited && !pinned) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         pinned = limited
         if (next != current) {
