@@ -80,6 +80,9 @@ fun dateTitle(date: LocalDate, today: LocalDate): String = when (date) {
 
 fun LocalDate.narrowDay(): String = dayOfWeek.displayName(DayNameStyle.NARROW, defaultLocale())
 
+/** A day as a chart readout names it, such as "Mon 14 Dec". */
+fun LocalDate.barDay(): String = DatePattern("EEE d MMM", defaultLocale()).format(this)
+
 /** The plain sentence shown where a value would be. */
 fun AbsentReason.words(): String = when (this) {
     AbsentReason.NOT_WORN -> "Strap was off your wrist"

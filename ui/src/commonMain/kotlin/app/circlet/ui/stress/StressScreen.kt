@@ -125,6 +125,7 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
                             captions = s.week.map { day ->
                                 day.stress.score.value?.let(::stressOnThree) ?: "-"
                             },
+                            dates = s.week.map { it.date },
                         )
                     }
                 }

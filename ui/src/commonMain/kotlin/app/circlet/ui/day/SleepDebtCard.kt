@@ -79,6 +79,7 @@ internal fun SleepDebtCard(state: DayUiState, day: DaySummary) {
                 captions = changes.map { changeAmount ->
                     if (changeAmount == null) "" else signedMinutes(changeAmount)
                 },
+                dates = week.map { it.first },
             )
         }
     }
