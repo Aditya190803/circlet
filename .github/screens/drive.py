@@ -70,6 +70,9 @@ def centre(b):
 
 
 def tap(b):
+    if b is None:
+        log("tap: nothing to tap")
+        return
     x, y = centre(b)
     sh("input", "tap", str(x), str(y))
     time.sleep(1.5)
@@ -132,8 +135,8 @@ def launch():
     sh("am", "start", "-n", PKG + "/app.circlet.MainActivity", "--es", "scenario", "PAIRED")
     time.sleep(14)
     # First launch offers cloud backup and other prompts; step past each one.
-    for _ in range(4):
-        prompt = find("NOT NOW", "SKIP", "LATER", "Not now", "Skip")
+    for _ in range(6):
+        prompt = find("Wait", "NOT NOW", "SKIP", "LATER", "Not now", "Skip")
         if not prompt:
             break
         log("dismissing a prompt")
