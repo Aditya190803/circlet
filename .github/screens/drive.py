@@ -88,7 +88,7 @@ def scroll_to(*texts, exact=True, top=0.18, bottom=0.62, tries=16):
             time.sleep(1.0)
             continue
         swipe_up()
-    log("not found:", texts)
+    log("not found:", texts, "on screen:", [t for t, _ in nodes() if t != "|"][:40])
     return find(*texts, exact=exact)
 
 
@@ -123,6 +123,14 @@ def launch():
     sh("am", "force-stop", PKG)
     sh("am", "start", "-n", PKG + "/app.circlet.MainActivity", "--es", "scenario", "PAIRED")
     time.sleep(8)
+    # First launch offers cloud backup and other prompts; step past each one.
+    for _ in range(4):
+        prompt = find("NOT NOW", "SKIP", "LATER", "Not now", "Skip")
+        if not prompt:
+            break
+        log("dismissing a prompt")
+        tap(prompt)
+        time.sleep(2)
 
 
 def open_sleep():
