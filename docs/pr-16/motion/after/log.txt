@@ -1,0 +1,18 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+not found: ('REJECT',) on screen: ['|Back', 'TODAY|', '|Edit sleep', '90|', ' %|', '13.8|', ' rpm|', 'NAPS|', 'No naps on this day.|', 'ADD NAP|', 'Weekly Trends|', 'SLEEP PERFORMANCE|', 'Tap, or hold and drag, to read|', '101%|', 'M|', '98%|', 'T|', '100%|', 'W|', '91%|', 'T|', '88%|', 'F|', '93%|', 'S|', '101%|', 'S|', 'HOURS OF SLEEP|', 'Tap, or hold and drag, to read|', '7:59|', 'M|', '7:33|', 'T|', '7:44|', 'W|', '7:04|', 'T|', '7:01|', 'F|', '7:23|']
+not found: ('REJECT',) on screen: ['|Back', 'YESTERDAY|', '|Edit sleep', '90|', ' %|', '14.4|', ' rpm|', 'NAPS|', 'No naps on this day.|', 'ADD NAP|', 'Weekly Trends|', 'SLEEP PERFORMANCE|', 'Tap, or hold and drag, to read|', '96%|', 'S|', '101%|', 'M|', '98%|', 'T|', '100%|', 'W|', '91%|', 'T|', '88%|', 'F|', '93%|', 'S|', 'HOURS OF SLEEP|', 'Tap, or hold and drag, to read|', '7:27|', 'S|', '7:59|', 'M|', '7:33|', 'T|', '7:44|', 'W|', '7:04|', 'T|', '7:01|']
+not found: ('REJECT',) on screen: ['|Back', 'FRI, DEC 18|', '|Edit sleep', '89|', ' %|', '15.1|', ' rpm|', 'NAPS|', 'No naps on this day.|', 'ADD NAP|', 'Weekly Trends|', 'SLEEP PERFORMANCE|', 'Tap, or hold and drag, to read|', '104%|', 'S|', '96%|', 'S|', '101%|', 'M|', '98%|', 'T|', '100%|', 'W|', '91%|', 'T|', '88%|', 'F|', 'HOURS OF SLEEP|', 'Tap, or hold and drag, to read|', '8:00|', 'S|', '7:27|', 'S|', '7:59|', 'M|', '7:33|', 'T|', '7:44|', 'W|', '7:04|']
+nap found 3 days back
+shot m1-handle-held
+recorded timeline
+shot m2-nap-too-long
+recorded nap-problem
+shot m3-nap-fixed
+shot m4-bar-held
+recorded bars
