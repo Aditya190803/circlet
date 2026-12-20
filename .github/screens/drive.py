@@ -30,11 +30,19 @@ def dp(v):
     return int(v * DENSITY)
 
 
+DUMPS = [0]
+
+
 def dump():
     for _ in range(5):
+        sh("rm", "-f", "/sdcard/ui.xml")
         r = sh("uiautomator", "dump", "/sdcard/ui.xml")
         x = subprocess.run(["adb", "exec-out", "cat", "/sdcard/ui.xml"], capture_output=True, text=True).stdout
-        if x.strip().startswith("<?xml"):
+        if x.strip().startswith("<?xml") and "text=" in x:
+            DUMPS[0] += 1
+            if DUMPS[0] <= 6:
+                with open(os.path.join(OUT, "dump-%d.xml" % DUMPS[0]), "w") as f:
+                    f.write(x)
             return ET.fromstring(x)
         log("dump failed:", r.strip()[:200])
         time.sleep(1.5)
@@ -122,7 +130,7 @@ def use_demo_backend():
 def launch():
     sh("am", "force-stop", PKG)
     sh("am", "start", "-n", PKG + "/app.circlet.MainActivity", "--es", "scenario", "PAIRED")
-    time.sleep(8)
+    time.sleep(14)
     # First launch offers cloud backup and other prompts; step past each one.
     for _ in range(4):
         prompt = find("NOT NOW", "SKIP", "LATER", "Not now", "Skip")
