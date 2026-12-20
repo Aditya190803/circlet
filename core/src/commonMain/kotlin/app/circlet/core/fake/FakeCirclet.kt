@@ -35,7 +35,7 @@ import app.circlet.core.Profile
 import app.circlet.core.ProfileRepository
 import app.circlet.core.reading
 import app.circlet.core.rejectedActivityWindow
-import app.circlet.core.rejectedSleepWindow
+import app.circlet.core.rejectedSleepEdit
 import app.circlet.core.RecordKind
 import app.circlet.core.ScheduledAlarm
 import app.circlet.core.SettingsRepository
@@ -232,11 +232,8 @@ class FakeCirclet(
     override fun observeSleepEdit(date: LocalDate): Flow<SleepEdit?> = sleepEdits.map { it[date] }
 
     override suspend fun saveSleepEdit(date: LocalDate, edit: SleepEdit?): Outcome<Unit> {
-        val window = edit?.window
-        if (window != null) {
-            val rejected = rejectedSleepWindow(window.first, window.second, time.now())
-            if (rejected != null) return Outcome.Err(CoreError.Invalid(rejected))
-        }
+        val rejected = edit?.let { rejectedSleepEdit(it, time.now()) }
+        if (rejected != null) return Outcome.Err(CoreError.Invalid(rejected))
         sleepEdits.update { if (edit == null || edit.isEmpty) it - date else it + (date to edit) }
         return Outcome.Ok(Unit)
     }

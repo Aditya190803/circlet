@@ -147,7 +147,7 @@ interface MetricsRepository {
 
     /**
      * Stores [edit] for [date] and scores the night again. A null or empty edit restores the detected night.
-     * Fails with [CoreError.Invalid] when the window is not usable (see [rejectedSleepWindow]).
+     * Fails with [CoreError.Invalid] when the window or an added nap is not usable (see [rejectedSleepEdit]).
      */
     suspend fun saveSleepEdit(date: LocalDate, edit: SleepEdit?): Outcome<Unit>
 }

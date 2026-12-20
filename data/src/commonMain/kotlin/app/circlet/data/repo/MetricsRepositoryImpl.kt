@@ -16,7 +16,7 @@ import app.circlet.core.SleepEdit
 import app.circlet.core.TrendPoint
 import app.circlet.core.TrendRange
 import app.circlet.core.WeeklyRecap
-import app.circlet.core.rejectedSleepWindow
+import app.circlet.core.rejectedSleepEdit
 import app.circlet.data.codec.ProfileCodec
 import app.circlet.data.codec.SpotCodec
 import app.circlet.data.codec.defaultProfile
@@ -110,11 +110,9 @@ internal class MetricsRepositoryImpl(
         store.database.sleepEdits().observe(date.toString()).map { it?.toEdit() }.distinctUntilChanged()
 
     override suspend fun saveSleepEdit(date: LocalDate, edit: SleepEdit?): Outcome<Unit> {
+        val rejected = edit?.let { rejectedSleepEdit(it, store.time.now()) }
+        if (rejected != null) return Outcome.Err(CoreError.Invalid(rejected))
         val window = edit?.window
-        if (window != null) {
-            val rejected = rejectedSleepWindow(window.first, window.second, store.time.now())
-            if (rejected != null) return Outcome.Err(CoreError.Invalid(rejected))
-        }
         return storage {
             val zone = store.time.zone()
             val iso = date.toString()

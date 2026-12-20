@@ -60,6 +60,8 @@ internal expect fun circletMigration(startVersion: Int, endVersion: Int, stateme
  * Migrations between published schemas.
  * Version 2 adds the skin-temperature count column on samples.
  * Version 3 adds the sleep_edits table for user sleep window overrides.
+ * Version 4 adds the strap generation and band state to samples and keys raw records by archive.
+ * Version 5 adds naps the user logged by hand to sleep_edits.
  * [missingSteps] fails the unit test until the chain from 1 is continuous.
  */
 internal object CircletMigrations {
@@ -94,7 +96,12 @@ internal object CircletMigrations {
         ),
     )
 
-    val ALL: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATION_4_5: Migration = circletMigration(
+        4, 5,
+        listOf("ALTER TABLE sleep_edits ADD COLUMN added_naps TEXT NOT NULL DEFAULT ''"),
+    )
+
+    val ALL: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
     fun missingSteps(from: Int = 1, to: Int = CircletDatabase.VERSION): List<Pair<Int, Int>> {
         val have = ALL.map { it.startVersion to it.endVersion }.toSet()

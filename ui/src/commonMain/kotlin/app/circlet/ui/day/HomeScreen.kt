@@ -514,7 +514,7 @@ private fun ActivitiesCard(
                 format.time(activity.start) + "\n" + format.time(activity.end), glyph = activity.sport.glyph(),
             ) { onOpenActivity(activity.id) }
         }
-        if (sleep == null && summary?.activities.isNullOrEmpty()) {
+        if (sleep == null && summary?.naps.isNullOrEmpty() && summary?.activities.isNullOrEmpty()) {
             GhostRow(Glyph.Bolt, "Nothing yet", "Sleep and activities appear here as the strap records them")
         }
         Spacer(Modifier.height(10.dp))

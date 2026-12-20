@@ -137,6 +137,7 @@ data class LiveWorkoutEntity(
 /**
  * User override of the main sleep window for [date]. [startEpoch]/[endEpoch] are epoch seconds.
  * [deleted] removes the main sleep for the date. [rejectedNaps] is a comma-separated list of nap start epochs.
+ * [addedNaps] is a comma-separated list of `start:end` epoch-second pairs for naps the user logged.
  */
 @Entity(tableName = "sleep_edits")
 data class SleepEditEntity(
@@ -145,6 +146,7 @@ data class SleepEditEntity(
     @ColumnInfo(name = "end_epoch") val endEpoch: Long?,
     val deleted: Boolean,
     @ColumnInfo(name = "rejected_naps") val rejectedNaps: String,
+    @ColumnInfo(name = "added_naps", defaultValue = "''") val addedNaps: String = "",
 )
 
 internal const val PROFILE_ROW = 1

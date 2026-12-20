@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import app.circlet.core.AbsentReason
+import app.circlet.core.AddedNap
 import app.circlet.core.CoreError
 import app.circlet.core.DayEngine
 import app.circlet.core.DayInput
@@ -80,6 +81,56 @@ class SleepEditStoreTest {
             assertTrue(CircletMigrations.missingSteps().isEmpty())
         } finally {
             db.close()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun migrationFourToFiveKeepsEditsAndGivesThemNoAddedNaps() {
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = Unit
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        val db = helper.writableDatabase
+        try {
+            CircletMigrations.MIGRATION_2_3.migrate(db)
+            db.execSQL("INSERT INTO sleep_edits VALUES ('2026-06-15', 100, 200, 0, '5,9')")
+            CircletMigrations.MIGRATION_4_5.migrate(db)
+            db.query("SELECT rejected_naps, added_naps FROM sleep_edits").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("5,9", it.getString(0))
+                assertEquals("", it.getString(1))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun addedNapsAreStoredInOrderAndReachTheEngine() = runBlocking {
+        val opened = open()
+        try {
+            val later = AddedNap(Instant.parse("2026-06-15T15:00:00Z"), Instant.parse("2026-06-15T15:20:00Z"))
+            val earlier = AddedNap(Instant.parse("2026-06-15T09:00:00Z"), Instant.parse("2026-06-15T09:45:00Z"))
+            assertTrue(opened.data.metrics.saveSleepEdit(date, SleepEdit(addedNaps = listOf(later, earlier))) is Outcome.Ok)
+            assertEquals(listOf(earlier, later), opened.data.metrics.observeSleepEdit(date).first()?.addedNaps)
+            assertEquals("1781514000:1781516700,1781535600:1781536800", opened.data.database.sleepEdits().get(date.toString())!!.addedNaps)
+
+            opened.data.recomputeNow()
+            assertEquals(listOf(earlier, later), opened.engine.seen.single { it.date == date }.sleepEdit?.addedNaps)
+
+            val overlapping = SleepEdit(addedNaps = listOf(earlier, earlier))
+            val refused = opened.data.metrics.saveSleepEdit(date, overlapping)
+            assertTrue(refused is Outcome.Err && refused.error is CoreError.Invalid)
+            val future = SleepEdit(addedNaps = listOf(AddedNap(time.now(), time.now() + 600.seconds)))
+            assertTrue(opened.data.metrics.saveSleepEdit(date, future) is Outcome.Err)
+        } finally {
+            opened.close()
         }
     }
 

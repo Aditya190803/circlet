@@ -104,7 +104,7 @@ class PureTest {
 
     @Test
     fun schemaVersionHasNoMissingMigrations() {
-        assertEquals(4, CircletDatabase.VERSION)
+        assertEquals(5, CircletDatabase.VERSION)
         assertTrue(CircletMigrations.missingSteps().isEmpty())
     }
 
