@@ -160,22 +160,32 @@ def scroll_top():
 
 
 def open_day_with_nap():
-    # The demo has a nap every fifth day. Step back from today on the home screen until its
-    # activities list one, then open the sleep screen from that nap.
-    launch()
-    for _ in range(7):
-        nap = scroll_to("Nap", top=0.12, bottom=0.88, tries=8)
-        if nap:
-            tap(nap)
-            time.sleep(2)
-            return True
-        scroll_top()
-        prev = find("Previous day")
-        if not prev:
-            log("no previous-day control")
-            return False
-        tap(prev)
+    # The demo has a nap every fifth day. Home never goes idle long enough for a UI dump, so pick
+    # each recent day on the Trends calendar (which returns to Home on that day), then open the
+    # sleep screen from Home's sleep dial by its place on screen.
+    today = int(sh("date", "+%d").strip())
+    for back in range(8):
+        day = today - back
+        if day < 1:
+            break
+        launch()
+        tap(find("Trends"))
         time.sleep(2)
+        cell = None
+        for t, bounds in nodes():
+            if t == "%d|" % day and bounds[1] > H * 0.15:
+                cell = bounds
+                break
+        if not cell:
+            log("no calendar cell for", day)
+            continue
+        tap(cell)
+        time.sleep(2.5)
+        sh("input", "tap", str(int(W * 0.167)), str(int(H * 0.19)))
+        time.sleep(2.5)
+        if scroll_to("REJECT", top=0.2, bottom=0.8, tries=10):
+            log("nap found", back, "days back")
+            return True
     return False
 
 
@@ -183,7 +193,6 @@ def naps():
     if not open_day_with_nap():
         shot("02-naps-none-found")
         return
-    shot("01-sleep-top")
     scroll_to("NAPS", top=0.1, bottom=0.45)
     shot("02-naps-before-reject")
     tap(find("REJECT"))
