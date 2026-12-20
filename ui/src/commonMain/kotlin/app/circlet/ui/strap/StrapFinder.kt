@@ -1,7 +1,6 @@
 package app.circlet.ui.strap
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +29,7 @@ import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.Sweep
 import app.circlet.ui.design.body
 import app.circlet.ui.design.label
+import app.circlet.ui.design.pressable
 import app.circlet.ui.design.title
 import app.circlet.ui.design.words
 import app.circlet.ui.state.PairingPhase
@@ -79,7 +79,7 @@ fun StrapFinder(
                 .heightIn(min = 56.dp)
                 .clip(Shapes.control)
                 .background(Palette.CardRaised)
-                .clickable(role = Role.Button, onClickLabel = "Pair ${item.name}") { onPair(item) }
+                .pressable(pressedScale = 0.98f, role = Role.Button, onClickLabel = "Pair ${item.name}") { onPair(item) }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

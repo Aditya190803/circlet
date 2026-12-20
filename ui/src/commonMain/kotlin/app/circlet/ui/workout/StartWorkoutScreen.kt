@@ -1,6 +1,5 @@
 package app.circlet.ui.workout
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import app.circlet.ui.design.Space
 import app.circlet.ui.design.TextEntry
 import app.circlet.ui.design.glyph
 import app.circlet.ui.design.label
+import app.circlet.ui.design.pressable
 import app.circlet.ui.state.containerViewModel
 
 @Composable
@@ -76,7 +76,7 @@ private fun SportRow(sport: Sport, onStart: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = Space.touch)
-            .clickable(role = Role.Button, onClickLabel = "Start $name", onClick = onStart),
+            .pressable(pressedScale = 0.985f, role = Role.Button, onClickLabel = "Start $name", onClick = onStart),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {

@@ -1,5 +1,14 @@
 package app.circlet.ui.day
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -9,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +27,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,25 +55,69 @@ import app.circlet.ui.design.Space
 import app.circlet.ui.design.TileRow
 import app.circlet.ui.design.body
 import app.circlet.ui.design.hoursMinutes
+import app.circlet.ui.design.springGentle
 import app.circlet.ui.design.words
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
-/** Saves a correction for [date] and tells the user when it is refused. */
+/** Saves a correction for [date]: a firm tick once it is stored, a refusal buzz and a message when it is not. */
 @Composable
 private fun rememberSleepEditSaver(date: LocalDate): (SleepEdit) -> Unit {
     val container = LocalAppContainer.current
     val messenger = LocalMessenger.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     return { edit ->
         scope.launch {
             when (val result = container.metrics.saveSleepEdit(date, edit)) {
-                is Outcome.Ok -> Unit
-                is Outcome.Err -> messenger.show(result.error.words())
+                is Outcome.Ok -> haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                is Outcome.Err -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    messenger.show(result.error.words())
+                }
             }
         }
+    }
+}
+
+/**
+ * Why the window cannot be saved. It slides open with a short shake and a refusal buzz when the
+ * window first goes wrong, and folds away when it is fixed.
+ */
+@Composable
+private fun ProblemNote(problem: String?) {
+    val haptics = LocalHapticFeedback.current
+    val shake = remember { Animatable(0f) }
+    val last = remember { arrayOfNulls<String>(1) }
+    if (problem != null) last[0] = problem
+    LaunchedEffect(problem != null) {
+        if (problem == null) return@LaunchedEffect
+        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        shake.animateTo(
+            0f,
+            keyframes {
+                durationMillis = 300
+                7f at 40
+                -6f at 100
+                4f at 160
+                -2f at 220
+            },
+        )
+    }
+    AnimatedVisibility(
+        visible = problem != null,
+        enter = expandVertically(springGentle()) + fadeIn(tween(160)),
+        exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+    ) {
+        Text(
+            last[0].orEmpty(),
+            style = body(14.sp, Palette.Warn),
+            modifier = Modifier
+                .padding(top = Space.sm)
+                .graphicsLayer { translationX = shake.value.dp.toPx() },
+        )
     }
 }
 
@@ -105,10 +162,7 @@ fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate, previ
             )
             Spacer(Modifier.height(Space.md))
             WindowTimeline(span, window, heartRate, Palette.Sleep, "FELL ASLEEP", "WOKE UP") { window = it }
-            if (problem != null) {
-                Spacer(Modifier.height(Space.sm))
-                Text(problem, style = body(14.sp, Palette.Warn))
-            }
+            ProblemNote(problem)
             Spacer(Modifier.height(Space.md))
             PrimaryButton("Save", enabled = problem == null) {
                 editor.editing = false
@@ -166,7 +220,7 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
     val rows = napRows(day.naps, edit)
     var adding by remember(date) { mutableStateOf(false) }
     var changing by remember(date) { mutableStateOf<AddedNap?>(null) }
-    Card("Naps") {
+    Card("Naps", modifier = Modifier.animateContentSize(springGentle())) {
         if (rows.isEmpty) Text("No naps on this day.", style = body(13.sp, Palette.Faint))
         var shown = 0
         rows.detected.forEach { nap ->
@@ -239,10 +293,7 @@ private fun NapSheet(
         )
         Spacer(Modifier.height(Space.md))
         WindowTimeline(span, window, heartRate, Palette.Sleep, "FELL ASLEEP", "WOKE UP") { window = it }
-        if (problem != null) {
-            Spacer(Modifier.height(Space.sm))
-            Text(problem, style = body(14.sp, Palette.Warn))
-        }
+        ProblemNote(problem)
         Spacer(Modifier.height(Space.md))
         PrimaryButton(if (old == null) "Save nap" else "Save", enabled = problem == null) { onSave(AddedNap(window.first, window.second)) }
     }

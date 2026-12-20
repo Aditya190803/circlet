@@ -59,6 +59,12 @@ private fun spanAround(from: Instant, to: Instant, now: Instant, window: Pair<In
     return EditSpan(start, end, minOf(end, now))
 }
 
+/** [at] rounded to the nearest [snap]. */
+internal fun snapped(at: Instant, snap: Duration = SNAP): Instant {
+    val step = snap.inWholeSeconds
+    return Instant.fromEpochSeconds((at.epochSeconds.toDouble() / step).roundToLong() * step)
+}
+
 /** The handle nearer to a touch at [fraction] of the span; between them, the nearer edge still wins. */
 internal fun nearerHandle(span: EditSpan, window: Pair<Instant, Instant>, fraction: Float): Handle {
     val toStart = kotlin.math.abs(fraction - span.fraction(window.first))
@@ -80,8 +86,7 @@ internal fun moveHandle(
     snap: Duration = SNAP,
 ): Pair<Instant, Instant> {
     if (span.latest - span.start < SHORTEST) return window
-    val step = snap.inWholeSeconds
-    val rounded = Instant.fromEpochSeconds((to.epochSeconds.toDouble() / step).roundToLong() * step)
+    val rounded = snapped(to, snap)
     return when (handle) {
         Handle.START -> {
             val start = rounded.coerceIn(span.start, maxOf(span.start, minOf(window.second, span.latest) - SHORTEST))

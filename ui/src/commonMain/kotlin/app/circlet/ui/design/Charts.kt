@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -483,6 +482,14 @@ fun WeekBars(
     var touch by remember(values.size) { mutableStateOf<Float?>(null) }
     val held = touch?.let { heldBar(it, values.size) }?.takeUnless { flat }
     val reveal = rememberReveal(values, durationMs = 560)
+    val haptics = LocalHapticFeedback.current
+    val lastHeld = remember { arrayOfNulls<Int>(1) }
+    LaunchedEffect(held) {
+        if (held != null && lastHeld[0] != null && held != lastHeld[0]) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+        lastHeld[0] = held
+    }
     Column(Modifier.fillMaxWidth()) {
         ScrubReadout(
             value = held?.let { barReading(values[it], (readings ?: captions)[it]) },
@@ -501,6 +508,7 @@ fun WeekBars(
                 val barTarget = if (v == null || loading) 3.dp else (100f * (v / max).coerceIn(0.03f, 1f) * reveal).coerceAtLeast(3f).dp
                 val barHeight by animateDpAsState(barTarget, animationSpec = springGentle(), label = "weekBar$i")
                 val barAlpha by animateFloatAsState(if (held != null && held != i) 0.28f else 1f, tween(160), label = "barAlpha$i")
+                val barWidth by animateDpAsState(if (held == i) 16.dp else 12.dp, springBouncy(), label = "barWidth$i")
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = (if (shared) Modifier.weight(1f) else Modifier.width(38.dp))
@@ -517,7 +525,7 @@ fun WeekBars(
                     Spacer(Modifier.height(4.dp))
                     Box(
                         Modifier
-                            .width(12.dp)
+                            .width(barWidth)
                             .height(barHeight)
                             .clip(Shapes.bar)
                             .background(
@@ -660,7 +668,7 @@ fun MonthCell(
             .clip(Shapes.pill)
             .then(if (selected) Modifier.background(Palette.CardRaised) else Modifier)
             .then(if (today) Modifier.border(1.dp, Palette.Faint, Shapes.pill) else Modifier)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .pressable(enabled = enabled, pressedScale = 0.9f, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (fraction != null) {

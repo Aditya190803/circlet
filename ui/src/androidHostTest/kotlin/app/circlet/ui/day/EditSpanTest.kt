@@ -53,6 +53,13 @@ class EditSpanTest {
     }
 
     @Test
+    fun aTimeSnapsToTheNearestStep() {
+        assertEquals(at("2026-06-15T08:05:00Z"), snapped(at("2026-06-15T08:07:29Z")))
+        assertEquals(at("2026-06-15T08:10:00Z"), snapped(at("2026-06-15T08:07:31Z")))
+        assertEquals(at("2026-06-15T08:07:00Z"), snapped(at("2026-06-15T08:07:20Z"), 1.minutes))
+    }
+
+    @Test
     fun theNearerHandleTakesATouch() {
         val span = EditSpan(at("2026-06-15T00:00:00Z"), at("2026-06-15T10:00:00Z"), at("2026-06-15T10:00:00Z"))
         val window = at("2026-06-15T02:00:00Z") to at("2026-06-15T08:00:00Z")

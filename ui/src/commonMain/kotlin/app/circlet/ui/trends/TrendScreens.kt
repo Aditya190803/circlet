@@ -1,7 +1,6 @@
 package app.circlet.ui.trends
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +76,7 @@ import app.circlet.ui.design.DayNameStyle
 import app.circlet.ui.design.configurationLocale
 import app.circlet.ui.design.defaultLocale
 import app.circlet.ui.design.displayName
+import app.circlet.ui.design.pressable
 import kotlin.math.roundToInt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -277,7 +277,7 @@ private fun MetricStatRow(row: KindRow, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressable(pressedScale = 0.985f, role = Role.Button, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
