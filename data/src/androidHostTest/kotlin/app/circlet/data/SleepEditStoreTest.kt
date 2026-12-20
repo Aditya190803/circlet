@@ -115,11 +115,11 @@ class SleepEditStoreTest {
     fun addedNapsAreStoredInOrderAndReachTheEngine() = runBlocking {
         val opened = open()
         try {
-            val later = AddedNap(Instant.parse("2026-06-15T15:00:00Z"), Instant.parse("2026-06-15T15:20:00Z"))
+            val later = AddedNap(Instant.parse("2026-06-15T11:00:00Z"), Instant.parse("2026-06-15T11:20:00Z"))
             val earlier = AddedNap(Instant.parse("2026-06-15T09:00:00Z"), Instant.parse("2026-06-15T09:45:00Z"))
             assertTrue(opened.data.metrics.saveSleepEdit(date, SleepEdit(addedNaps = listOf(later, earlier))) is Outcome.Ok)
             assertEquals(listOf(earlier, later), opened.data.metrics.observeSleepEdit(date).first()?.addedNaps)
-            assertEquals("1781514000:1781516700,1781535600:1781536800", opened.data.database.sleepEdits().get(date.toString())!!.addedNaps)
+            assertEquals("1781514000:1781516700,1781521200:1781522400", opened.data.database.sleepEdits().get(date.toString())!!.addedNaps)
 
             opened.data.recomputeNow()
             assertEquals(listOf(earlier, later), opened.engine.seen.single { it.date == date }.sleepEdit?.addedNaps)

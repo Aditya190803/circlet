@@ -79,6 +79,8 @@ internal fun applyCloudRow(db: SupportSQLiteDatabase, table: CloudTable, row: Cl
         json.put("generation", "GEN4").put("skinTemperatureCentiC", JSONObject.NULL).put("bandState", JSONObject.NULL)
     } else if (table.name == "raw_records" && columns == table.columns.toSet() - "archiveKey") {
         json.put("archiveKey", json.getLong("epochSecond").toString())
+    } else if (table.name == "sleep_edits" && columns == table.columns.toSet() - "added_naps") {
+        json.put("added_naps", "")
     }
     require(json.keys().asSequence().toSet() == table.columns.toSet()) { "Cloud data has a different schema. Update Circlet." }
     val values = table.columns.map { column ->
