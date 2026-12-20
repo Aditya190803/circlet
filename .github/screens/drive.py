@@ -145,46 +145,54 @@ def go_back():
     time.sleep(1.2)
 
 
-def find_day_with_nap():
-    # The demo has naps on some days only; step back a day at a time until the naps card lists one.
-    for back in range(10):
-        b = scroll_to("NAPS", top=0.1, bottom=0.45)
-        if find("REJECT"):
+def scroll_top():
+    for _ in range(8):
+        sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.85)), "250")
+    time.sleep(1)
+
+
+def open_day_with_nap():
+    # The demo has a nap every fifth day. Step back from today on the home screen until its
+    # activities list one, then open the sleep screen from that nap.
+    launch()
+    for _ in range(7):
+        nap = scroll_to("Nap", top=0.12, bottom=0.88, tries=8)
+        if nap:
+            tap(nap)
+            time.sleep(2)
             return True
+        scroll_top()
         prev = find("Previous day")
-        if not prev:
-            sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.9)), "300")
-            sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.9)), "300")
-            sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.9)), "300")
-            time.sleep(1)
-            prev = find("Previous day")
         if not prev:
             log("no previous-day control")
             return False
         tap(prev)
+        time.sleep(2)
     return False
 
 
 def naps():
-    open_sleep()
-    shot("01-sleep-top")
-    if not find_day_with_nap():
+    if not open_day_with_nap():
         shot("02-naps-none-found")
         return
+    shot("01-sleep-top")
+    scroll_to("NAPS", top=0.1, bottom=0.45)
     shot("02-naps-before-reject")
     tap(find("REJECT"))
     time.sleep(1.5)
     scroll_to("NAPS", top=0.1, bottom=0.45)
     shot("03-naps-after-reject")
-    tap(scroll_to("ADD NAP", top=0.2, bottom=0.9))
-    time.sleep(1.5)
-    shot("04-add-nap-sheet")
-    save = find("SAVE NAP")
-    if save:
-        tap(save)
+    add = find("ADD NAP")
+    if add:
+        tap(add)
         time.sleep(1.5)
-    scroll_to("NAPS", top=0.1, bottom=0.45)
-    shot("05-naps-after-add")
+        shot("04-add-nap-sheet")
+        save = find("SAVE NAP")
+        if save:
+            tap(save)
+            time.sleep(1.5)
+        scroll_to("NAPS", top=0.1, bottom=0.45)
+        shot("05-naps-after-add")
 
 
 def sleep_bars():
@@ -221,5 +229,6 @@ def month_bars():
 
 use_demo_backend()
 step("naps", naps)
-step("sleep_bars", sleep_bars)
-step("month_bars", month_bars)
+if os.environ.get("ONLY_NAPS") != "1":
+    step("sleep_bars", sleep_bars)
+    step("month_bars", month_bars)
