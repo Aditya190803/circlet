@@ -145,7 +145,7 @@ internal fun WindowTimeline(
                         val handle = nearerHandle(span, current, fraction)
                         active = handle
                         pinned = false
-                        move(handle, span.at(fraction))
+                        move(handle, span.reach(fraction))
                     }
                 }
                 .pointerInput(span) {
@@ -159,7 +159,7 @@ internal fun WindowTimeline(
                         onDragCancel = { held = false },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            move(active, span.at(change.position.x / size.width))
+                            move(active, span.reach(change.position.x / size.width))
                         },
                     )
                 }

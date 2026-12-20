@@ -68,6 +68,8 @@ class EditSpanTest {
         assertEquals(Handle.END, nearerHandle(span, window, 0.6f))
         assertEquals(at("2026-06-15T05:00:00Z"), span.at(0.5f))
         assertEquals(0.2f, span.fraction(window.first), 1e-6f)
+        assertEquals(at("2026-06-15T11:00:00Z"), snapped(span.reach(1.1f)))
+        assertEquals(span.end, span.at(1.1f))
     }
 
     @Test

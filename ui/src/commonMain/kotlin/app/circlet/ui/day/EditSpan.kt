@@ -30,6 +30,9 @@ internal data class EditSpan(val start: Instant, val end: Instant, val latest: I
     fun fraction(at: Instant): Float = ((at - start) / length).toFloat().coerceIn(0f, 1f)
 
     fun at(fraction: Float): Instant = start + length * fraction.coerceIn(0f, 1f).toDouble()
+
+    /** Where a touch at [fraction] points, even off either end, so a move past the edge reads as held back. */
+    fun reach(fraction: Float): Instant = start + length * fraction.toDouble()
 }
 
 /** Which end of the marked stretch a touch moves. */
