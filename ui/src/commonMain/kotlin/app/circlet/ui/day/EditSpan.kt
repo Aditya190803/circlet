@@ -68,7 +68,8 @@ internal fun nearerHandle(span: EditSpan, window: Pair<Instant, Instant>, fracti
 
 /**
  * The window with [handle] moved to [to]: rounded to [snap], kept inside the span and before
- * [EditSpan.latest], and at least [SHORTEST] from the other handle.
+ * [EditSpan.latest], and at least [SHORTEST] from the other handle. When the moved handle cannot
+ * keep that gap on its own, the other one is pushed out to make it.
  */
 internal fun moveHandle(
     span: EditSpan,
@@ -80,10 +81,13 @@ internal fun moveHandle(
     val step = snap.inWholeSeconds
     val rounded = Instant.fromEpochSeconds((to.epochSeconds.toDouble() / step).roundToLong() * step)
     return when (handle) {
-        Handle.START -> rounded.coerceIn(span.start, maxOf(span.start, window.second - SHORTEST)) to window.second
+        Handle.START -> {
+            val start = rounded.coerceIn(span.start, maxOf(span.start, minOf(window.second, span.latest) - SHORTEST))
+            start to maxOf(window.second, start + SHORTEST).coerceAtMost(span.latest)
+        }
         Handle.END -> {
-            val earliest = minOf(window.first + SHORTEST, span.latest)
-            window.first to rounded.coerceIn(earliest, maxOf(earliest, span.latest))
+            val end = rounded.coerceIn(minOf(window.first + SHORTEST, span.latest), span.latest)
+            minOf(window.first, end - SHORTEST).coerceAtLeast(span.start) to end
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -88,12 +90,12 @@ internal fun WindowTimeline(
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            EndReadout(startLabel, format.time(window.first), active == Handle.START, Alignment.Start, Modifier.weight(1f))
+            EndReadout(startLabel, format.time(window.first), active == Handle.START, Alignment.Start, Modifier.weight(1f)) { active = Handle.START }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(minutesWords((window.second - window.first).inWholeMinutes), style = number(15.sp, color))
                 Text("TOTAL", style = caps(9.sp, Palette.Faint))
             }
-            EndReadout(endLabel, format.time(window.second), active == Handle.END, Alignment.End, Modifier.weight(1f))
+            EndReadout(endLabel, format.time(window.second), active == Handle.END, Alignment.End, Modifier.weight(1f)) { active = Handle.END }
         }
         Spacer(Modifier.height(Space.md))
         Box(
@@ -195,9 +197,23 @@ internal fun WindowTimeline(
     }
 }
 
+/** One end's name and time. Selecting it points the one-minute buttons at that end. */
 @Composable
-private fun EndReadout(title: String, time: String, lit: Boolean, align: Alignment.Horizontal, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = align) {
+private fun EndReadout(
+    title: String,
+    time: String,
+    lit: Boolean,
+    align: Alignment.Horizontal,
+    modifier: Modifier,
+    onSelect: () -> Unit,
+) {
+    Column(
+        modifier
+            .clip(Shapes.control)
+            .selectable(selected = lit, role = Role.Tab, onClick = onSelect)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = align,
+    ) {
         Text(title, style = caps(9.sp, if (lit) Palette.White else Palette.Faint))
         Spacer(Modifier.height(2.dp))
         Text(time, style = number(24.sp, if (lit) Palette.White else Palette.Dim), maxLines = 1)

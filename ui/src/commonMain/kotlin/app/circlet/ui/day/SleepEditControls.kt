@@ -95,7 +95,7 @@ fun SleepEditSheets(editor: SleepEditor, day: DaySummary, date: LocalDate, previ
         val initial = remember { suggestedSleepWindow(date, format.zone, now, sleep) }
         var window by remember { mutableStateOf(initial) }
         val span = remember { nightSpan(date, format.zone, now, initial) }
-        val heartRate = remember(span) { heartRateAcross(span, format.zone, listOfNotNull(previous, day)) }
+        val heartRate = remember(span, format.zone, previous, day) { heartRateAcross(span, format.zone, listOfNotNull(previous, day)) }
         val (bed, wake) = window
         val problem = rejectedSleepWindow(bed, wake, now)
         Sheet(title = if (sleep != null) "Edit sleep" else "Add sleep", onDismiss = { editor.editing = false }) {
@@ -230,7 +230,7 @@ private fun NapSheet(
     val initial = remember { old?.let { it.start to it.end } ?: suggestedNapWindow(date, format.zone, now) }
     var window by remember { mutableStateOf(initial) }
     val span = remember { napSpan(date, format.zone, now, initial) }
-    val heartRate = remember(span) { heartRateAcross(span, format.zone, listOf(day)) }
+    val heartRate = remember(span, format.zone, day) { heartRateAcross(span, format.zone, listOf(day)) }
     val problem = rejectedNap(window.first, window.second, now, edit?.addedNaps.orEmpty(), night)
     Sheet(title = if (old == null) "Add nap" else "Edit nap", onDismiss = onDismiss) {
         Text(

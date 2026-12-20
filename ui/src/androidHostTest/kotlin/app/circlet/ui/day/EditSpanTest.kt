@@ -39,10 +39,13 @@ class EditSpanTest {
     }
 
     @Test
-    fun aWindowShorterThanTheMinimumDoesNotBreakTheHandles() {
-        val window = at("2026-06-15T08:00:00Z") to at("2026-06-15T08:05:00Z")
+    fun aWindowShorterThanTheMinimumIsWidenedWhenAHandleMoves() {
+        val window = at("2026-06-15T08:02:00Z") to at("2026-06-15T08:07:00Z")
         val span = napSpan(date, zone, now, window)
-        assertEquals(span.start to window.second, moveHandle(span, window, Handle.START, at("2026-06-15T08:03:00Z")))
+        assertEquals(at("2026-06-15T08:00:00Z") to at("2026-06-15T08:10:00Z"), moveHandle(span, window, Handle.START, at("2026-06-15T08:00:00Z")))
+        assertEquals(window.first to at("2026-06-15T08:12:00Z"), moveHandle(span, window, Handle.END, at("2026-06-15T08:05:00Z")))
+        val late = EditSpan(at("2026-06-15T08:00:00Z"), at("2026-06-15T22:00:00Z"), now)
+        assertEquals(now - 10.minutes to now, moveHandle(late, now - 3.minutes to now, Handle.START, now))
     }
 
     @Test
