@@ -1,0 +1,16 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+shot 01-sleep-top
+no previous-day control
+shot 02-naps-none-found
+shot 06-sleep-week-bars
+shot 07-sleep-week-bars-held
+shot 08-trends
+shot 09-trend-month
+shot 10-trend-month-held
+shot 11-trend-month-tapped
