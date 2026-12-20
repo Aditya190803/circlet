@@ -1,0 +1,78 @@
+name: PR screenshots
+
+# Scratch workflow for one pull request's screenshots: master as "before", the PR as "after".
+# It lives only on its own branch.
+on:
+  push:
+    branches: [pr-14-screenshots]
+    paths: [".github/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: before
+            ref: master
+          - name: after
+            ref: fix/naps-bars-and-added-sleep
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: app-src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build
+        working-directory: app-src
+        run: ./gradlew :app:assembleDebug --no-daemon
+      - name: Screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install -r app-src/app/build/outputs/apk/debug/app-debug.apk
+            python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.name }}
+          path: shots
+
+  commit:
+    needs: screens
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shots-*
+          merge-multiple: true
+          path: docs/pr-14
+      - name: Keep the screenshots on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add docs/pr-14
+          git commit -m "PR 14 screenshots" || exit 0
+          git push origin HEAD:pr-14-screenshots

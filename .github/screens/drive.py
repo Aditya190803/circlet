@@ -1,0 +1,217 @@
+"""Drives the debug build on an emulator through the screens this PR changes and saves screenshots."""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "app.circlet.preview"
+OUT = sys.argv[1]
+os.makedirs(OUT, exist_ok=True)
+LOG = open(os.path.join(OUT, "log.txt"), "w")
+
+
+def log(*a):
+    print(*a, flush=True)
+    print(*a, file=LOG, flush=True)
+
+
+def sh(*a):
+    return subprocess.run(["adb", "shell", *a], capture_output=True, text=True).stdout
+
+
+W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm", "size"))[-1])
+DENSITY = int(re.findall(r"(\d+)", sh("wm", "density"))[-1]) / 160.0
+log("screen", W, H, DENSITY)
+
+
+def dp(v):
+    return int(v * DENSITY)
+
+
+def dump():
+    for _ in range(5):
+        r = sh("uiautomator", "dump", "/sdcard/ui.xml")
+        x = subprocess.run(["adb", "exec-out", "cat", "/sdcard/ui.xml"], capture_output=True, text=True).stdout
+        if x.strip().startswith("<?xml"):
+            return ET.fromstring(x)
+        log("dump failed:", r.strip()[:200])
+        time.sleep(1.5)
+    return ET.fromstring("<hierarchy/>")
+
+
+def nodes(root=None):
+    for n in (root if root is not None else dump()).iter("node"):
+        t = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
+        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", n.get("bounds")))
+        yield t, (x1, y1, x2, y2)
+
+
+def find(*texts, exact=True, root=None):
+    for t, b in nodes(root):
+        parts = t.split("|")
+        for want in texts:
+            if any((p == want) if exact else (want.lower() in p.lower()) for p in parts if p):
+                return b
+    return None
+
+
+def centre(b):
+    return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+
+
+def tap(b):
+    x, y = centre(b)
+    sh("input", "tap", str(x), str(y))
+    time.sleep(1.5)
+
+
+def shot(name):
+    with open(os.path.join(OUT, name + ".png"), "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    log("shot", name)
+
+
+def swipe_up(frac=0.35):
+    sh("input", "swipe", str(W // 2), str(int(H * 0.72)), str(W // 2), str(int(H * (0.72 - frac))), "500")
+    time.sleep(1.0)
+
+
+def scroll_to(*texts, exact=True, top=0.18, bottom=0.62, tries=16):
+    for _ in range(tries):
+        b = find(*texts, exact=exact)
+        if b and H * top < b[1] < H * bottom:
+            return b
+        if b and b[1] < H * top:
+            sh("input", "swipe", str(W // 2), str(int(H * 0.4)), str(W // 2), str(int(H * 0.6)), "500")
+            time.sleep(1.0)
+            continue
+        swipe_up()
+    log("not found:", texts)
+    return find(*texts, exact=exact)
+
+
+def hold_and_shot(x, y, name, ms=4000, after=1.6):
+    p = subprocess.Popen(["adb", "shell", "input", "swipe", str(x), str(y), str(x), str(y), str(ms)])
+    time.sleep(after)
+    shot(name)
+    p.wait()
+    time.sleep(0.8)
+
+
+def step(name, fn):
+    try:
+        fn()
+    except Exception as e:  # keep going so one broken step does not lose the rest
+        log("step", name, "failed:", repr(e))
+        shot("failed-" + name)
+
+
+def use_demo_backend():
+    prefs = '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <boolean name="prefer_fake" value="true" />\n</map>\n'
+    with open("/tmp/circlet_debug.xml", "w") as f:
+        f.write(prefs)
+    subprocess.run(["adb", "push", "/tmp/circlet_debug.xml", "/data/local/tmp/circlet_debug.xml"], check=True)
+    sh("chmod", "644", "/data/local/tmp/circlet_debug.xml")
+    sh("run-as", PKG, "mkdir", "-p", "shared_prefs")
+    sh("run-as", PKG, "cp", "/data/local/tmp/circlet_debug.xml", "shared_prefs/circlet_debug.xml")
+    log("prefs:", sh("run-as", PKG, "cat", "shared_prefs/circlet_debug.xml"))
+
+
+def launch():
+    sh("am", "force-stop", PKG)
+    sh("am", "start", "-n", PKG + "/app.circlet.MainActivity", "--es", "scenario", "PAIRED")
+    time.sleep(8)
+
+
+def open_sleep():
+    launch()
+    b = find("Sleep", "SLEEP") or scroll_to("Sleep")
+    tap(b)
+    time.sleep(1.5)
+
+
+def go_back():
+    sh("input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1.2)
+
+
+def find_day_with_nap():
+    # The demo has naps on some days only; step back a day at a time until the naps card lists one.
+    for back in range(10):
+        b = scroll_to("NAPS", top=0.1, bottom=0.45)
+        if find("REJECT"):
+            return True
+        prev = find("Previous day")
+        if not prev:
+            sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.9)), "300")
+            sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.9)), "300")
+            sh("input", "swipe", str(W // 2), str(int(H * 0.3)), str(W // 2), str(int(H * 0.9)), "300")
+            time.sleep(1)
+            prev = find("Previous day")
+        if not prev:
+            log("no previous-day control")
+            return False
+        tap(prev)
+    return False
+
+
+def naps():
+    open_sleep()
+    shot("01-sleep-top")
+    if not find_day_with_nap():
+        shot("02-naps-none-found")
+        return
+    shot("02-naps-before-reject")
+    tap(find("REJECT"))
+    time.sleep(1.5)
+    scroll_to("NAPS", top=0.1, bottom=0.45)
+    shot("03-naps-after-reject")
+    tap(scroll_to("ADD NAP", top=0.2, bottom=0.9))
+    time.sleep(1.5)
+    shot("04-add-nap-sheet")
+    save = find("SAVE NAP")
+    if save:
+        tap(save)
+        time.sleep(1.5)
+    scroll_to("NAPS", top=0.1, bottom=0.45)
+    shot("05-naps-after-add")
+
+
+def sleep_bars():
+    open_sleep()
+    b = scroll_to("SLEEP PERFORMANCE", top=0.15, bottom=0.4)
+    shot("06-sleep-week-bars")
+    hint = find("Tap, or hold and drag, to read")
+    if b:
+        y = (hint[3] if hint else b[3]) + dp(90)
+        hold_and_shot(W // 2 + dp(40), y, "07-sleep-week-bars-held")
+
+
+def month_bars():
+    launch()
+    tab = find("Trends")
+    tap(tab)
+    time.sleep(2)
+    shot("08-trends")
+    row = scroll_to("Recovery", top=0.15, bottom=0.85)
+    tap(row)
+    time.sleep(2)
+    month = find("Month", "MONTH")
+    tap(month)
+    time.sleep(2.5)
+    shot("09-trend-month")
+    hint = find("Tap, or hold and drag, to read")
+    if hint:
+        y = hint[3] + dp(90)
+        hold_and_shot(int(W * 0.62), y, "10-trend-month-held")
+        sh("input", "tap", str(int(W * 0.3)), str(y))
+        time.sleep(0.5)
+        shot("11-trend-month-tapped")
+
+
+use_demo_backend()
+step("naps", naps)
+step("sleep_bars", sleep_bars)
+step("month_bars", month_bars)
