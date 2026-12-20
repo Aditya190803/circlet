@@ -46,6 +46,10 @@ class EditSpanTest {
         assertEquals(window.first to at("2026-06-15T08:12:00Z"), moveHandle(span, window, Handle.END, at("2026-06-15T08:05:00Z")))
         val late = EditSpan(at("2026-06-15T08:00:00Z"), at("2026-06-15T22:00:00Z"), now)
         assertEquals(now - 10.minutes to now, moveHandle(late, now - 3.minutes to now, Handle.START, now))
+        val cramped = EditSpan(at("2026-06-15T08:00:00Z"), at("2026-06-15T08:05:00Z"), at("2026-06-15T08:05:00Z"))
+        val short = at("2026-06-15T08:02:00Z") to at("2026-06-15T08:04:00Z")
+        assertEquals(short, moveHandle(cramped, short, Handle.START, at("2026-06-15T08:00:00Z")))
+        assertEquals(short, moveHandle(cramped, short, Handle.END, at("2026-06-15T08:05:00Z")))
     }
 
     @Test

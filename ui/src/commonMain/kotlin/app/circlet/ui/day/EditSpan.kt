@@ -69,7 +69,8 @@ internal fun nearerHandle(span: EditSpan, window: Pair<Instant, Instant>, fracti
 /**
  * The window with [handle] moved to [to]: rounded to [snap], kept inside the span and before
  * [EditSpan.latest], and at least [SHORTEST] from the other handle. When the moved handle cannot
- * keep that gap on its own, the other one is pushed out to make it.
+ * keep that gap on its own, the other one is pushed out to make it. A span too short to hold
+ * [SHORTEST] leaves the window as it is, so a move never makes a window that saving would allow.
  */
 internal fun moveHandle(
     span: EditSpan,
@@ -78,6 +79,7 @@ internal fun moveHandle(
     to: Instant,
     snap: Duration = SNAP,
 ): Pair<Instant, Instant> {
+    if (span.latest - span.start < SHORTEST) return window
     val step = snap.inWholeSeconds
     val rounded = Instant.fromEpochSeconds((to.epochSeconds.toDouble() / step).roundToLong() * step)
     return when (handle) {
