@@ -251,7 +251,7 @@ def editor():
     tap(find("Edit sleep"))
     time.sleep(2)
     shot("e1-edit-sleep-sheet")
-    track = find("FELL ASLEEP", exact=False)
+    track = find(", WOKE UP", exact=False)
     if track and track[3] - track[1] > dp(100):
         y = (track[1] + track[3]) // 2
         sh("input", "tap", str(track[0] + int((track[2] - track[0]) * 0.72)), str(y))
@@ -264,7 +264,7 @@ def editor():
     tap(add)
     time.sleep(2)
     shot("e3-add-nap-sheet")
-    track = find("FELL ASLEEP", exact=False)
+    track = find(", WOKE UP", exact=False)
     if track and track[3] - track[1] > dp(100):
         y = (track[1] + track[3]) // 2
         x0 = track[0] + int((track[2] - track[0]) * 0.47)
