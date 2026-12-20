@@ -38,6 +38,8 @@ import app.circlet.core.SkinTempFlag
 import app.circlet.core.SkinTemperature
 import app.circlet.core.celsius
 import app.circlet.core.SleepSession
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 import app.circlet.ui.design.AbsentDash
 import app.circlet.ui.design.StatCell
 import app.circlet.ui.design.StageBreakdown
@@ -248,7 +250,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 dates = week.map { it.date },
             )
         }
-        SleepEditSheets(editor, day, state.date)
+        SleepEditSheets(editor, day, state.date, state.earlier.lastOrNull { it.date == state.date.minus(1, DateTimeUnit.DAY) })
     }
 }
 
