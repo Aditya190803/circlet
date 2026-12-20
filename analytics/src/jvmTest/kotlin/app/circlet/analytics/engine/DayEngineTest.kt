@@ -221,6 +221,37 @@ class DayEngineTest {
     }
 
     @Test
+    fun aNapInsideTheNightIsNotCountedTwice() {
+        val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val start = date.minus(1, DateTimeUnit.DAY).atTime(23, 0).toInstant(zone)
+        val end = date.atTime(6, 30).toInstant(zone)
+        val inside = AddedNap(date.atTime(3, 0).toInstant(zone), date.atTime(3, 30).toInstant(zone))
+        val day = engine.computeDay(
+            input(date, emptyList(), now, emptyList()).copy(sleepEdit = SleepEdit(start = start, end = end, addedNaps = listOf(inside))),
+        )
+        assertNotNull(day.sleep.value)
+        assertTrue(day.naps.isEmpty())
+    }
+
+    @Test
+    fun anEnteredNightOnAnUnwornDayCountsTowardConsistency() {
+        val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val history = (1..3).map { back ->
+            val day = date.minus(back, DateTimeUnit.DAY)
+            engine.computeDay(input(day, daySamples(day, back), day.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone), emptyList()))
+        }.reversed()
+        val start = date.minus(1, DateTimeUnit.DAY).atTime(23, 0).toInstant(zone)
+        val end = date.atTime(6, 30).toInstant(zone)
+        val entered = engine.computeDay(input(date, emptyList(), now, history).copy(sleepEdit = SleepEdit(start = start, end = end)))
+        val unedited = engine.computeDay(input(date, emptyList(), now, history))
+        assertNotNull(entered.sleepConsistency.index.value)
+        assertTrue(
+            "entered ${entered.sleepConsistency.index.value}, unedited ${unedited.sleepConsistency.index.value}",
+            entered.sleepConsistency.index.value != unedited.sleepConsistency.index.value,
+        )
+    }
+
+    @Test
     fun manualActivityKeepsItsIdentity() {
         val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
         val start = date.atTime(12, 0).toInstant(zone)

@@ -99,6 +99,9 @@ enum class FakeScenario {
  * efficiency matches the epochs, and recovery moves with HRV, resting heart
  * rate, and sleep. The numbers are demo data, not the analytics module.
  *
+ * Sleep edits are stored and observed, but the generated days are not scored
+ * again from them.
+ *
  * Deleting or editing an activity removes or replaces the row and leaves the
  * day's strain total where it was. A stopped workout is appended and its strain
  * is added, capped at 21.

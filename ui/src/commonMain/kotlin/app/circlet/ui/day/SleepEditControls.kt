@@ -47,6 +47,7 @@ import app.circlet.ui.design.minutesWords
 import app.circlet.ui.design.words
 import app.circlet.ui.workout.TimeStepper
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -193,7 +194,7 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
         SecondaryButton("Add nap", glyph = Glyph.Plus) { adding = true }
     }
     if (adding) {
-        AddNapSheet(date, edit, onDismiss = { adding = false }) { nap ->
+        AddNapSheet(date, edit, day.sleep.value?.let { it.start to it.end }, onDismiss = { adding = false }) { nap ->
             adding = false
             save(edit.withAddedNap(nap))
         }
@@ -202,13 +203,19 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
 
 /** Start and end steppers for a nap the strap did not find. */
 @Composable
-private fun AddNapSheet(date: LocalDate, edit: SleepEdit?, onDismiss: () -> Unit, onSave: (AddedNap) -> Unit) {
+private fun AddNapSheet(
+    date: LocalDate,
+    edit: SleepEdit?,
+    night: Pair<Instant, Instant>?,
+    onDismiss: () -> Unit,
+    onSave: (AddedNap) -> Unit,
+) {
     val format = LocalTimeFormat.current
     val now = remember { Clock.System.now() }
     val initial = remember { suggestedNapWindow(date, format.zone, now) }
     var start by remember { mutableStateOf(initial.first) }
     var end by remember { mutableStateOf(initial.second) }
-    val problem = rejectedNap(start, end, now, edit?.addedNaps.orEmpty())
+    val problem = rejectedNap(start, end, now, edit?.addedNaps.orEmpty(), night)
     Sheet(title = "Add nap", onDismiss = onDismiss) {
         Text(
             "For a nap the strap did not pick up. It counts toward your sleep and lowers tonight’s target.",

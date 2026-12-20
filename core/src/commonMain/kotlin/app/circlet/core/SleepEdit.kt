@@ -30,6 +30,13 @@ data class AddedNap(val start: Instant, val end: Instant)
 /** The [SleepSession.id] prefix of a nap session built from an [AddedNap], so a screen can tell it from a detected one. */
 const val ADDED_NAP_ID_PREFIX = "added-nap-"
 
+/** The [SleepSession.id] prefix of a night kept as the user entered it, because the readings could not stage it. */
+const val ENTERED_SLEEP_ID_PREFIX = "entered-"
+
+/** True for a session built from the user's own times rather than from strap readings. */
+val SleepSession.isEntered: Boolean
+    get() = id.startsWith(ADDED_NAP_ID_PREFIX) || id.startsWith(ENTERED_SLEEP_ID_PREFIX)
+
 /** The longest nap the user can log; anything longer is a night and goes through the sleep window. */
 val MAX_ADDED_NAP = 4.hours
 
@@ -48,13 +55,20 @@ fun rejectedSleepWindow(start: Instant, end: Instant, now: Instant): String? {
 /**
  * Why a nap from [start] to [end] cannot be logged, as a sentence safe to show, or null when it can.
  * It has to end after it starts, not after [now], last at most [MAX_ADDED_NAP], and not overlap
- * a nap in [others].
+ * a nap in [others] or the night from [night].
  */
-fun rejectedNap(start: Instant, end: Instant, now: Instant, others: List<AddedNap> = emptyList()): String? {
+fun rejectedNap(
+    start: Instant,
+    end: Instant,
+    now: Instant,
+    others: List<AddedNap> = emptyList(),
+    night: Pair<Instant, Instant>? = null,
+): String? {
     if (end <= start) return "The nap has to end after it starts."
     if (end > now) return "The nap cannot end in the future."
     if (end - start > MAX_ADDED_NAP) return "A nap can be at most 4 hours. Log a longer sleep as the night."
     if (others.any { start < it.end && it.start < end }) return "This overlaps a nap you already added."
+    if (night != null && start < night.second && night.first < end) return "This overlaps the night’s sleep."
     return null
 }
 
@@ -62,7 +76,7 @@ fun rejectedNap(start: Instant, end: Instant, now: Instant, others: List<AddedNa
 fun rejectedSleepEdit(edit: SleepEdit, now: Instant): String? {
     edit.window?.let { (start, end) -> rejectedSleepWindow(start, end, now)?.let { return it } }
     edit.addedNaps.forEachIndexed { i, nap ->
-        rejectedNap(nap.start, nap.end, now, edit.addedNaps.take(i))?.let { return it }
+        rejectedNap(nap.start, nap.end, now, edit.addedNaps.take(i), edit.window)?.let { return it }
     }
     return null
 }

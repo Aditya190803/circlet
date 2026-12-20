@@ -71,4 +71,15 @@ class SleepEditTest {
         )
         assertNull(rejectedSleepEdit(SleepEdit(start = now, end = now - 1.hours, deleted = true), now))
     }
+
+    @Test
+    fun aNapCannotOverlapTheNight() {
+        val night = now - 10.hours to now - 3.hours
+        assertEquals("This overlaps the night’s sleep.", rejectedNap(now - 4.hours, now - 2.hours, now, night = night))
+        assertNull(rejectedNap(now - 3.hours, now - 2.hours, now, night = night))
+        assertEquals(
+            "This overlaps the night’s sleep.",
+            rejectedSleepEdit(SleepEdit(start = night.first, end = night.second, addedNaps = listOf(AddedNap(now - 4.hours, now - 2.hours))), now),
+        )
+    }
 }

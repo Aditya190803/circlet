@@ -85,7 +85,7 @@ class SleepEditStoreTest {
     }
 
     @Test(timeout = 60_000)
-    fun migrationFourToFiveKeepsEditsAndGivesThemNoAddedNaps() {
+    fun migrationFourToFiveKeepsEditsAndRescoresEditedNights() {
         val helper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(null)
@@ -99,13 +99,24 @@ class SleepEditStoreTest {
         val db = helper.writableDatabase
         try {
             CircletMigrations.MIGRATION_2_3.migrate(db)
+            db.execSQL("CREATE TABLE day_summaries (date TEXT PRIMARY KEY NOT NULL, algorithmVersion INTEGER NOT NULL, computedAtMillis INTEGER NOT NULL, payload TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE dirty_days (date TEXT PRIMARY KEY NOT NULL, generation INTEGER NOT NULL)")
+            for ((day, version) in listOf("2026-06-14" to 15, "2026-06-15" to 15, "2026-06-16" to 15, "2026-06-17" to -1)) {
+                db.execSQL("INSERT INTO day_summaries VALUES ('$day', $version, 0, '')")
+            }
+            db.execSQL("INSERT INTO dirty_days VALUES ('2026-06-16', 3)")
             db.execSQL("INSERT INTO sleep_edits VALUES ('2026-06-15', 100, 200, 0, '5,9')")
+            db.execSQL("INSERT INTO sleep_edits VALUES ('2026-06-13', NULL, NULL, 0, '7')")
             CircletMigrations.MIGRATION_4_5.migrate(db)
-            db.query("SELECT rejected_naps, added_naps FROM sleep_edits").use {
+            db.query("SELECT rejected_naps, added_naps FROM sleep_edits WHERE date = '2026-06-15'").use {
                 assertTrue(it.moveToFirst())
                 assertEquals("5,9", it.getString(0))
                 assertEquals("", it.getString(1))
             }
+            // The edited window's date and the computed days after it are scored again; imported days are not.
+            val dirty = mutableMapOf<String, Long>()
+            db.query("SELECT date, generation FROM dirty_days").use { while (it.moveToNext()) dirty[it.getString(0)] = it.getLong(1) }
+            assertEquals(mapOf("2026-06-15" to 1L, "2026-06-16" to 4L), dirty)
         } finally {
             db.close()
         }

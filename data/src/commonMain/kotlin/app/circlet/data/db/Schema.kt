@@ -98,7 +98,15 @@ internal object CircletMigrations {
 
     val MIGRATION_4_5: Migration = circletMigration(
         4, 5,
-        listOf("ALTER TABLE sleep_edits ADD COLUMN added_naps TEXT NOT NULL DEFAULT ''"),
+        listOf(
+            "ALTER TABLE sleep_edits ADD COLUMN added_naps TEXT NOT NULL DEFAULT ''",
+            // An edited night the readings could not stage now stands as entered: score those dates
+            // and every computed day after the first of them again.
+            "INSERT OR REPLACE INTO dirty_days(date, generation) " +
+                "SELECT d.date, COALESCE((SELECT generation FROM dirty_days WHERE date = d.date), 0) + 1 " +
+                "FROM day_summaries d WHERE d.algorithmVersion != -1 AND d.date >= " +
+                "(SELECT MIN(date) FROM sleep_edits WHERE deleted = 0 AND start_epoch IS NOT NULL AND end_epoch IS NOT NULL)",
+        ),
     )
 
     val ALL: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
