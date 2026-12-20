@@ -19,7 +19,7 @@ jobs:
       matrix:
         include:
           - name: after
-            ref: feat/sleep-timeline-editor
+            ref: feat/motion-polish
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +49,14 @@ jobs:
           profile: pixel_6
           script: |
             adb install -r app-src/app/build/outputs/apk/debug/app-debug.apk
-            ONLY_EDITOR=1 python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
+            ONLY_MOTION=1 python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
+      - name: Clips to GIF
+        if: always()
+        run: |
+          for f in shots/${{ matrix.name }}/*.mp4; do
+            [ -f "$f" ] || continue
+            ffmpeg -y -loglevel error -i "$f" -vf "fps=15,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" "${f%.mp4}.gif"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,11 +73,11 @@ jobs:
         with:
           pattern: shots-*
           merge-multiple: true
-          path: docs/pr-15/editor
+          path: docs/pr-16/motion
       - name: Keep the screenshots on this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add docs/pr-15/editor
-          git commit -m "Editor screenshots" || exit 0
+          git add docs/pr-16/motion
+          git commit -m "Motion clips" || exit 0
           git push origin HEAD:pr-14-screenshots

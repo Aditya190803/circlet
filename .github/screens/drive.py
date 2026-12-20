@@ -273,7 +273,116 @@ def editor():
         shot("e4-add-nap-dragged")
 
 
+def record_start(name):
+    sh("rm", "-f", "/sdcard/%s.mp4" % name)
+    proc = subprocess.Popen(["adb", "shell", "screenrecord", "--bit-rate", "6000000", "--time-limit", "40", "/sdcard/%s.mp4" % name])
+    time.sleep(1.0)
+    return proc
+
+
+def record_stop(proc, name):
+    time.sleep(0.8)
+    sh("pkill", "-INT", "screenrecord")
+    try:
+        proc.wait(timeout=10)
+    except Exception:
+        proc.kill()
+    time.sleep(2)
+    subprocess.run(["adb", "pull", "/sdcard/%s.mp4" % name, os.path.join(OUT, name + ".mp4")])
+    log("recorded", name)
+
+
+def press(x, y):
+    sh("input", "motionevent", "DOWN", str(int(x)), str(int(y)))
+
+
+def glide(x0, x1, y, steps=24, pause=0.03):
+    for i in range(1, steps + 1):
+        sh("input", "motionevent", "MOVE", str(int(x0 + (x1 - x0) * i / steps)), str(int(y)))
+        time.sleep(pause)
+
+
+def lift(x, y):
+    sh("input", "motionevent", "UP", str(int(x)), str(int(y)))
+
+
+def track_at(track, fraction):
+    return track[0] + (track[2] - track[0]) * fraction
+
+
+def motion():
+    if not open_day_with_nap():
+        shot("m0-no-nap-day")
+        return
+    tap(find("Edit sleep"))
+    time.sleep(2)
+    track = find(", WOKE UP", exact=False)
+    if not track:
+        shot("m0-no-track")
+        return
+    y = (track[1] + track[3]) // 2
+    rec = record_start("timeline")
+    for f in (0.72, 0.55, 0.8):
+        sh("input", "tap", str(int(track_at(track, f))), str(y))
+        time.sleep(1.1)
+    x = track_at(track, 0.8)
+    press(x, y)
+    time.sleep(0.4)
+    glide(x, track_at(track, 0.88), y)
+    shot("m1-handle-held")
+    glide(track_at(track, 0.88), track_at(track, 1.0) - 2, y, steps=12)
+    time.sleep(0.4)
+    glide(track_at(track, 1.0) - 2, track_at(track, 0.7), y)
+    lift(track_at(track, 0.7), y)
+    time.sleep(0.8)
+    for label in ("+1 min", "+1 min", "−1 min"):
+        b = find(label, exact=False)
+        if b:
+            tap(b)
+    record_stop(rec, "timeline")
+    go_back()
+    time.sleep(1)
+
+    scroll_to("NAPS", top=0.1, bottom=0.45)
+    add = scroll_to("ADD NAP", top=0.2, bottom=0.85)
+    tap(add)
+    time.sleep(2)
+    track = find(", WOKE UP", exact=False)
+    if not track:
+        shot("m0-no-nap-track")
+        return
+    y = (track[1] + track[3]) // 2
+    rec = record_start("nap-problem")
+    sh("input", "tap", str(int(track_at(track, 0.04))), str(y))
+    time.sleep(1.2)
+    sh("input", "tap", str(int(track_at(track, 0.96))), str(y))
+    time.sleep(1.6)
+    shot("m2-nap-too-long")
+    sh("input", "tap", str(int(track_at(track, 0.3))), str(y))
+    time.sleep(1.6)
+    record_stop(rec, "nap-problem")
+    shot("m3-nap-fixed")
+    go_back()
+
+    open_sleep()
+    b = scroll_to("SLEEP PERFORMANCE", top=0.15, bottom=0.4)
+    hint = find("Tap, or hold and drag, to read")
+    if b:
+        y = (hint[3] if hint else b[3]) + dp(90)
+        rec = record_start("bars")
+        press(W * 0.15, y)
+        time.sleep(0.9)
+        glide(W * 0.15, W * 0.85, y, steps=40, pause=0.05)
+        shot("m4-bar-held")
+        glide(W * 0.85, W * 0.4, y, steps=24, pause=0.05)
+        lift(W * 0.4, y)
+        record_stop(rec, "bars")
+
+
 use_demo_backend()
+if os.environ.get("ONLY_MOTION") == "1":
+    step("motion", motion)
+    sys.exit(0)
 if os.environ.get("ONLY_EDITOR") == "1":
     step("editor", editor)
     sys.exit(0)
