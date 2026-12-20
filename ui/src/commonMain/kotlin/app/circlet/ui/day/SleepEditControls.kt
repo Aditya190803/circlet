@@ -174,7 +174,7 @@ fun NapsCard(day: DaySummary, date: LocalDate) {
         rows.added.forEach { nap ->
             if (shown++ > 0) Divider()
             NapRow(
-                content = { TileRow((nap.end - nap.start).hoursMinutes(), Palette.Sleep, "Nap · added", format.range(nap.start, nap.end)) },
+                content = { TileRow((nap.end - nap.start).hoursMinutes(), Palette.Sleep, "Nap", "${format.time(nap.start)} · added") },
                 action = "Remove",
             ) { save(edit.withoutAddedNap(nap)) }
         }
