@@ -1,5 +1,7 @@
 package app.circlet.ui.day
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +54,9 @@ import app.circlet.ui.design.caps
 import app.circlet.ui.design.label
 import app.circlet.ui.design.minutesWords
 import app.circlet.ui.design.number
+import app.circlet.ui.design.springBouncy
+import app.circlet.ui.design.springSnappy
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -62,6 +68,9 @@ private val TrackHeight = 150.dp
  * A stretch of time drawn over the heart rate behind it, with the window from [window]'s start to
  * its end lit between two handles. Drag a handle, or tap where it should go, to move it to the
  * nearest five minutes; the buttons under the track move the last handle touched by one minute.
+ * A held handle grows and follows the finger; a tap or a button glides it. Each step ticks, a step
+ * onto the hour ticks firmer, and arriving at a limit (the span, now, the shortest window) buzzes once
+ * until the handle leaves it.
  * [startLabel] and [endLabel] name the two ends, such as FELL ASLEEP and WOKE UP.
  */
 @Composable
@@ -77,16 +86,42 @@ internal fun WindowTimeline(
     val format = LocalTimeFormat.current
     val haptics = LocalHapticFeedback.current
     var active by remember { mutableStateOf(Handle.END) }
+    var held by remember { mutableStateOf(false) }
+    var pinned by remember { mutableStateOf(false) }
     val current by rememberUpdatedState(window)
     val report by rememberUpdatedState(onChange)
 
-    fun move(handle: Handle, to: Instant, snap: kotlin.time.Duration = SNAP) {
+    fun move(handle: Handle, to: Instant, snap: Duration = SNAP, tick: Boolean = true) {
         val next = moveHandle(span, current, handle, to, snap)
+        val moved = if (handle == Handle.START) next.first else next.second
+        val limited = touchesLimit(span, current, handle, moved)
+        if (limited && !pinned) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        pinned = limited
         if (next != current) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (tick && !limited) {
+                val onTheHour = moved.toLocalDateTime(format.zone).minute == 0
+                haptics.performHapticFeedback(if (onTheHour) HapticFeedbackType.SegmentTick else HapticFeedbackType.TextHandleMove)
+            }
             report(next)
         }
     }
+
+    val leftEdge = remember(span) { Animatable(span.fraction(window.first)) }
+    val rightEdge = remember(span) { Animatable(span.fraction(window.second)) }
+    LaunchedEffect(span, window.first, held) {
+        if (held) leftEdge.snapTo(span.fraction(window.first)) else leftEdge.animateTo(span.fraction(window.first), springSnappy())
+    }
+    LaunchedEffect(span, window.second, held) {
+        if (held) rightEdge.snapTo(span.fraction(window.second)) else rightEdge.animateTo(span.fraction(window.second), springSnappy())
+    }
+    fun grow(handle: Handle) = when {
+        handle != active -> 1f
+        held -> 1.3f
+        else -> 1.12f
+    }
+    val startGrow by animateFloatAsState(grow(Handle.START), springBouncy(), label = "startGrow")
+    val endGrow by animateFloatAsState(grow(Handle.END), springBouncy(), label = "endGrow")
+    val glow by animateFloatAsState(if (held) 0.26f else 0.16f, springSnappy(), label = "glow")
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -110,23 +145,30 @@ internal fun WindowTimeline(
                         val fraction = offset.x / size.width
                         val handle = nearerHandle(span, current, fraction)
                         active = handle
-                        move(handle, span.at(fraction))
+                        pinned = false
+                        move(handle, span.reach(fraction))
                     }
                 }
                 .pointerInput(span) {
                     detectHorizontalDragGestures(
-                        onDragStart = { offset -> active = nearerHandle(span, current, offset.x / size.width) },
+                        onDragStart = { offset ->
+                            active = nearerHandle(span, current, offset.x / size.width)
+                            held = true
+                            pinned = false
+                        },
+                        onDragEnd = { held = false },
+                        onDragCancel = { held = false },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            move(active, span.at(change.position.x / size.width))
+                            move(active, span.reach(change.position.x / size.width))
                         },
                     )
                 }
                 .semantics { contentDescription = "$startLabel ${format.time(window.first)}, $endLabel ${format.time(window.second)}" },
         ) {
             Canvas(Modifier.fillMaxWidth().height(TrackHeight)) {
-                val left = size.width * span.fraction(window.first)
-                val right = size.width * span.fraction(window.second)
+                val left = size.width * leftEdge.value
+                val right = size.width * rightEdge.value
                 val future = size.width * span.fraction(span.latest)
 
                 // Hour lines every two hours, on the hour in local time.
@@ -141,7 +183,7 @@ internal fun WindowTimeline(
                     tick += 1.hours
                 }
 
-                drawRect(color.copy(alpha = 0.16f), Offset(left, 0f), Size(right - left, size.height))
+                drawRect(color.copy(alpha = glow), Offset(left, 0f), Size(right - left, size.height))
                 if (future < size.width) {
                     drawRect(Palette.Scrim, Offset(future, 0f), Size(size.width - future, size.height))
                 }
@@ -169,9 +211,10 @@ internal fun WindowTimeline(
 
                 for ((x, handle) in listOf(left to Handle.START, right to Handle.END)) {
                     val lit = handle == active
+                    val scale = if (handle == Handle.START) startGrow else endGrow
                     val stroke = (if (lit) 3 else 2).dp.toPx()
                     drawLine(if (lit) Palette.White else color, Offset(x, 0f), Offset(x, size.height), stroke)
-                    val knob = Size(18.dp.toPx(), 30.dp.toPx())
+                    val knob = Size(18.dp.toPx() * scale, 30.dp.toPx() * scale)
                     val top = (size.height - knob.height) / 2
                     drawRoundRect(if (lit) Palette.White else color, Offset(x - knob.width / 2, top), knob, CornerRadius(knob.width / 2))
                     for (row in -1..1) {
@@ -190,9 +233,15 @@ internal fun WindowTimeline(
                 style = label(12.sp, Palette.Dim),
                 modifier = Modifier.weight(1f),
             )
-            SmallButton("−1 min") { move(active, (if (active == Handle.START) window.first else window.second) - 1.minutes, 1.minutes) }
+            SmallButton("−1 min") {
+                pinned = false
+                move(active, (if (active == Handle.START) window.first else window.second) - 1.minutes, 1.minutes, tick = false)
+            }
             Spacer(Modifier.width(Space.sm))
-            SmallButton("+1 min") { move(active, (if (active == Handle.START) window.first else window.second) + 1.minutes, 1.minutes) }
+            SmallButton("+1 min") {
+                pinned = false
+                move(active, (if (active == Handle.START) window.first else window.second) + 1.minutes, 1.minutes, tick = false)
+            }
         }
     }
 }

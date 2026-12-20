@@ -1,6 +1,5 @@
 package app.circlet.ui.alarm
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +48,7 @@ import app.circlet.ui.design.body
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
 import app.circlet.ui.design.format
+import app.circlet.ui.design.pressable
 import app.circlet.ui.state.containerViewModel
 import kotlinx.datetime.LocalTime
 
@@ -169,7 +169,7 @@ private fun AlarmRow(
         Column(
             Modifier
                 .weight(1f)
-                .clickable(role = Role.Button, onClickLabel = "Edit alarm $time", onClick = onEdit),
+                .pressable(pressedScale = 0.985f, role = Role.Button, onClickLabel = "Edit alarm $time", onClick = onEdit),
         ) {
             Text(
                 time,

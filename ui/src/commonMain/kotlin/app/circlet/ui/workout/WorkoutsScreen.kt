@@ -1,6 +1,5 @@
 package app.circlet.ui.workout
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -46,6 +45,7 @@ import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.glyph
 import app.circlet.ui.design.label
+import app.circlet.ui.design.pressable
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.containerViewModel
 import kotlin.time.Clock
@@ -141,7 +141,7 @@ private fun ActivityRow(
         Column(
             Modifier
                 .weight(1f)
-                .clickable(role = Role.Button, onClickLabel = "Open $name", onClick = onOpen),
+                .pressable(pressedScale = 0.985f, role = Role.Button, onClickLabel = "Open $name", onClick = onOpen),
         ) {
             Text(name, style = label(13.sp, Palette.White))
             Text(

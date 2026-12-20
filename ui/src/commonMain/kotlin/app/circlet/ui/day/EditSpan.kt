@@ -30,6 +30,9 @@ internal data class EditSpan(val start: Instant, val end: Instant, val latest: I
     fun fraction(at: Instant): Float = ((at - start) / length).toFloat().coerceIn(0f, 1f)
 
     fun at(fraction: Float): Instant = start + length * fraction.coerceIn(0f, 1f).toDouble()
+
+    /** Where a touch at [fraction] points, even off either end, so a move past the edge reads as held back. */
+    fun reach(fraction: Float): Instant = start + length * fraction.toDouble()
 }
 
 /** Which end of the marked stretch a touch moves. */
@@ -59,6 +62,21 @@ private fun spanAround(from: Instant, to: Instant, now: Instant, window: Pair<In
     return EditSpan(start, end, minOf(end, now))
 }
 
+/** [at] rounded to the nearest [snap]. */
+internal fun snapped(at: Instant, snap: Duration = SNAP): Instant {
+    val step = snap.inWholeSeconds
+    return Instant.fromEpochSeconds((at.epochSeconds.toDouble() / step).roundToLong() * step)
+}
+
+/**
+ * Whether [handle], moved to [at] from [window], sits on the furthest [moveHandle] lets it go:
+ * the edge of the span or now on one side, the shortest window from the other handle on the other.
+ */
+internal fun touchesLimit(span: EditSpan, window: Pair<Instant, Instant>, handle: Handle, at: Instant): Boolean = when (handle) {
+    Handle.START -> at <= span.start || at >= maxOf(span.start, minOf(window.second, span.latest) - SHORTEST)
+    Handle.END -> at >= span.latest || at <= minOf(window.first + SHORTEST, span.latest)
+}
+
 /** The handle nearer to a touch at [fraction] of the span; between them, the nearer edge still wins. */
 internal fun nearerHandle(span: EditSpan, window: Pair<Instant, Instant>, fraction: Float): Handle {
     val toStart = kotlin.math.abs(fraction - span.fraction(window.first))
@@ -80,8 +98,7 @@ internal fun moveHandle(
     snap: Duration = SNAP,
 ): Pair<Instant, Instant> {
     if (span.latest - span.start < SHORTEST) return window
-    val step = snap.inWholeSeconds
-    val rounded = Instant.fromEpochSeconds((to.epochSeconds.toDouble() / step).roundToLong() * step)
+    val rounded = snapped(to, snap)
     return when (handle) {
         Handle.START -> {
             val start = rounded.coerceIn(span.start, maxOf(span.start, minOf(window.second, span.latest) - SHORTEST))
