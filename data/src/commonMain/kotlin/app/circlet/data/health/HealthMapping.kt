@@ -5,6 +5,7 @@ import app.circlet.core.ActivitySource
 import app.circlet.core.DaySummary
 import app.circlet.core.HealthKind
 import app.circlet.core.SleepSession
+import app.circlet.core.isEntered
 import app.circlet.core.SleepStage
 import app.circlet.core.Sport
 import kotlin.time.Duration.Companion.milliseconds
@@ -73,6 +74,8 @@ fun healthWrites(day: DaySummary, zone: TimeZone, now: Instant): List<HealthWrit
 }
 
 private fun sleepWrite(session: SleepSession, zone: TimeZone, now: Instant): HealthWrite? {
+    // Health Connect gets measured sleep only; a night or nap the user entered stays in Circlet.
+    if (session.isEntered) return null
     val range = clip(session.start, session.end, now) ?: return null
     val stages = session.epochs.mapNotNull { epoch ->
         val end = epoch.start + epoch.duration

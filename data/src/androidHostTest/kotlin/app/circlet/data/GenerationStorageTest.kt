@@ -46,6 +46,10 @@ class GenerationStorageTest {
                 assertTrue(it.moveToFirst())
                 assertEquals("1000", it.getString(0))
             }
+            val edit = JSONObject().put("date", "2026-06-15").put("start_epoch", 100).put("end_epoch", 200)
+                .put("deleted", 0).put("rejected_naps", "5")
+            applyCloudRow(db, tables.getValue("sleep_edits"), CloudRow("sleep_edits", cloudKey("2026-06-15"), packCloudJson(edit)))
+            assertEquals("", database.sleepEdits().get("2026-06-15")!!.addedNaps)
             sample.put("unexpected", 1)
             assertTrue(runCatching {
                 applyCloudRow(db, tables.getValue("samples"), CloudRow("samples", cloudKey("1000"), packCloudJson(sample)))

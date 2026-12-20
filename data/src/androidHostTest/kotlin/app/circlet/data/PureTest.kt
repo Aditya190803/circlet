@@ -37,6 +37,8 @@ import app.circlet.data.codec.unpackGravity
 import app.circlet.data.codec.unpackRr
 import app.circlet.data.db.CircletDatabase
 import app.circlet.data.db.CircletMigrations
+import app.circlet.core.ADDED_NAP_ID_PREFIX
+import app.circlet.core.ENTERED_SLEEP_ID_PREFIX
 import app.circlet.data.health.HealthRecordClient
 import app.circlet.data.health.HealthWrite
 import app.circlet.data.health.healthWrites
@@ -104,7 +106,7 @@ class PureTest {
 
     @Test
     fun schemaVersionHasNoMissingMigrations() {
-        assertEquals(4, CircletDatabase.VERSION)
+        assertEquals(5, CircletDatabase.VERSION)
         assertTrue(CircletMigrations.missingSteps().isEmpty())
     }
 
@@ -244,6 +246,13 @@ class PureTest {
             end = now + 2.hours,
         )
         assertTrue(healthWrites(day.copy(activities = listOf(future)), TimeZone.UTC, now).none { it.kind == HealthKind.WORKOUTS })
+
+        val night = day.sleep.value!!
+        val entered = day.copy(
+            sleep = Metric.of(night.copy(id = "${ENTERED_SLEEP_ID_PREFIX}$date", epochs = emptyList()), Confidence.LOW),
+            naps = listOf(night.copy(id = "${ADDED_NAP_ID_PREFIX}$date-1", kind = SleepKind.NAP, epochs = emptyList())),
+        )
+        assertTrue(healthWrites(entered, TimeZone.UTC, now).none { it.kind == HealthKind.SLEEP })
     }
 
     @Test

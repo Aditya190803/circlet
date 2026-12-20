@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import app.circlet.core.AbsentReason
+import app.circlet.core.AddedNap
 import app.circlet.core.CoreError
 import app.circlet.core.DayEngine
 import app.circlet.core.DayInput
@@ -80,6 +81,67 @@ class SleepEditStoreTest {
             assertTrue(CircletMigrations.missingSteps().isEmpty())
         } finally {
             db.close()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun migrationFourToFiveKeepsEditsAndRescoresEditedNights() {
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = Unit
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        val db = helper.writableDatabase
+        try {
+            CircletMigrations.MIGRATION_2_3.migrate(db)
+            db.execSQL("CREATE TABLE day_summaries (date TEXT PRIMARY KEY NOT NULL, algorithmVersion INTEGER NOT NULL, computedAtMillis INTEGER NOT NULL, payload TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE dirty_days (date TEXT PRIMARY KEY NOT NULL, generation INTEGER NOT NULL)")
+            for ((day, version) in listOf("2026-06-14" to 15, "2026-06-15" to 15, "2026-06-16" to 15, "2026-06-17" to -1)) {
+                db.execSQL("INSERT INTO day_summaries VALUES ('$day', $version, 0, '')")
+            }
+            db.execSQL("INSERT INTO dirty_days VALUES ('2026-06-16', 3)")
+            db.execSQL("INSERT INTO sleep_edits VALUES ('2026-06-15', 100, 200, 0, '5,9')")
+            db.execSQL("INSERT INTO sleep_edits VALUES ('2026-06-13', NULL, NULL, 0, '7')")
+            CircletMigrations.MIGRATION_4_5.migrate(db)
+            db.query("SELECT rejected_naps, added_naps FROM sleep_edits WHERE date = '2026-06-15'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("5,9", it.getString(0))
+                assertEquals("", it.getString(1))
+            }
+            // The edited window's date and the computed days after it are scored again; imported days are not.
+            val dirty = mutableMapOf<String, Long>()
+            db.query("SELECT date, generation FROM dirty_days").use { while (it.moveToNext()) dirty[it.getString(0)] = it.getLong(1) }
+            assertEquals(mapOf("2026-06-15" to 1L, "2026-06-16" to 4L), dirty)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun addedNapsAreStoredInOrderAndReachTheEngine() = runBlocking {
+        val opened = open()
+        try {
+            val later = AddedNap(Instant.parse("2026-06-15T11:00:00Z"), Instant.parse("2026-06-15T11:20:00Z"))
+            val earlier = AddedNap(Instant.parse("2026-06-15T09:00:00Z"), Instant.parse("2026-06-15T09:45:00Z"))
+            assertTrue(opened.data.metrics.saveSleepEdit(date, SleepEdit(addedNaps = listOf(later, earlier))) is Outcome.Ok)
+            assertEquals(listOf(earlier, later), opened.data.metrics.observeSleepEdit(date).first()?.addedNaps)
+            assertEquals("1781514000:1781516700,1781521200:1781522400", opened.data.database.sleepEdits().get(date.toString())!!.addedNaps)
+
+            opened.data.recomputeNow()
+            assertEquals(listOf(earlier, later), opened.engine.seen.single { it.date == date }.sleepEdit?.addedNaps)
+
+            val overlapping = SleepEdit(addedNaps = listOf(earlier, earlier))
+            val refused = opened.data.metrics.saveSleepEdit(date, overlapping)
+            assertTrue(refused is Outcome.Err && refused.error is CoreError.Invalid)
+            val future = SleepEdit(addedNaps = listOf(AddedNap(time.now(), time.now() + 600.seconds)))
+            assertTrue(opened.data.metrics.saveSleepEdit(date, future) is Outcome.Err)
+        } finally {
+            opened.close()
         }
     }
 

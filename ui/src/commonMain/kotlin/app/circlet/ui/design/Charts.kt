@@ -19,9 +19,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Brush
@@ -55,6 +60,8 @@ import app.circlet.core.StressPoint
 import app.circlet.core.ZoneMinutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalDate
 
 @Composable
 private fun DayAxis() {
@@ -76,28 +83,55 @@ private fun ChartNote(text: String) {
     )
 }
 
+/** How long a tap's reading stays up. */
+private const val TAP_READOUT_MS = 2_500L
+
 /**
- * Press and hold, then drag, to read a chart. Reports the touch as a fraction of the
- * chart width, and null when the finger lifts. Waiting for the hold leaves a plain
- * vertical swipe to the page scroll.
+ * Press and hold, then drag, to read a chart; a tap reads one point for a moment. Reports the
+ * touch as a fraction of the chart width, and null when the reading goes away. Waiting for the
+ * hold leaves a plain vertical swipe to the page scroll.
  */
 fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = composed {
     val haptics = LocalHapticFeedback.current
+    val report by rememberUpdatedState(onChange)
+    var taps by remember { mutableIntStateOf(0) }
+    var holding by remember { mutableStateOf(false) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        delay(TAP_READOUT_MS)
+        if (!holding) report(null)
+    }
+    // The drag detector sits inside the tap detector, so it sees the lift of a hold first and
+    // consumes it; the tap detector then only fires for a quick tap.
     pointerInput(key) {
+        detectTapGestures(onTap = {
+            report((it.x / size.width).coerceIn(0f, 1f))
+            taps++
+        })
+    }.pointerInput(key) {
         detectDragGesturesAfterLongPress(
             onDragStart = {
+                holding = true
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onChange((it.x / size.width).coerceIn(0f, 1f))
+                report((it.x / size.width).coerceIn(0f, 1f))
             },
             onDrag = { change, _ ->
                 change.consume()
-                onChange((change.position.x / size.width).coerceIn(0f, 1f))
+                report((change.position.x / size.width).coerceIn(0f, 1f))
             },
-            onDragEnd = { onChange(null) },
-            onDragCancel = { onChange(null) },
+            onDragEnd = {
+                holding = false
+                report(null)
+            },
+            onDragCancel = {
+                holding = false
+                report(null)
+            },
         )
     }
 }
+
+private const val SCRUB_HINT = "Tap, or hold and drag, to read"
 
 /** The line above a chart that shows what is under the finger, or a quiet hint when nothing is held. */
 @Composable
@@ -181,7 +215,7 @@ fun HeartRateChart(
                 Spacer(Modifier.weight(1f))
                 Text("Range ${readings.min()}–${readings.max()}", style = label(10.sp, Palette.Faint))
             } else if (valid.isNotEmpty() && !loading) {
-                Text("Hold and drag to read", style = label(10.sp, Palette.Ghost))
+                Text(SCRUB_HINT, style = label(10.sp, Palette.Ghost))
                 Spacer(Modifier.weight(1f))
                 Text("Day range ${valid.min()}–${valid.max()}", style = label(10.sp, Palette.Faint))
             }
@@ -308,7 +342,7 @@ fun Hypnogram(session: SleepSession, modifier: Modifier = Modifier) {
                 Spacer(Modifier.weight(1f))
                 Text(minutesWords((held.end - held.start).inWholeMinutes), style = label(10.sp, Palette.Faint))
             } else {
-                Text("Hold and drag to read", style = label(10.sp, Palette.Ghost))
+                Text(SCRUB_HINT, style = label(10.sp, Palette.Ghost))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -426,6 +460,10 @@ private fun stageShort(stage: SleepStage): String = when (stage) {
 /**
  * One bar per day. A null value draws the short ghost dash, so a week with gaps still reads
  * as a week. [selected] marks the day the screen is showing.
+ *
+ * Tap a bar, or hold and drag across them, to read one: the line above the bars gives its
+ * reading (from [readings], else its caption) and its day (from [dates], else its label).
+ * More than a week of bars always shares the width, so every bar stays on screen.
  */
 @Composable
 fun WeekBars(
@@ -437,48 +475,64 @@ fun WeekBars(
     selected: Int = values.lastIndex,
     loading: Boolean = false,
     compact: Boolean = false,
+    dates: List<LocalDate>? = null,
+    readings: List<String>? = null,
 ) {
     val flat = loading || values.all { it == null }
+    val shared = compact || values.size > 7
     var touch by remember(values.size) { mutableStateOf<Float?>(null) }
-    val held = touch?.let { (it * values.size).toInt().coerceIn(0, values.lastIndex) }
+    val held = touch?.let { heldBar(it, values.size) }?.takeUnless { flat }
     val reveal = rememberReveal(values, durationMs = 560)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(if (flat) 44.dp else 150.dp)
-            .scrub(values.size) { touch = it },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        values.forEachIndexed { i, v ->
-            val barTarget = if (v == null || loading) 3.dp else (100f * (v / max).coerceIn(0.03f, 1f) * reveal).coerceAtLeast(3f).dp
-            val barHeight by animateDpAsState(barTarget, animationSpec = springGentle(), label = "weekBar$i")
-            val barAlpha by animateFloatAsState(if (held != null && held != i) 0.28f else 1f, tween(160), label = "barAlpha$i")
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = (if (compact) Modifier.weight(1f) else Modifier.width(38.dp))
-                    .clip(Shapes.chip)
-                    .background(if (i == selected) Color(0x14FFFFFF) else Color.Transparent)
-                    .padding(top = 6.dp, bottom = 4.dp),
-            ) {
-                Text(
-                    if (loading) "" else captions[i],
-                    style = number(10.sp, if (held != null && held != i) Palette.Ghost else colors[i]),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    Modifier
-                        .width(12.dp)
-                        .height(barHeight)
-                        .clip(Shapes.bar)
-                        .background(
-                            if (v == null || loading) Palette.Ghost else colors[i].copy(alpha = barAlpha),
-                        ),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(labels[i], style = label(10.sp, if (i == (held ?: selected)) Palette.White else Palette.Faint).copy(fontWeight = if (i == selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium))
+    Column(Modifier.fillMaxWidth()) {
+        ScrubReadout(
+            value = held?.let { barReading(values[it], (readings ?: captions)[it]) },
+            detail = held?.let { dates?.getOrNull(it)?.barDay() ?: labels[it] },
+            idle = if (flat) null else SCRUB_HINT,
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(if (flat) 44.dp else 150.dp)
+                .scrub(values.size) { touch = it },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            values.forEachIndexed { i, v ->
+                val barTarget = if (v == null || loading) 3.dp else (100f * (v / max).coerceIn(0.03f, 1f) * reveal).coerceAtLeast(3f).dp
+                val barHeight by animateDpAsState(barTarget, animationSpec = springGentle(), label = "weekBar$i")
+                val barAlpha by animateFloatAsState(if (held != null && held != i) 0.28f else 1f, tween(160), label = "barAlpha$i")
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = (if (shared) Modifier.weight(1f) else Modifier.width(38.dp))
+                        .clip(Shapes.chip)
+                        .background(if (i == selected) Color(0x14FFFFFF) else Color.Transparent)
+                        .padding(top = 6.dp, bottom = 4.dp),
+                ) {
+                    Text(
+                        if (loading) "" else captions[i],
+                        style = number(10.sp, if (held != null && held != i) Palette.Ghost else colors[i]),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        Modifier
+                            .width(12.dp)
+                            .height(barHeight)
+                            .clip(Shapes.bar)
+                            .background(
+                                if (v == null || loading) Palette.Ghost else colors[i].copy(alpha = barAlpha),
+                            ),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        labels[i],
+                        style = label(10.sp, if (i == (held ?: selected)) Palette.White else Palette.Faint).copy(fontWeight = if (i == selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(unbounded = true),
+                    )
+                }
             }
         }
     }
@@ -551,7 +605,7 @@ fun StressTimeline(points: List<StressPoint>, dayStart: Instant, emptyText: Stri
         ScrubReadout(
             value = if (inHour.isEmpty()) null else "STRESS ${inHour.map { it.score }.average().roundToInt()}",
             detail = hour?.takeIf { inHour.isNotEmpty() }?.let { minuteLabel(it * 60, twentyFourHour) },
-            idle = null,
+            idle = if (points.isEmpty()) null else SCRUB_HINT,
         )
         Box(contentAlignment = Alignment.Center) {
             Canvas(

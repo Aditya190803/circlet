@@ -2,6 +2,7 @@ package app.circlet.analytics.engine
 
 import app.circlet.core.AbsentReason
 import app.circlet.core.ActivitySource
+import app.circlet.core.AddedNap
 import app.circlet.core.CalibrationStatus
 import app.circlet.core.Confidence
 import app.circlet.core.DayInput
@@ -170,6 +171,84 @@ class DayEngineTest {
 
         assertEquals(plain, empty)
         assertEquals(plain, unmatched)
+    }
+
+    @Test
+    fun aNightAddedWithoutStrapReadingsIsKeptAsEnteredWithNoStages() {
+        val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val start = date.minus(1, DateTimeUnit.DAY).atTime(23, 0).toInstant(zone)
+        val end = date.atTime(6, 30).toInstant(zone)
+        val edit = SleepEdit(start = start, end = end)
+        val noReadings = engine.computeDay(input(date, emptyList(), now, emptyList()).copy(sleepEdit = edit))
+        val awakeAllDay = engine.computeDay(
+            input(date, daySamples(date, 0).filter { it.epochSecond >= end.epochSeconds }, now, emptyList()).copy(sleepEdit = edit),
+        )
+
+        for (day in listOf(noReadings, awakeAllDay)) {
+            val session = day.sleep.value
+            assertNotNull("sleep ${day.sleep.absentReason}", session)
+            assertEquals(start, session!!.start)
+            assertEquals(end, session.end)
+            assertEquals(7.5.hours, session.timeAsleep)
+            assertTrue(session.epochs.isEmpty())
+            assertNull(session.efficiency.value)
+            assertEquals(Confidence.LOW, day.sleep.confidence)
+        }
+        val unedited = engine.computeDay(input(date, emptyList(), now, emptyList()))
+        assertEquals(AbsentReason.NOT_WORN, unedited.sleep.absentReason)
+    }
+
+    @Test
+    fun anAddedNapCountsAndReplacesADetectedNapItOverlaps() {
+        val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val samples = daySamples(date, 0)
+        val napStart = date.atTime(14, 0).toInstant(zone)
+        val nap = AddedNap(napStart, napStart + 0.5.hours)
+        val plain = engine.computeDay(input(date, samples, now, emptyList()))
+        val added = engine.computeDay(input(date, samples, now, emptyList()).copy(sleepEdit = SleepEdit(addedNaps = listOf(nap))))
+
+        val logged = added.naps.single { it.start == napStart }
+        assertEquals(0.5.hours, logged.timeAsleep)
+        assertTrue(logged.epochs.isEmpty())
+        assertTrue(added.naps.none { it !== logged && it.start < nap.end && nap.start < it.end })
+        assertEquals(added.naps.sortedBy { it.start }, added.naps)
+        val creditPlain = plain.sleepNeed.breakdown!!.napCredit
+        val creditAdded = added.sleepNeed.breakdown!!.napCredit
+        assertTrue("nap credit $creditPlain -> $creditAdded", creditAdded > creditPlain)
+
+        val offWrist = engine.computeDay(input(date, emptyList(), now, emptyList()).copy(sleepEdit = SleepEdit(addedNaps = listOf(nap))))
+        assertEquals(listOf(napStart), offWrist.naps.map { it.start })
+    }
+
+    @Test
+    fun aNapInsideTheNightIsNotCountedTwice() {
+        val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val start = date.minus(1, DateTimeUnit.DAY).atTime(23, 0).toInstant(zone)
+        val end = date.atTime(6, 30).toInstant(zone)
+        val inside = AddedNap(date.atTime(3, 0).toInstant(zone), date.atTime(3, 30).toInstant(zone))
+        val day = engine.computeDay(
+            input(date, emptyList(), now, emptyList()).copy(sleepEdit = SleepEdit(start = start, end = end, addedNaps = listOf(inside))),
+        )
+        assertNotNull(day.sleep.value)
+        assertTrue(day.naps.isEmpty())
+    }
+
+    @Test
+    fun anEnteredNightOnAnUnwornDayCountsTowardConsistency() {
+        val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val history = (1..3).map { back ->
+            val day = date.minus(back, DateTimeUnit.DAY)
+            engine.computeDay(input(day, daySamples(day, back), day.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone), emptyList()))
+        }.reversed()
+        val start = date.minus(1, DateTimeUnit.DAY).atTime(23, 0).toInstant(zone)
+        val end = date.atTime(6, 30).toInstant(zone)
+        val entered = engine.computeDay(input(date, emptyList(), now, history).copy(sleepEdit = SleepEdit(start = start, end = end)))
+        val unedited = engine.computeDay(input(date, emptyList(), now, history))
+        assertNotNull(entered.sleepConsistency.index.value)
+        assertTrue(
+            "entered ${entered.sleepConsistency.index.value}, unedited ${unedited.sleepConsistency.index.value}",
+            entered.sleepConsistency.index.value != unedited.sleepConsistency.index.value,
+        )
     }
 
     @Test

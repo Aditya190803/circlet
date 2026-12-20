@@ -427,6 +427,7 @@ private fun TrendBody(kind: MetricKind, trend: MetricTrend) {
     val dates = trend.window.dates()
     val values = trend.points.map { it.value?.toFloat() }
     val isWeek = trend.range == TrendRange.WEEK
+    val readings = trend.points.map { point -> point.value?.let { kind.format(it) } ?: "" }
     Card(title = windowLabel(trend.window)) {
         WeekBars(
             values = values,
@@ -439,11 +440,9 @@ private fun TrendBody(kind: MetricKind, trend: MetricTrend) {
             colors = trend.points.map { point ->
                 if (kind == MetricKind.RECOVERY) Palette.recovery(point.value?.roundToInt()) else Palette.Teal
             },
-            captions = if (isWeek) {
-                trend.points.map { point -> point.value?.let { kind.format(it) } ?: "" }
-            } else {
-                values.map { "" }
-            },
+            captions = if (isWeek) readings else values.map { "" },
+            dates = dates,
+            readings = readings,
         )
     }
     val unit = kind.unit().takeIf { it.isNotEmpty() && it != "%" && !kind.isDuration() }
@@ -558,6 +557,7 @@ private fun RecapBody(recap: WeeklyRecap) {
                 max = 100f,
                 colors = recap.days.map { Palette.recovery(it.recovery.score.value) },
                 captions = recap.days.map { day -> day.recovery.score.value?.let { "${it}%" } ?: "" },
+                dates = recap.days.map { it.date },
             )
         }
     }

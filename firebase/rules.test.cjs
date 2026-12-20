@@ -14,9 +14,9 @@ const row = () => ({ deleted: false, data: 'compressed-record', updatedAt: serve
 const databaseSource = fs.readFileSync('../data/src/commonMain/kotlin/app/circlet/data/db/CircletDatabase.kt', 'utf8');
 const currentSchema = Number(databaseSource.match(/const val VERSION\s*=\s*(\d+)/)[1]);
 
-test('the app schema and the previous published schema can upload atomically', async () => {
+test('the app schema and the previous published schemas can upload atomically', async () => {
   const db = env.authenticatedContext('schema-check').database();
-  for (const schema of [3, currentSchema]) {
+  for (const schema of [3, currentSchema - 1, currentSchema]) {
     await assertSucceeds(update(ref(db, 'users/schema-check'), {
       'meta/format': 1, 'meta/schema': schema, 'v1/sample_hours/31': row(),
     }));

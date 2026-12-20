@@ -5,7 +5,11 @@
 package app.circlet.analytics.sleep
 
 import app.circlet.analytics.foundations.roundHalfAwayFromZero
+import app.circlet.core.ADDED_NAP_ID_PREFIX
+import app.circlet.core.ENTERED_SLEEP_ID_PREFIX
+import app.circlet.core.isEntered
 import app.circlet.core.AbsentReason
+import app.circlet.core.Confidence
 import app.circlet.core.DaySummary
 import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
 import app.circlet.core.ageOn
@@ -94,8 +98,10 @@ internal fun segmentDay(
     edit: SleepEdit? = null,
 ): SleepSegments {
     profile.hashCode()
+    val added = addedNapSessions(date, edit)
     if (!series.worn || series.accel.isEmpty()) {
-        return SleepSegments(series, Metric.absent(AbsentReason.NOT_WORN), emptyList())
+        val main = edit?.window?.let { enteredMain(date, it) } ?: Metric.absent(AbsentReason.NOT_WORN)
+        return SleepSegments(series, main, added.outside(main.value))
     }
     val offsets = zoneOffsets(zone)
     val blocks = history.mapNotNull { day ->
@@ -126,13 +132,48 @@ internal fun segmentDay(
     val main = when {
         edit?.deleted == true -> Metric.absent<CoreSession>(AbsentReason.NO_SLEEP)
         !segmentation.present || segmentation.tstSec == null ->
-            Metric.absent<CoreSession>(AbsentReason.NO_SLEEP)
+            edit?.window?.let { enteredMain(date, it) } ?: Metric.absent<CoreSession>(AbsentReason.NO_SLEEP)
         else -> coreValue(mainSession(date, segmentation, series), segmentation.confidence)
     }
     val rejected = edit?.rejectedNaps?.map { it.epochSeconds }.orEmpty().toSet()
-    val naps = napSessions(date, series, segmentation, mask).filter { it.start.epochSeconds !in rejected }
-    return SleepSegments(series, main, naps)
+    // A nap the user logged replaces any detected nap it overlaps.
+    val logged = added.outside(main.value)
+    val detected = napSessions(date, series, segmentation, mask).filter { nap ->
+        nap.start.epochSeconds !in rejected && logged.none { it.start < nap.end && nap.start < it.end }
+    }
+    return SleepSegments(series, main, (detected + logged).sortedBy { it.start })
 }
+
+/**
+ * The night the user entered, when the readings cannot stage it: the strap was off, or too little
+ * of the window was observed. It has no stages, and its time asleep is the time the user gave.
+ */
+private fun enteredMain(date: LocalDate, window: Pair<Instant, Instant>): Metric<CoreSession> =
+    Metric.of(enteredSession("$ENTERED_SLEEP_ID_PREFIX$date", SleepKind.MAIN, window.first, window.second), Confidence.LOW)
+
+/** Drops naps that overlap [night]: that time is already counted as the night. */
+private fun List<CoreSession>.outside(night: CoreSession?): List<CoreSession> =
+    if (night == null) this else filterNot { it.start < night.end && night.start < it.end }
+
+// Keyed by start, so a nap keeps its id when another is added or removed.
+private fun addedNapSessions(date: LocalDate, edit: SleepEdit?): List<CoreSession> =
+    edit?.addedNaps.orEmpty().sortedBy { it.start }.map { nap ->
+        enteredSession("$ADDED_NAP_ID_PREFIX$date-${nap.start.epochSeconds}", SleepKind.NAP, nap.start, nap.end)
+    }
+
+private fun enteredSession(id: String, kind: SleepKind, start: Instant, end: Instant): CoreSession = CoreSession(
+    id = id,
+    kind = kind,
+    start = start,
+    end = end,
+    epochs = emptyList(),
+    cycles = emptyList(),
+    latency = Duration.ZERO,
+    efficiency = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    wakeEvents = emptyList(),
+    timeInBed = end - start,
+    timeAsleep = end - start,
+)
 
 /** The cheap half of [computeSleep]: need, debt, performance and consistency. */
 internal fun finishSleep(
@@ -444,7 +485,10 @@ private fun consistencyOf(
     val today = indexOf[date]
     if (today != null) {
         if (!worn) {
+            // Without readings only a night the user entered is known; the rest of the day stays unobserved.
             valid[today].fill(false)
+            main.value?.takeIf { it.isEntered }?.let { paint(it, days, asleep, valid, zone) }
+            for (nap in naps) if (nap.isEntered) paint(nap, days, asleep, valid, zone)
         } else {
             val session = main.value
             if (session != null) {
@@ -481,7 +525,8 @@ private fun paint(
         val slot = indexOf[local.date]
         if (slot != null) {
             val minute = local.hour * 60 + local.minute
-            val stage = stageAt(session, t)
+            // A night with no stages (entered by hand or imported) counts as asleep throughout.
+            val stage = if (session.epochs.isEmpty()) SleepStage.LIGHT else stageAt(session, t)
             if (stage != null && stage != SleepStage.AWAKE) asleep[slot][minute] = true
             valid[slot][minute] = true
         }

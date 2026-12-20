@@ -237,6 +237,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             WeekBars(
                 week.map { it.sleepPerformance.percent.value?.toFloat() }, week.dayLabels(), 100f,
                 week.map { Palette.Sleep }, week.map { it.sleepPerformance.percent.value?.let { v -> "$v%" } ?: "" },
+                dates = week.map { it.date },
             )
         }
         Card("Hours of sleep") {
@@ -244,6 +245,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             WeekBars(
                 week.map { it.sleep.value?.timeAsleep?.inWholeMinutes?.toFloat() }, week.dayLabels(), 600f,
                 week.map { Palette.Sleep }, week.map { it.sleep.value?.timeAsleep?.hoursMinutes() ?: "" },
+                dates = week.map { it.date },
             )
         }
         SleepEditSheets(editor, day, state.date)
@@ -253,6 +255,16 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
 /** The night itself: the scrubbable hypnogram over how its time split across the stages. */
 @Composable
 private fun NightCard(sleep: SleepSession) {
+    if (sleep.epochs.isEmpty()) {
+        Card("Sleep stages") {
+            EmptyState(
+                Glyph.Moon,
+                "No stages for this night",
+                "The strap has no readings from this night to stage it. It still counts toward your sleep totals and sleep debt.",
+            )
+        }
+        return
+    }
     Card("Sleep stages") {
         Hypnogram(sleep)
         Spacer(Modifier.height(18.dp))
@@ -341,6 +353,7 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             WeekBars(
                 week.map { it.recovery.score.value?.toFloat() }, week.dayLabels(), 100f,
                 week.map { Palette.recovery(it.recovery.score.value) }, week.map { it.recovery.score.value?.let { v -> "$v%" } ?: "" },
+                dates = week.map { it.date },
             )
         }
         Card("Heart rate variability") {
@@ -349,6 +362,7 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 week.map { it.heart.hrv.rmssdMs.value?.toFloat() }, week.dayLabels(),
                 (week.mapNotNull { it.heart.hrv.rmssdMs.value }.maxOrNull() ?: 100.0).toFloat() * 1.15f,
                 week.map { Palette.Neutral }, week.map { it.heart.hrv.rmssdMs.value?.decimal(0) ?: "" },
+                dates = week.map { it.date },
             )
         }
     }
@@ -557,6 +571,7 @@ fun StrainScreen(
             WeekBars(
                 week.map { it.strain.score.value?.toFloat() }, week.dayLabels(), 21f,
                 week.map { Palette.Strain }, week.map { it.strain.score.value?.decimal() ?: "" },
+                dates = week.map { it.date },
             )
         }
         Card("Steps") {
@@ -565,6 +580,7 @@ fun StrainScreen(
                 week.map { it.steps.count.value?.toFloat() }, week.dayLabels(),
                 (week.mapNotNull { it.steps.count.value }.maxOrNull() ?: 10_000).toFloat() * 1.15f,
                 week.map { Palette.Strain }, week.map { it.steps.count.value?.grouped() ?: "" },
+                dates = week.map { it.date },
             )
         }
     }

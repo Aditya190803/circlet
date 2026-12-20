@@ -21,13 +21,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.circlet.ui.LocalAppContainer
+import app.circlet.core.AddedNap
 import app.circlet.core.DaySummary
 import app.circlet.core.Outcome
 import app.circlet.core.SleepEdit
+import app.circlet.core.rejectedNap
 import app.circlet.core.rejectedSleepWindow
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
+import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.PrimaryButton
@@ -44,6 +47,7 @@ import app.circlet.ui.design.minutesWords
 import app.circlet.ui.design.words
 import app.circlet.ui.workout.TimeStepper
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -147,33 +151,88 @@ fun RestoreSleepButton(date: LocalDate) {
     if (edit.changesMain) QuietButton("Use detected sleep") { save(edit.withDetectedMain()) }
 }
 
-/** Detected naps, each with a REJECT button, and the rejected ones with KEEP. Draws nothing on a day with neither. */
+/**
+ * The day's naps: detected ones with REJECT, ones the user added with REMOVE, rejected ones with KEEP,
+ * and ADD NAP for a nap the strap missed.
+ */
 @Composable
 fun NapsCard(day: DaySummary, date: LocalDate) {
     val format = LocalTimeFormat.current
     val edit = rememberSleepEdit(date)
     val save = rememberSleepEditSaver(date)
-    val rejected = edit?.rejectedNaps.orEmpty().sorted()
-    if (day.naps.isEmpty() && rejected.isEmpty()) return
+    val rows = napRows(day.naps, edit)
+    var adding by remember(date) { mutableStateOf(false) }
     Card("Naps") {
-        day.naps.forEachIndexed { i, nap ->
-            if (i > 0) Divider()
+        if (rows.isEmpty) Text("No naps on this day.", style = body(13.sp, Palette.Faint))
+        var shown = 0
+        rows.detected.forEach { nap ->
+            if (shown++ > 0) Divider()
             NapRow(
                 content = { TileRow(nap.timeAsleep.hoursMinutes(), Palette.Sleep, "Nap", format.range(nap.start, nap.end)) },
                 action = "Reject",
             ) { save(edit.withNap(nap.start, counted = false)) }
         }
-        rejected.forEachIndexed { i, start ->
-            if (i > 0 || day.naps.isNotEmpty()) Divider()
+        rows.added.forEach { nap ->
+            if (shown++ > 0) Divider()
+            NapRow(
+                content = { TileRow((nap.end - nap.start).hoursMinutes(), Palette.Sleep, "Nap", "${format.time(nap.start)} · added") },
+                action = "Remove",
+            ) { save(edit.withoutAddedNap(nap)) }
+        }
+        rows.rejected.forEach { start ->
+            if (shown++ > 0) Divider()
             NapRow(
                 content = { TileRow(null, Palette.Sleep, "Nap", "${format.time(start)} · not counted") },
                 action = "Keep",
             ) { save(edit.withNap(start, counted = true)) }
         }
-        if (rejected.isNotEmpty()) {
+        if (rows.rejected.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text("Rejected naps are left out of your sleep totals and sleep debt.", style = body(12.sp, Palette.Faint))
         }
+        Spacer(Modifier.height(Space.sm))
+        SecondaryButton("Add nap", glyph = Glyph.Plus) { adding = true }
+    }
+    if (adding) {
+        AddNapSheet(date, edit, day.sleep.value?.let { it.start to it.end }, onDismiss = { adding = false }) { nap ->
+            adding = false
+            save(edit.withAddedNap(nap))
+        }
+    }
+}
+
+/** Start and end steppers for a nap the strap did not find. */
+@Composable
+private fun AddNapSheet(
+    date: LocalDate,
+    edit: SleepEdit?,
+    night: Pair<Instant, Instant>?,
+    onDismiss: () -> Unit,
+    onSave: (AddedNap) -> Unit,
+) {
+    val format = LocalTimeFormat.current
+    val now = remember { Clock.System.now() }
+    val initial = remember { suggestedNapWindow(date, format.zone, now) }
+    var start by remember { mutableStateOf(initial.first) }
+    var end by remember { mutableStateOf(initial.second) }
+    val problem = rejectedNap(start, end, now, edit?.addedNaps.orEmpty(), night)
+    Sheet(title = "Add nap", onDismiss = onDismiss) {
+        Text(
+            "For a nap the strap did not pick up. It counts toward your sleep and lowers tonight’s target.",
+            style = body(13.sp, Palette.Dim),
+        )
+        Spacer(Modifier.height(Space.md))
+        TimeStepper("Fell asleep", start, null, format) { start = it }
+        Spacer(Modifier.height(Space.md))
+        TimeStepper("Woke up", end, start, format) { end = it }
+        Spacer(Modifier.height(Space.md))
+        if (problem == null) {
+            Text("Nap  ${minutesWords((end - start).inWholeMinutes)}", style = label(12.sp, Palette.Dim))
+        } else {
+            Text(problem, style = body(14.sp, Palette.Warn))
+        }
+        Spacer(Modifier.height(Space.md))
+        PrimaryButton("Save nap", enabled = problem == null) { onSave(AddedNap(start, end)) }
     }
 }
 
