@@ -1,0 +1,13 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+not found: ('REJECT',) on screen: ['|Back', 'TODAY|', '|Edit sleep', 'SLEEP STATISTICS|', 'TIME IN BED|', '8:08|', 'EFFICIENCY|', '95|', ' %|', 'FELL ASLEEP IN|', '14|', ' min|', 'WAKE EVENTS|', '2|', ' · 8 min|', 'CONSISTENCY|', '90|', ' %|', 'RESPIRATORY RATE|', '13.8|', ' rpm|', 'Weekly Trends|', 'SLEEP PERFORMANCE|', '101%|', 'M|', '98%|', 'T|', '100%|', 'W|', '91%|', 'T|', '88%|', 'F|', '93%|', 'S|', '101%|', 'S|', 'HOURS OF SLEEP|', '7:59|', 'M|']
+not found: ('REJECT',) on screen: ['|Back', 'YESTERDAY|', '|Edit sleep', 'SLEEP STATISTICS|', 'TIME IN BED|', '7:42|', 'EFFICIENCY|', '96|', ' %|', 'FELL ASLEEP IN|', '11|', ' min|', 'WAKE EVENTS|', '2|', ' · 8 min|', 'CONSISTENCY|', '90|', ' %|', 'RESPIRATORY RATE|', '14.4|', ' rpm|', 'Weekly Trends|', 'SLEEP PERFORMANCE|', '96%|', 'S|', '101%|', 'M|', '98%|', 'T|', '100%|', 'W|', '91%|', 'T|', '88%|', 'F|', '93%|', 'S|', 'HOURS OF SLEEP|', '7:27|', 'S|']
+not found: ('REJECT',) on screen: ['|Back', 'FRI, DEC 18|', '|Edit sleep', 'SLEEP STATISTICS|', 'TIME IN BED|', '7:24|', 'EFFICIENCY|', '95|', ' %|', 'FELL ASLEEP IN|', '15|', ' min|', 'WAKE EVENTS|', '2|', ' · 8 min|', 'CONSISTENCY|', '89|', ' %|', 'RESPIRATORY RATE|', '15.1|', ' rpm|', 'Weekly Trends|', 'SLEEP PERFORMANCE|', '104%|', 'S|', '96%|', 'S|', '101%|', 'M|', '98%|', 'T|', '100%|', 'W|', '91%|', 'T|', '88%|', 'F|', 'HOURS OF SLEEP|', '8:00|', 'S|']
+nap found 3 days back
+shot 02-naps-before-reject
+shot 03-naps-after-reject
