@@ -144,6 +144,7 @@ internal class SettingsRepositoryImpl(
             kv.put(KvEntity(Keys.PHONE_STEPS, settings.countPhoneSteps.toString()))
             kv.put(KvEntity(Keys.ZONE_BUZZ, settings.zoneBuzz.toString()))
             kv.put(KvEntity(Keys.CALL_BUZZ, settings.callBuzz.joinToString(",") { it.name }))
+            kv.put(KvEntity(Keys.FIND_PHONE, settings.findPhone.toString()))
         }
         memory.settings.value = settings
         return Outcome.Ok(settings)

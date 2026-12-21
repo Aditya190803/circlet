@@ -12,6 +12,10 @@ import app.circlet.strap.bg.StrapService
 import app.circlet.strap.call.CallBuzz
 import app.circlet.strap.call.CallHaptics
 import app.circlet.strap.diag.openSyncDiagnostics
+import app.circlet.strap.find.FindPhoneGate
+import app.circlet.strap.find.FindTap
+import app.circlet.strap.find.PhoneRing
+import app.circlet.strap.find.TapContext
 import app.circlet.strap.link.AndroidGattTransport
 import app.circlet.strap.link.GattOperationQueue
 import app.circlet.strap.link.StrapLink
@@ -42,6 +46,11 @@ object StrapModule {
     /** Ringing-call buzz, for the notification listener. Null until [open] has run. */
     @Volatile
     internal var calls: CallBuzz? = null
+        private set
+
+    /** Find-my-phone ringing, for the notification's Stop. Null until [open] has run. */
+    @Volatile
+    internal var ring: PhoneRing? = null
         private set
 
     fun open(context: Context, ports: StrapPorts, time: TimeSource): StrapBindings {
@@ -99,7 +108,30 @@ object StrapModule {
             },
         )
         calls = callBuzz
-        link.onDoubleTap = { if (!callBuzz.silence()) alarms.onDoubleTap() }
+        val find = FindPhoneGate()
+        val phoneRing = PhoneRing(context) { find.stopped() }
+        ring = phoneRing
+        link.onDoubleTap = onDoubleTap@{ at ->
+            if (callBuzz.silence()) return@onDoubleTap
+            val strap = link.state.value
+            val tap = TapContext(
+                enabled = ports.settings()?.findPhone == true,
+                tappedAt = at,
+                now = time.now(),
+                onWrist = strap.onWrist,
+                charging = strap.charging,
+                alarmBuzzedAt = alarms.lastBuzzAt,
+            )
+            when (find.tap(tap)) {
+                FindTap.IGNORED -> alarms.onDoubleTap()
+                FindTap.ARMED -> {
+                    alarms.onDoubleTap()
+                    link.buzz(Haptic.TEST)
+                }
+                FindTap.RING -> phoneRing.start()
+                FindTap.STOP -> phoneRing.stop()
+            }
+        }
         link.onAlarmFired = { alarms.onFired() }
         scope.launch {
             ports.awaitConfiguration()

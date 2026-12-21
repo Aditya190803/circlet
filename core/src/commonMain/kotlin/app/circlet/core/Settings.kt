@@ -35,6 +35,7 @@ enum class CallSource {
  * [countPhoneSteps] records this phone's step counter, the only source of the step count.
  * [zoneBuzz] buzzes the strap when the heart-rate zone changes during a workout.
  * [callBuzz] lists the apps whose ringing calls buzz the strap; a tap on the strap silences the call.
+ * [findPhone] lets two double taps on the strap, a few seconds apart, ring this phone.
  */
 data class UserSettings(
     val mass: MassUnit,
@@ -49,6 +50,7 @@ data class UserSettings(
     val countPhoneSteps: Boolean = false,
     val zoneBuzz: Boolean = false,
     val callBuzz: Set<CallSource> = emptySet(),
+    val findPhone: Boolean = false,
 )
 
 /** Units, clock, double tap, and heart-rate broadcast. */

@@ -157,6 +157,7 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
             val options = listOf(DoubleTapAction.STOP_ALARM, DoubleTapAction.MARK_MOMENT)
             Segmented(listOf("Stops the alarm", "Marks a moment"), options.indexOf(settings.doubleTap)) { actions.setDoubleTap(options[it]) }
         }
+        FindPhoneRow(settings.findPhone, enabled = strap.link != LinkState.UNPAIRED, onChange = actions.setFindPhone)
         QuietButton("Forget this strap", Palette.Danger, enabled = busy == null) { forgetting = true }
     }
     if (renaming) {

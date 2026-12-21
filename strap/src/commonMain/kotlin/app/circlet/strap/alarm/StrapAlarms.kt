@@ -49,6 +49,10 @@ internal class StrapAlarms(
     private var deliveryPending = true
     private var earlyThrough: Instant? = null
 
+    /** When the strap last buzzed for an alarm, strap-driven or smart wake. */
+    var lastBuzzAt: Instant? = null
+        private set
+
     override val alarms: StateFlow<List<StrapAlarm>> = alarmsState
     override val next: StateFlow<ScheduledAlarm?> = nextState
 
@@ -69,6 +73,7 @@ internal class StrapAlarms(
     suspend fun onConnected() = gate.withLock { armSoonest() }
 
     suspend fun onFired() = gate.withLock {
+        lastBuzzAt = time.now()
         armedFor = null
         armSoonest()
     }
@@ -142,6 +147,7 @@ internal class StrapAlarms(
             is AlarmTick.FireEarly -> {
                 if (radio.connected() && radio.buzz() is Outcome.Ok) {
                     buzzedEarly += key(decision.alarm, decision.occurrence)
+                    lastBuzzAt = time.now()
                     earlyThrough = decision.occurrence
                     armSoonest()
                 }

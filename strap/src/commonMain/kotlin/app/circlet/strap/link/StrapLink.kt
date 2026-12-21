@@ -109,7 +109,7 @@ internal class StrapLink(
     private var heldSession = false
 
     var onSessionReady: suspend () -> Unit = {}
-    var onDoubleTap: suspend () -> Unit = {}
+    var onDoubleTap: suspend (Instant) -> Unit = {}
     var onAlarmFired: suspend () -> Unit = {}
 
     private var reconnectJob: Job? = null
@@ -933,7 +933,7 @@ internal class StrapLink(
             StrapSignal.WRIST_OFF -> applyWrist(false, at)
             StrapSignal.DOUBLE_TAP -> {
                 emit(StrapEvent.DoubleTap(at))
-                onDoubleTap()
+                onDoubleTap(at)
             }
             StrapSignal.PROMPT -> {
                 emit(StrapEvent.HighFrequencySyncPrompt(at))
