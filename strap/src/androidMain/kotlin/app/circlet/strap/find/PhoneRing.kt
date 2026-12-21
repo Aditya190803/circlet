@@ -55,7 +55,7 @@ internal class PhoneRing(private val context: Context, private val onStopped: ()
             }
         }.getOrNull()
         vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0))
-        notify()
+        postNotification()
         handler.postDelayed(timeout, PHONE_RING_MILLIS)
     }
 
@@ -89,7 +89,7 @@ internal class PhoneRing(private val context: Context, private val onStopped: ()
         ?: RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
         ?: Settings.System.DEFAULT_ALARM_ALERT_URI
 
-    private fun notify() {
+    private fun postNotification() {
         val manager = context.getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(CHANNEL, "Find my phone", NotificationManager.IMPORTANCE_HIGH)
         channel.description = "Shows while two double taps on the strap ring this phone"
