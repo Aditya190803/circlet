@@ -27,6 +27,7 @@ class MoreActions(
     val forget: () -> Unit = {},
     val setBroadcast: (Boolean) -> Unit = {},
     val setDoubleTap: (DoubleTapAction) -> Unit = {},
+    val setFindPhone: (Boolean) -> Unit = {},
     val pair: () -> Unit = {},
     val profile: () -> Unit = {},
     val units: () -> Unit = {},

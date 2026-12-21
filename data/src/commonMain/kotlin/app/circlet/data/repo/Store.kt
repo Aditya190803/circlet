@@ -202,6 +202,7 @@ internal suspend fun readSettings(db: CircletDatabase): UserSettings {
         callBuzz = db.kv().get(Keys.CALL_BUZZ).orEmpty().split(',')
             .mapNotNull { name -> runCatching { CallSource.valueOf(name) }.getOrNull() }
             .toSet(),
+        findPhone = db.kv().get(Keys.FIND_PHONE) == "true",
     )
 }
 
