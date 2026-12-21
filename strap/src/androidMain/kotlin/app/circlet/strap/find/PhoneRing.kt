@@ -28,21 +28,24 @@ private const val NOTIFICATION_ID = 4_107
 private const val ACTION_STOP = "app.circlet.strap.find.STOP"
 
 /**
- * Rings this phone on the alarm stream, which plays in silent and vibrate mode and through
- * Do Not Disturb unless the user's rule blocks alarms. The alarm volume goes to full while it
- * rings and back afterwards. A notification carries Stop; swiping it away stops too.
+ * Rings this phone on the alarm stream, which plays in silent and vibrate mode. With Do Not
+ * Disturb access, Do Not Disturb is lifted while it rings and put back afterwards, so a rule that
+ * blocks alarms cannot mute it. The alarm volume goes to full while it rings and back afterwards. A notification carries Stop; swiping it away stops too.
  * Called on the main thread.
  */
 internal class PhoneRing(private val context: Context, private val onStopped: () -> Unit) {
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val notes = context.getSystemService(NotificationManager::class.java)
     private val vibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { stop() }
     private var player: MediaPlayer? = null
     private var restoreVolume: Int? = null
+    private var restoreFilter: Int? = null
 
     fun start() {
-        if (player != null) return
+        if (restoreVolume != null) return
+        liftDoNotDisturb()
         restoreVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
         runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0) }
         player = runCatching {
@@ -61,14 +64,23 @@ internal class PhoneRing(private val context: Context, private val onStopped: ()
 
     fun stop() {
         handler.removeCallbacks(timeout)
-        val wasRinging = player != null || restoreVolume != null
+        val wasRinging = player != null || restoreVolume != null || restoreFilter != null
         player?.runCatching { stop(); release() }
         player = null
         vibrator.cancel()
         restoreVolume?.let { runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } }
         restoreVolume = null
-        context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        restoreFilter?.let { runCatching { notes.setInterruptionFilter(it) } }
+        restoreFilter = null
+        notes.cancel(NOTIFICATION_ID)
         if (wasRinging) onStopped()
+    }
+
+    private fun liftDoNotDisturb() {
+        if (!notes.isNotificationPolicyAccessGranted) return
+        val current = notes.currentInterruptionFilter
+        if (current == NotificationManager.INTERRUPTION_FILTER_ALL || current == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return
+        if (runCatching { notes.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL) }.isSuccess) restoreFilter = current
     }
 
     private fun vibrate(effect: VibrationEffect) {
@@ -90,9 +102,9 @@ internal class PhoneRing(private val context: Context, private val onStopped: ()
         ?: Settings.System.DEFAULT_ALARM_ALERT_URI
 
     private fun postNotification() {
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = notes
         val channel = NotificationChannel(CHANNEL, "Find my phone", NotificationManager.IMPORTANCE_HIGH)
-        channel.description = "Shows while two double taps on the strap ring this phone"
+        channel.description = "Shows while double taps on the strap ring this phone"
         channel.setSound(null, null)
         channel.enableVibration(false)
         manager.createNotificationChannel(channel)
