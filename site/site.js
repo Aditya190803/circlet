@@ -111,7 +111,7 @@ let last = "";
 function setTone(tone) {
   if (document.body.dataset.tone === tone) return;
   document.body.dataset.tone = tone;
-  document.querySelector('meta[name="theme-color"]').content = tone === "day" ? "#eef3f5" : "#0a141b";
+  document.querySelector('meta[name="theme-color"]').content = tone === "day" ? "#16262f" : "#0a141b";
 }
 
 function update() {

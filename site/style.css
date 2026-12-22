@@ -1,17 +1,17 @@
 @font-face { font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 @font-face { font-family: Figtree; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
 
-/* Two tones, as in the app: the page is dark at night and light by day. body[data-tone] switches them. */
+/* The page is always dark. By day it lifts a little, so the hours still show. body[data-tone] switches the two. */
 :root {
   --night: #0a141b;
-  --day: #eef3f5;
+  --day: #16262f;
   --gutter: clamp(20px, 4.5vw, 72px);
   --display: Archivo, "Arial Black", system-ui, sans-serif;
   --text: Figtree, system-ui, sans-serif;
 }
 
 body[data-tone="night"], html:not(.live) [data-tone="night"], html:not(.pin) .chapter[data-tone="night"] { --bg: var(--night); --ink: #f3f7f9; --dim: #a3b4be; --rule: rgba(255, 255, 255, 0.16); --trace: #18a4f2; --fill: #f3f7f9; --on-fill: #0a141b; color-scheme: dark; }
-body[data-tone="day"], html:not(.live) [data-tone="day"], html:not(.pin) .chapter[data-tone="day"] { --bg: var(--day); --ink: #0c1a22; --dim: #485963; --rule: rgba(12, 26, 34, 0.18); --trace: #0072bb; --fill: #0c1a22; --on-fill: #ffffff; color-scheme: light; }
+body[data-tone="day"], html:not(.live) [data-tone="day"], html:not(.pin) .chapter[data-tone="day"] { --bg: var(--day); --ink: #f3f7f9; --dim: #b0c0c9; --rule: rgba(255, 255, 255, 0.2); --trace: #35b0f7; --fill: #f3f7f9; --on-fill: #0a141b; color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -37,7 +37,7 @@ h2 { font-family: var(--display); font-weight: 640; font-stretch: 112%; letter-s
 .button:hover { border-color: currentColor; }
 .button:active { transform: scale(0.98); }
 .button.primary { background: var(--fill); color: var(--on-fill); border-color: var(--fill); }
-.button.primary:hover { background: var(--trace); border-color: var(--trace); color: #fff; }
+.button.primary:hover { background: #cfe9fa; border-color: #cfe9fa; }
 .button.small { min-height: 44px; padding: 0 18px; font-size: 0.9375rem; }
 .note { color: var(--dim); font-size: 0.9375rem; }
 
