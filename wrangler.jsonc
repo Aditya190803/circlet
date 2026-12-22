@@ -1,0 +1,10 @@
+{
+  // The website in site/, served as static files. Deploy with: npx wrangler deploy
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "circlet-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}

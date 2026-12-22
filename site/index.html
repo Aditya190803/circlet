@@ -2,295 +2,222 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Circlet: sleep, recovery and strain, worked out on your phone</title>
-  <meta name="description" content="Circlet is a free, open-source app that works with WHOOP 4.0 and 5.0 straps. No account, no subscription. It reads the strap over Bluetooth and computes everything on the phone.">
-  <meta name="theme-color" content="#101518">
-  <meta property="og:title" content="Circlet: sleep, recovery and strain, worked out on your phone">
-  <meta property="og:description" content="A free, open-source app that works with WHOOP 4.0 and 5.0 straps. No account, no subscription.">
-  <meta property="og:image" content="https://circlet.adityamer.dev/img/home.webp">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Circlet: your whole day, read from your wrist</title>
+  <meta name="description" content="A free, open-source app for WHOOP 4.0 and 5.0 straps. Sleep, recovery and strain, worked out on your phone. No account and no subscription.">
+  <meta name="theme-color" content="#0a141b">
+  <link rel="canonical" href="https://circlet.adityamer.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://circlet.adityamer.dev/">
+  <meta property="og:title" content="Circlet: your whole day, read from your wrist">
+  <meta property="og:description" content="A free, open-source app for WHOOP 4.0 and 5.0 straps. No account and no subscription.">
+  <meta property="og:image" content="https://circlet.adityamer.dev/img/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="img/icon-180.png">
-  <link rel="preload" href="fonts/figtree.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add("js")</script>
+  <script type="module" src="site.js"></script>
 </head>
-<body>
+<body data-tone="night">
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="wrap top">
+  <header class="top">
     <a class="brand" href="./"><img src="img/icon-64.png" alt="" width="28" height="28">Circlet</a>
     <nav aria-label="Main">
-      <ul>
-        <li class="optional"><a href="#sleep">Sleep</a></li>
-        <li class="optional"><a href="#recovery">Recovery</a></li>
-        <li class="optional"><a href="#strain">Strain</a></li>
-        <li class="optional"><a href="#privacy">Privacy</a></li>
-        <li><a href="#install">Install</a></li>
-        <li><a href="https://github.com/Aditya190803/circlet">GitHub</a></li>
-      </ul>
+      <a class="wide" href="#day">A day with it</a>
+      <a class="wide" href="#more">Features</a>
+      <a class="wide" href="#privacy">Privacy</a>
+      <a class="wide" href="https://github.com/Aditya190803/circlet">GitHub</a>
+      <a class="button small" href="#install">Install</a>
     </nav>
   </header>
 
   <main id="main">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <h1 id="hero-title">Sleep, recovery and strain, worked out on your phone.</h1>
-        <div class="hero-foot">
-          <p class="lead">A free, open-source app that works with WHOOP 4.0 and 5.0 straps. No account and no subscription: Circlet reads the strap over Bluetooth and computes everything on the phone.</p>
-          <div>
-            <div class="actions">
-              <a class="button primary" href="https://github.com/Aditya190803/circlet/releases/latest">Download for Android</a>
-              <a class="button secondary" href="#iphone">Get it on iPhone</a>
-            </div>
-            <p class="note">Android 12 or later. The iPhone version is a preview and needs iOS 16 or later.</p>
-          </div>
+    <section class="hero" data-tone="night" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title"><span>Your whole day,</span> <span class="shift">read from your wrist.</span></h1>
+        <p class="lead">Circlet turns a WHOOP 4.0 or 5.0 strap into sleep, recovery and strain, worked out on your phone. No account. No subscription.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/Aditya190803/circlet/releases/latest">Download for Android</a>
+          <a class="button" href="#iphone">Get it on iPhone</a>
         </div>
+        <p class="note">Free and open source. Android 12 or later.</p>
       </div>
+      <div class="hero-phone"><div class="phone"><img src="img/home.webp" width="720" height="1600" alt="Circlet’s home screen: sleep 99 percent, recovery 55 percent and strain 7.9, above the health and stress monitors." fetchpriority="high"></div></div>
+      <canvas class="trace" id="hero-trace" aria-hidden="true"></canvas>
+    </section>
+
+    <section class="story" id="day" aria-labelledby="day-title">
+      <h2 id="day-title" class="sr">A day with Circlet</h2>
       <div class="stage">
-        <figure class="device">
-          <img src="img/sleep.webp" width="720" height="1600" alt="Sleep screen: sleep performance at 91 percent, with hours against needed at 91 percent, consistency at 87 percent and efficiency at 96 percent.">
-        </figure>
-        <figure class="device">
-          <img src="img/home.webp" width="720" height="1600" fetchpriority="high" alt="Circlet's home screen: dials for sleep at 91 percent, recovery at 47 percent and strain at 8.0, above the health and stress monitors and the day's activities.">
-        </figure>
-        <figure class="device">
-          <img src="img/recovery.webp" width="720" height="1600" alt="Recovery screen: recovery at 47 percent, with heart rate variability, resting heart rate, respiratory rate and sleep performance each set against the last 30 days.">
-        </figure>
-      </div>
-    </section>
-
-    <section class="dials" aria-labelledby="dials-title">
-      <div class="wrap dials-grid">
-        <div>
-          <h2 id="dials-title">Three dials each morning.</h2>
-          <p class="body">Sleep, recovery and strain sit at the top of the home screen, and each one opens the detail behind it. On this page, each dial links to its section. When there is not enough data for a score, Circlet says so instead of guessing.</p>
-        </div>
-        <div class="dial-row">
-          <img src="img/dials.webp" width="984" height="370" loading="lazy" decoding="async" alt="The three dials from Circlet's home screen: sleep at 91 percent, recovery at 47 percent and strain at 8.0.">
-          <a href="#sleep" style="--x: 1%"><span class="sr">Sleep</span></a>
-          <a href="#recovery" style="--x: 34%"><span class="sr">Recovery</span></a>
-          <a href="#strain" style="--x: 67%"><span class="sr">Strain</span></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="feature" id="sleep" style="--tint: var(--sleep)" aria-labelledby="sleep-title">
-      <div class="wrap feature-grid">
-        <div class="feature-copy">
-          <h2 id="sleep-title">How well you slept, against what you needed.</h2>
-          <p class="body">Sleep performance is the sleep you got as a share of the sleep you needed. Circlet tracks stages, cycles and naps, keeps count of sleep debt, and suggests a bedtime that meets tonight's need.</p>
-        </div>
-        <figure class="annotated">
-          <div class="device">
-            <img src="img/sleep.webp" width="720" height="1600" loading="lazy" decoding="async" alt="Sleep screen: sleep performance at 91 percent, with hours against needed at 91 percent, consistency at 87 percent and efficiency at 96 percent.">
+        <article class="chapter" data-tone="night">
+          <div class="chapter-copy">
+            <p class="chapter-time">10:53 PM</p>
+            <h3>Asleep. Now it gets to work.</h3>
+            <p>Heart rate, the gaps between beats and wrist movement become light, deep and REM sleep, with every waking and nap.</p>
           </div>
-          <ul class="notes">
-            <li style="--y: 31%; --x: 86%"><span><b>Sleep performance</b>91% means you got 91% of the sleep you needed.</span></li>
-            <li style="--y: 60%; --x: 92%"><span><b>Consistency</b>How closely your sleep times match from one night to the next.</span></li>
-            <li style="--y: 92.6%; --x: 92%"><span><b>Sleep debt</b>What you are still owed from recent nights, added to tonight's need.</span></li>
-          </ul>
-        </figure>
-      </div>
-    </section>
-
-    <section class="feature" id="recovery" style="--tint: var(--recovery)" aria-labelledby="recovery-title">
-      <div class="wrap feature-grid">
-        <div class="feature-copy">
-          <h2 id="recovery-title">Scored against your own normal.</h2>
-          <p class="body">Recovery weighs last night's heart rate variability, resting heart rate, breathing rate and sleep against your own normal, not anyone else's. Until it has learned your normal, it says so.</p>
-        </div>
-        <figure class="annotated">
-          <div class="device">
-            <img src="img/recovery.webp" width="720" height="1600" loading="lazy" decoding="async" alt="Recovery screen: recovery at 47 percent, with heart rate variability, resting heart rate, respiratory rate and sleep performance each set against the last 30 days.">
+          <div class="phone"><img src="img/stages.webp" width="720" height="1600" alt="Sleep stages from 10:53 PM to 7:09 AM: 1 hour 57 of REM, 4 hours of light and 1 hour 57 of deep sleep, above bed and wake times for five nights." loading="lazy" decoding="async"></div>
+        </article>
+        <article class="chapter" data-tone="night">
+          <div class="chapter-copy">
+            <p class="chapter-time">7:09 AM</p>
+            <h3>Good morning. Here is how you slept.</h3>
+            <p>Sleep performance is the sleep you got against the sleep you needed. Tonight’s target already includes what you still owe.</p>
           </div>
-          <ul class="notes">
-            <li style="--y: 31%; --x: 86%"><span><b>Recovery</b>Green from 67%, yellow from 34%, red below.</span></li>
-            <li style="--y: 54.9%; --x: 95.5%"><span><b>Today vs. last 30 days</b>Today's value over its 30-day average, with an arrow for the way it moved.</span></li>
-            <li style="--y: 90.9%; --x: 92%"><span><b>What moved your recovery</b>How much each input pushed the score up or down.</span></li>
-          </ul>
-        </figure>
-      </div>
-    </section>
-
-    <section class="feature" id="strain" style="--tint: var(--strain)" aria-labelledby="strain-title">
-      <div class="wrap feature-grid">
-        <div class="feature-copy">
-          <h2 id="strain-title">Strain, with a target set by your recovery.</h2>
-          <p class="body">Day strain runs from 0 to 21, built from your heart rate through the day. Workouts are detected on their own or started by hand, with live heart rate while you train.</p>
-        </div>
-        <figure class="annotated">
-          <div class="device">
-            <img src="img/strain.webp" width="720" height="1600" loading="lazy" decoding="async" alt="Strain screen: day strain at 8.0, with time in heart rate zones, steps and calories each set against the last 30 days.">
+          <div class="phone"><img src="img/sleep.webp" width="720" height="1600" alt="Sleep performance at 99 percent, with hours against needed at 99, consistency at 90 and efficiency at 96 percent." loading="lazy" decoding="async"></div>
+        </article>
+        <article class="chapter" data-tone="day">
+          <div class="chapter-copy">
+            <p class="chapter-time">7:12 AM</p>
+            <h3>Ready to push, or better to rest.</h3>
+            <p>Recovery compares last night with your own recent nights, not with anyone else’s. Below the score, you see what raised it and what pulled it down.</p>
           </div>
-          <ul class="notes">
-            <li style="--y: 31%; --x: 86%"><span><b>Strain</b>0 to 21. The grey band is today's target range, the tick its middle.</span></li>
-            <li style="--y: 54.9%; --x: 95.5%"><span><b>Heart rate zones</b>Time in the light zones and the hard ones.</span></li>
-            <li style="--y: 90.9%; --x: 92%"><span><b>Today's target</b>Higher when you recovered well, lower when you did not.</span></li>
-          </ul>
-        </figure>
-      </div>
-    </section>
-
-    <section class="health" id="health" aria-labelledby="health-title">
-      <div class="wrap health-grid">
-        <div class="health-copy">
-          <h2 id="health-title">The day in detail, and the month around it.</h2>
-          <h3>Also in the app</h3>
-          <dl class="extras">
-            <dt>Silent alarm</dt>
-            <dd>Stored on the strap, so it buzzes even when the phone is out of reach.</dd>
-            <dt>Breathing</dt>
-            <dd>Paced breathing with your live heart rate.</dd>
-            <dt>Your data</dt>
-            <dd>Export to Health Connect on Android, save the whole database to a file, or back it up to a folder on a schedule.</dd>
-          </dl>
-        </div>
-        <figure class="shown">
-          <div class="device">
-            <img src="img/health.webp" width="720" height="1600" loading="lazy" decoding="async" alt="Health screen: the health monitor with respiratory rate outside its usual range and resting heart rate and HRV within it, a stress chart for the day, and heart rate now, resting and at its maximum.">
+          <div class="phone"><img src="img/recovery.webp" width="720" height="1600" alt="Recovery at 55 percent, with heart rate variability, resting heart rate, respiratory rate and sleep each against the last 30 days." loading="lazy" decoding="async"></div>
+        </article>
+        <article class="chapter" data-tone="day">
+          <div class="chapter-copy">
+            <p class="chapter-time">1:00 PM</p>
+            <h3>That third coffee counts.</h3>
+            <p>Tap what happened. After a few weeks, Circlet shows which habits lift your recovery and which cost you.</p>
           </div>
-          <figcaption><b>Health</b>The health monitor says when breathing rate, resting heart rate or HRV leaves its usual range. Stress is scored all day from heart rate and HRV.</figcaption>
-        </figure>
-        <figure class="shown">
-          <div class="device">
-            <img src="img/trends.webp" width="720" height="1600" loading="lazy" decoding="async" alt="Trends screen: a December calendar of daily recovery rings, with nine days scored and an average of 48 percent.">
+          <div class="phone"><img src="img/journal.webp" width="720" height="1600" alt="The journal, with this week’s logged days, a note and behaviours such as caffeine, alcohol and a late meal." loading="lazy" decoding="async"></div>
+        </article>
+        <article class="chapter" data-tone="day">
+          <div class="chapter-copy">
+            <p class="chapter-time">6:40 PM</p>
+            <h3>You ran. It noticed.</h3>
+            <p>Activities are picked up from your heart rate, and walks and runs get their name from your phone’s steps. Or start one yourself and train with live heart rate.</p>
           </div>
-          <figcaption><b>Trends</b>Week and month views of every metric. Log your days in the journal and see what moves your scores.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="privacy" id="privacy" aria-labelledby="privacy-title">
-      <div class="wrap privacy-grid">
-        <div>
-          <h2 id="privacy-title">Your data stays on your phone.</h2>
-          <p class="body">Circlet talks to the strap over Bluetooth, then stores and scores your readings on the phone. There is no Circlet server to send them to.</p>
+          <div class="phone"><img src="img/activities.webp" width="720" height="1600" alt="A list of detected runs and walks, each with its time and strain." loading="lazy" decoding="async"></div>
+        </article>
+        <article class="chapter" data-tone="night">
+          <div class="chapter-copy">
+            <p class="chapter-time">9:40 PM</p>
+            <h3>Know when you have done enough.</h3>
+            <p>Strain adds up the day from 0 to 21, with a target set by how well you recovered. Then it tells you when to be in bed.</p>
+          </div>
+          <div class="phone"><img src="img/strain.webp" width="720" height="1600" alt="Day strain at 7.9, with time in heart rate zones, steps and calories against the last 30 days." loading="lazy" decoding="async"></div>
+        </article>
+        <div class="strip" aria-hidden="true">
+          <p class="clock"><span id="clock">10:53 PM</span><span id="bpm">52 bpm</span></p>
+          <canvas class="trace" id="day-trace"></canvas>
         </div>
-        <ul class="promises">
-          <li><b>No account, no subscription.</b> There is nothing to sign up for and nothing to pay.</li>
-          <li><b>One update check.</b> The Android app checks GitHub once a day for a new version. You can turn this off.</li>
-          <li><b>Cloud backup only if you ask.</b> An optional backup to an online account stays off unless you sign in to it.</li>
-          <li><b>No ads or trackers.</b> No analytics in the app, and none on this website.</li>
-        </ul>
       </div>
     </section>
 
-    <section class="install" id="install" aria-labelledby="install-title">
+    <section class="more" id="more" data-tone="night" aria-labelledby="more-title">
       <div class="wrap">
-        <h2 id="install-title">Install Circlet.</h2>
-        <div class="install-grid">
-          <article class="panel" id="android" aria-labelledby="android-title">
+        <h2 id="more-title" class="big"><span>One day is a reading.</span> <span class="shift">A month is an answer.</span></h2>
+        <div class="explore">
+          <ul class="picks">
+            <li>
+              <button type="button" class="pick" aria-expanded="true" aria-controls="f-trends">Trends</button>
+              <div class="pick-body" id="f-trends"><div><p>A calendar for the month, then any measure over a week, a month or a year.</p><div class="phone"><img src="img/trends.webp" width="720" height="1600" alt="December in recovery rings: 14 days scored, 51 percent on average." loading="lazy" decoding="async"></div></div></div>
+            </li>
+            <li>
+              <button type="button" class="pick" aria-expanded="false" aria-controls="f-month">Monthly report</button>
+              <div class="pick-body" id="f-month"><div><p>Every average for the month beside the month before it.</p><div class="phone"><img src="img/month.webp" width="720" height="1600" alt="Monthly report for December 2026: recovery 51 percent, sleep performance 94 percent, strain 11.2." loading="lazy" decoding="async"></div></div></div>
+            </li>
+            <li>
+              <button type="button" class="pick" aria-expanded="false" aria-controls="f-coach">Ask about your data</button>
+              <div class="pick-body" id="f-coach"><div><p>“Why is my recovery what it is?” Plain answers, worked out on the phone from your own numbers.</p><div class="phone"><img src="img/coach.webp" width="720" height="1600" alt="A list of questions such as why is my recovery what it is, and how hard should I train today." loading="lazy" decoding="async"></div></div></div>
+            </li>
+            <li>
+              <button type="button" class="pick" aria-expanded="false" aria-controls="f-stress">Stress</button>
+              <div class="pick-body" id="f-stress"><div><p>Scored through the day from heart rate and its variability, with ordinary movement taken into account.</p><div class="phone"><img src="img/stress.webp" width="720" height="1600" alt="Stress at 1.4 out of 3, above breathing sessions to relax or wake up." loading="lazy" decoding="async"></div></div></div>
+            </li>
+            <li>
+              <button type="button" class="pick" aria-expanded="false" aria-controls="f-breathe">Breathing</button>
+              <div class="pick-body" id="f-breathe"><div><p>Balance, relax or energise, with your live heart rate and a buzz on the strap for each breath.</p><div class="phone"><img src="img/breathe.webp" width="720" height="1600" alt="The breathing screen, with a purpose, a pace of 6 breaths a minute and a length of 5 minutes." loading="lazy" decoding="async"></div></div></div>
+            </li>
+            <li>
+              <button type="button" class="pick" aria-expanded="false" aria-controls="f-planner">Sleep planner</button>
+              <div class="pick-body" id="f-planner"><div><p>Say when you have to be up. Circlet works out bedtime and sets an alarm that buzzes on your wrist.</p><div class="phone"><img src="img/planner.webp" width="720" height="1600" alt="The sleep planner: up at 6:30 AM, in bed by 10:11 PM." loading="lazy" decoding="async"></div></div></div>
+            </li>
+          </ul>
+          <div class="phone explore-phone" aria-hidden="true"><img src="img/trends.webp" width="720" height="1600" alt="" loading="lazy" decoding="async" class="on"><img src="img/month.webp" width="720" height="1600" alt="" loading="lazy" decoding="async"><img src="img/coach.webp" width="720" height="1600" alt="" loading="lazy" decoding="async"><img src="img/stress.webp" width="720" height="1600" alt="" loading="lazy" decoding="async"><img src="img/breathe.webp" width="720" height="1600" alt="" loading="lazy" decoding="async"><img src="img/planner.webp" width="720" height="1600" alt="" loading="lazy" decoding="async"></div>
+        </div>
+        <p class="also">Also in there: a weekly plan with goals, strength sets, cycle tracking, a silent alarm, Find my phone, widgets, streaks, Health Connect, and spreadsheets of everything.</p>
+      </div>
+    </section>
+
+    <section class="privacy" id="privacy" data-tone="day" aria-labelledby="privacy-title">
+      <div class="wrap">
+        <h2 id="privacy-title" class="statement" data-fill>Your heart rate goes from your wrist to your phone. That is the whole journey.</h2>
+        <dl class="terms">
+          <div><dt>Account</dt><dd>None. Pair the strap and start.</dd></div>
+          <div><dt>Subscription</dt><dd>None. There is nothing to buy.</dd></div>
+          <div><dt>Ads and tracking</dt><dd>None in the app, and none on this page.</dd></div>
+          <div><dt>Cloud backup</dt><dd>Off, unless you sign in to it.</dd></div>
+          <div><dt>Your files</dt><dd>Export everything, whenever you like.</dd></div>
+          <div><dt>The code</dt><dd><a href="https://github.com/Aditya190803/circlet">Open on GitHub</a>, so you can check all of this.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="install" id="install" data-tone="day" aria-labelledby="install-title">
+      <div class="wrap">
+        <h2 id="install-title" class="big">Put it on your phone.</h2>
+        <div class="platforms">
+          <article id="android" aria-labelledby="android-title">
             <h3 id="android-title">Android</h3>
             <p class="req">Android 12 or later</p>
-            <ol class="steps">
-              <li><b>Download the APK</b> from the latest GitHub release.</li>
-              <li><b>Open the file.</b> If Android asks, allow your browser to install apps, then tap Install.</li>
-              <li><b>Open Circlet</b> and pair your strap.</li>
-              <li><b>Later updates come in the app.</b> Circlet tells you when a new version is out and installs it when you tap. Android asks once to let Circlet install updates.</li>
+            <ol>
+              <li>Download the APK from the latest release.</li>
+              <li>Open it. If Android asks, allow your browser to install apps.</li>
+              <li>Open Circlet and pair your strap.</li>
             </ol>
             <a class="button primary" href="https://github.com/Aditya190803/circlet/releases/latest">Download for Android</a>
+            <p class="note">Later versions install from inside the app.</p>
           </article>
-
-          <article class="panel" id="iphone" aria-labelledby="iphone-title">
-            <h3 id="iphone-title">iPhone</h3>
-            <p class="req">iOS 16 or later. Preview.</p>
-            <p class="caveat">The iPhone version is new and has not been tested on real devices yet, so expect rough edges. It installs through AltStore.</p>
-            <ol class="steps">
-              <li><b>Install AltStore</b> on your iPhone by following the guide at <a href="https://altstore.io">altstore.io</a>. It needs AltServer on a Mac or PC.</li>
-              <li>
-                <b>Add the Circlet source.</b> In AltStore, open Sources, tap +, and paste this address:
-                <div class="source-url">
-                  <code id="source-url">https://raw.githubusercontent.com/Aditya190803/circlet/altstore/altstore-source.json</code>
-                  <button class="copy" type="button" data-copy="source-url" hidden>Copy</button>
-                </div>
-                <p class="copied" role="status" aria-live="polite"></p>
+          <article id="iphone" aria-labelledby="iphone-title">
+            <h3 id="iphone-title">iPhone, preview</h3>
+            <p class="req">iOS 16 or later. Not yet tested on real iPhones.</p>
+            <ol>
+              <li>Install AltStore by following <a href="https://altstore.io">altstore.io</a>. It needs a Mac or PC.</li>
+              <li>In AltStore, open Sources, tap +, and paste this address:
+                <span class="source"><code id="source-url">https://raw.githubusercontent.com/Aditya190803/circlet/altstore/altstore-source.json</code><button class="button small" type="button" id="copy" hidden>Copy address</button></span>
+                <span class="copied" id="copied" role="status"></span>
               </li>
-              <li><b>Install Circlet</b> from the source, then open it and pair your strap.</li>
-              <li><b>Keep it signed.</b> With a free Apple ID, apps must be re-signed every 7 days. AltStore does this automatically while AltServer is running on your computer on the same Wi-Fi.</li>
+              <li>Install Circlet from that source and pair your strap.</li>
             </ol>
+            <p class="note">With a free Apple ID, AltStore renews the app every 7 days while your computer is on the same Wi-Fi.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="faq" id="faq" aria-labelledby="faq-title">
+    <section class="faq" id="faq" data-tone="day" aria-labelledby="faq-title">
       <div class="wrap faq-grid">
         <h2 id="faq-title">Questions</h2>
-        <div class="faq-list">
-          <details>
-            <summary>Which straps does Circlet work with?</summary>
-            <p>Circlet works with WHOOP 4.0 and 5.0 straps. It talks to the strap directly over Bluetooth.</p>
-          </details>
-          <details>
-            <summary>Is it free?</summary>
-            <p>Yes. There is nothing to buy and no subscription, and the source code is open on GitHub.</p>
-          </details>
-          <details>
-            <summary>Do I need an account?</summary>
-            <p>No. You install the app, pair your strap and start. The only sign-in is for the optional cloud backup, which stays off unless you sign in to it.</p>
-          </details>
-          <details>
-            <summary>How finished is the iPhone version?</summary>
-            <p>It is a preview. It has not been tested on real devices yet, so expect rough edges. It installs through AltStore, and with a free Apple ID it has to be re-signed every 7 days, which AltStore does for you while AltServer runs on your computer.</p>
-          </details>
-          <details>
-            <summary>Does Circlet use the internet?</summary>
-            <p>Only in two ways. The Android app checks GitHub once a day for a new version, which you can turn off. And if you sign in to the optional cloud backup, your backup goes there. Everything else stays on the phone.</p>
-          </details>
-          <details>
-            <summary>Is this medical advice?</summary>
-            <p>No. Circlet's scores are independent estimates and not medical advice. If a number worries you, talk to a doctor.</p>
-          </details>
-          <details>
-            <summary>Is Circlet made by WHOOP?</summary>
-            <p>No. Circlet is an independent project, not affiliated with, endorsed by or sponsored by WHOOP, Inc.</p>
-          </details>
+        <div>
+          <details><summary>Which straps work?</summary><p>WHOOP 4.0, 5.0 and MG. Circlet talks to them directly over Bluetooth, so it needs no other app. A strap talks to one app at a time, so you remove it from the official app first.</p></details>
+          <details><summary>Is it really free?</summary><p>Yes. There is nothing to buy, and the source code is open on GitHub.</p></details>
+          <details><summary>Will my scores match WHOOP’s?</summary><p>They are close, not identical. Circlet’s scoring was checked against a real WHOOP history, but the two are separate calculations and will disagree on some days.</p></details>
+          <details><summary>Can I bring my WHOOP history?</summary><p>Yes. Export it from the WHOOP app and import the file in Circlet, so your trends and your normal ranges start with it.</p></details>
+          <details><summary>What uses the internet?</summary><p>On Android, a check for new versions once a day, which you can turn off. And cloud backup, only if you sign in to it.</p></details>
+          <details><summary>How finished is the iPhone version?</summary><p>It is a preview. It has not been tested on real iPhones yet, so expect rough edges.</p></details>
+          <details><summary>Is this medical advice?</summary><p>No. The scores are estimates. If a number worries you, talk to a doctor.</p></details>
         </div>
       </div>
     </section>
   </main>
 
-  <footer>
+  <footer data-tone="night">
     <div class="wrap">
-      <div class="foot-top" id="source">
-        <div>
-          <p class="foot-title">Circlet is open source.</p>
-          <p>The source code, releases and issue tracker are on <a href="https://github.com/Aditya190803/circlet">GitHub</a>.</p>
-        </div>
-        <p class="credits">Protocol decoding and the metric methods are ported from OpenStrap, used under the MIT License. The Barlow and Figtree fonts are used under the SIL Open Font License 1.1. Full texts are in the <a href="https://github.com/Aditya190803/circlet/blob/master/NOTICE.md">notices</a>.</p>
-      </div>
-      <div class="foot-bottom">
-        <a class="brand" href="./"><img src="img/icon-64.png" alt="" width="28" height="28" loading="lazy">Circlet</a>
-        <ul>
-          <li><a href="https://github.com/Aditya190803/circlet">GitHub</a></li>
-          <li><a href="https://github.com/Aditya190803/circlet/releases">Releases</a></li>
-          <li><a href="https://github.com/Aditya190803/circlet/blob/master/NOTICE.md">Notices</a></li>
-          <li><a href="fonts/OFL.txt">Font licence</a></li>
-        </ul>
-      </div>
-      <div class="legal">
-        <p>Circlet is an independent project, not affiliated with, endorsed by or sponsored by WHOOP, Inc. WHOOP is a trademark of WHOOP, Inc.</p>
-        <p>Circlet's scores are independent estimates and not medical advice. Screens show the Android app with sample data.</p>
-      </div>
+      <p class="closing">Sleep on it.</p>
+      <a class="button primary" href="https://github.com/Aditya190803/circlet/releases/latest">Download for Android</a>
+      <ul class="links">
+        <li><a href="https://github.com/Aditya190803/circlet">GitHub</a></li>
+        <li><a href="https://github.com/Aditya190803/circlet/releases">Releases</a></li>
+        <li><a href="https://github.com/Aditya190803/circlet/issues">Report a problem</a></li>
+        <li><a href="https://github.com/Aditya190803/circlet/blob/master/NOTICE.md">Notices</a></li>
+        <li>Fonts: <a href="fonts/OFL-Archivo.txt">Archivo</a>, <a href="fonts/OFL.txt">Figtree</a></li>
+      </ul>
+      <p class="legal">Circlet is an independent project, not affiliated with, endorsed by or sponsored by WHOOP, Inc. WHOOP is a trademark of WHOOP, Inc. Scores are estimates and not medical advice. Screens and heart rate on this page are sample data. Protocol decoding and metric methods are ported from OpenStrap under the MIT License.</p>
     </div>
   </footer>
-
-  <script>
-    for (const button of document.querySelectorAll("[data-copy]")) {
-      const status = button.closest("li").querySelector(".copied");
-      button.hidden = false;
-      button.addEventListener("click", async () => {
-        const text = document.getElementById(button.dataset.copy).textContent.trim();
-        try {
-          await navigator.clipboard.writeText(text);
-          button.textContent = "Copied";
-          status.textContent = "Copied. Paste it into AltStore.";
-          setTimeout(() => { button.textContent = "Copy"; }, 2000);
-        } catch {
-          status.textContent = "Copy failed. Select the address and copy it by hand.";
-        }
-      });
-    }
-  </script>
 </body>
 </html>
