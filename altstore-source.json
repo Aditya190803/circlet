@@ -16,12 +16,12 @@
       "tintColor": "#16EC06",
       "versions": [
         {
-          "version": "0.10.1",
-          "buildVersion": "54",
-          "date": "2026-12-11T02:40:34Z",
-          "localizedDescription": "Scores that line up with WHOOP.\n\n- Recovery now follows HRV and sleep the way WHOOP's does, with resting heart rate and breathing rate counting for little. Checked against a real WHOOP history, it lands within about 6 points of WHOOP's score.\n- Sleep debt now carries over from night to night as WHOOP's does, up to about 2 hours. It no longer piles up a whole week's shortfall, so your sleep need stops sitting at 11 hours.\n- Sleep performance now counts sleep efficiency and consistency as well as hours against need, and rounds instead of dropping the decimals.\n- Stored days are recalculated with the new scoring after the update.\n\nCirclet is an independent project, not affiliated with WHOOP, Inc.",
-          "downloadURL": "https://github.com/Aditya190803/circlet/releases/download/v0.10.1/Circlet-0.10.1.ipa",
-          "size": 12091088,
+          "version": "0.11.2",
+          "buildVersion": "58",
+          "date": "2026-12-22T16:30:45Z",
+          "localizedDescription": "Closer scores, a new look at your day, and many things WHOOP has that Circlet did not.\n\n**Scores**\n- Calories, sleep stages, sleep debt and consistency now sit close to a real WHOOP history. Stress no longer climbs from ordinary movement.\n- Walks and runs are named from your phone's steps.\n- Stored days are scored again after the update.\n\n**New**\n- Half-hour charts, longer trends, a monthly report, streaks and milestones.\n- A weekly plan with goals, and weekly time in zones.\n- Asks for yesterday's journal the first time you open the app each day, with a library of behaviours to track.\n- Bed and wake times, sleep stress, and activities compared with your usual.\n- Sleep planner, strength sets with an exercise library, relaxing and energising breathing, and a note when you change time zone.\n- Light theme, reminders, a steps widget, and reading from Health Connect.\n- Hide scores you do not want to see, and choose how long an activity must be to be detected.\n\n**Better**\n- More is grouped into short lists, with cycle tracking shown only where it applies.\n- Activity zones use one colour and light up on the chart when tapped.\n- The heart rate chart no longer redraws on every beat.\n- After this version, updates can install without Android's confirmation screen.\n\nCirclet is an independent project, not affiliated with WHOOP, Inc.",
+          "downloadURL": "https://github.com/Aditya190803/circlet/releases/download/v0.11.2/Circlet-0.11.2.ipa",
+          "size": 13181371,
           "minOSVersion": "16.0"
         }
       ],
