@@ -1,5 +1,10 @@
 package app.circlet.core.fake
 
+import kotlinx.coroutines.flow.flowOf
+import kotlin.time.Instant
+import app.circlet.core.typicalSlots
+import app.circlet.core.loggedActivity
+import app.circlet.core.TYPICAL_DAYS
 import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
@@ -168,9 +173,28 @@ class FakeCirclet(
         }
     }
 
+    override fun observeHalfHours(date: LocalDate, metric: MetricKind): Flow<List<Double?>> =
+        observeDay(date).map { day -> fakeHalfHours(day, metric, time.zone()) }
+
+    override suspend fun typicalHalfHours(date: LocalDate, metric: MetricKind): Outcome<List<Double?>> =
+        Outcome.Ok(
+            typicalSlots(
+                (1..TYPICAL_DAYS).mapNotNull { back -> days.value[date.minus(back, DateTimeUnit.DAY)] }
+                    .map { fakeHalfHours(it, metric, time.zone()) },
+            ),
+        )
+
+    override fun observeTrend(metric: MetricKind, from: LocalDate, to: LocalDate): Flow<List<TrendPoint>> =
+        observeRange(from, to).map { range -> range.map { TrendPoint(it.date, read(it, metric)) } }
+
+    override fun observeActivities(): Flow<List<Activity>> =
+        days.map { stored -> stored.values.flatMap { it.activities }.sortedByDescending { it.start } }
+
+    override fun observeMoments(date: LocalDate): Flow<List<Instant>> = flowOf(emptyList())
+
     override suspend fun trend(metric: MetricKind, range: TrendRange): Outcome<List<TrendPoint>> {
         val today = today()
-        val count = if (range == TrendRange.WEEK) 7 else 30
+        val count = range.days
         val start = today.minus(count - 1, DateTimeUnit.DAY)
         val points = (0 until count).map { offset ->
             val date = start.plus(offset, DateTimeUnit.DAY)
@@ -471,9 +495,26 @@ class FakeCirclet(
         return Outcome.Ok(merged)
     }
 
+    override suspend fun log(sport: Sport, start: Instant, end: Instant): Outcome<Activity> {
+        val window = rejectedActivityWindow(start, end, time.now())
+        if (window != null) return Outcome.Err(CoreError.Invalid(window))
+        val activity = loggedActivity("log-${start.epochSeconds}", sport, start, end)
+        restore(activity)
+        return Outcome.Ok(activity)
+    }
+
+    override suspend fun restore(activity: Activity): Outcome<Unit> {
+        val date = activity.start.toLocalDateTime(time.zone()).date
+        val day = days.value[date] ?: emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)
+        days.value = days.value + (date to day.copy(activities = (day.activities + activity).sortedBy { it.start }))
+        return Outcome.Ok(Unit)
+    }
+
     override val tags: StateFlow<List<JournalTag>> = tagState
 
     override fun observeEntry(date: LocalDate): Flow<JournalEntry?> = entryState.map { it[date] }
+
+    override fun observeLoggedDates(): Flow<Set<LocalDate>> = entryState.map { it.keys }
 
     override suspend fun saveTag(tag: JournalTag): Outcome<JournalTag> {
         if (tag.id.isBlank() || tag.name.isBlank()) return Outcome.Err(CoreError.Invalid("tag needs an id and a name"))
@@ -576,6 +617,8 @@ class FakeCirclet(
         if (uri.isBlank()) return Outcome.Err(CoreError.Invalid("restore needs a file"))
         return Outcome.Ok(Unit)
     }
+
+    override suspend fun readHealthConnect(): Outcome<Unit> = Outcome.Ok(Unit)
 
     override suspend fun setHealthConnectEnabled(enabled: Boolean): Outcome<Unit> {
         healthState.value = healthState.value.copy(

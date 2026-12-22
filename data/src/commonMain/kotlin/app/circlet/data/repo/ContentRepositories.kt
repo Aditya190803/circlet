@@ -41,6 +41,10 @@ internal class JournalRepositoryImpl(
         store.database.journal().observeEntry(date.toString()).map { row -> row?.toEntry() }
     }
 
+    override fun observeLoggedDates(): Flow<Set<LocalDate>> = store.generation.flatMapLatest {
+        store.database.journal().observeDates().map { dates -> dates.map(LocalDate::parse).toSet() }
+    }
+
     override suspend fun saveTag(tag: JournalTag): Outcome<JournalTag> {
         if (tag.id.isBlank() || tag.name.isBlank()) {
             return Outcome.Err(CoreError.Invalid("tag needs an id and a name"))
@@ -145,6 +149,19 @@ internal class SettingsRepositoryImpl(
             kv.put(KvEntity(Keys.ZONE_BUZZ, settings.zoneBuzz.toString()))
             kv.put(KvEntity(Keys.CALL_BUZZ, settings.callBuzz.joinToString(",") { it.name }))
             kv.put(KvEntity(Keys.FIND_PHONE, settings.findPhone.toString()))
+            kv.put(KvEntity(Keys.DISTANCE, settings.distance.name))
+            kv.put(KvEntity(Keys.THEME, settings.theme.name))
+            kv.put(KvEntity(Keys.REMINDERS, settings.reminders.joinToString(",") { it.name }))
+            putOrClear(kv, Keys.STEP_GOAL, settings.stepGoal)
+            kv.put(KvEntity(Keys.DASHBOARD, settings.dashboard.joinToString(",") { it.name }))
+            putOrClear(kv, Keys.PLANNER_WAKE, settings.plannerWakeMinute)
+            kv.put(KvEntity(Keys.PLANNER_GOAL, settings.plannerGoal.name))
+            kv.put(KvEntity(Keys.READ_HEALTH, settings.readHealthConnect.toString()))
+            kv.put(KvEntity(Keys.DETECT_MINUTES, settings.detectMinutes.toString()))
+            kv.put(KvEntity(Keys.HIDDEN_SCORES, settings.hiddenScores.joinToString(",") { it.name }))
+            kv.put(KvEntity(Keys.ASK_YESTERDAY, settings.askYesterday.toString()))
+            val cycle = settings.cycleTracking
+            if (cycle == null) kv.delete(Keys.CYCLE_TRACKING) else kv.put(KvEntity(Keys.CYCLE_TRACKING, cycle.toString()))
         }
         memory.settings.value = settings
         return Outcome.Ok(settings)

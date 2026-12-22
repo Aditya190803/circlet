@@ -28,10 +28,7 @@ fun trend(
     range: TrendRange,
     today: LocalDate,
 ): List<TrendPoint> {
-    val from = when (range) {
-        TrendRange.WEEK -> today.minus(6, DateTimeUnit.DAY)
-        TrendRange.MONTH -> today.minus(29, DateTimeUnit.DAY)
-    }
+    val from = today.minus(range.days - 1, DateTimeUnit.DAY)
     return days
         .filter { it.date in from..today }
         .sortedBy { it.date }

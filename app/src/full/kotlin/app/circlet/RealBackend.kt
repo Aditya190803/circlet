@@ -176,6 +176,7 @@ object RealBackend {
             zoneDefaults = ZoneDefaults { profile, on, resting -> defaultZoneBounds(profile, on, resting) },
             diagnostics = strap.diagnostics,
             cloud = data.cloud,
+            records = data.records,
         )
     }
 

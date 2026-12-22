@@ -163,6 +163,8 @@ class Updater private constructor(private val context: Context) {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
             if (release.apkBytes > 0) setSize(release.apkBytes)
+            // Android skips its confirmation once Circlet itself installed the version being replaced.
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
         val session = installer.openSession(id)

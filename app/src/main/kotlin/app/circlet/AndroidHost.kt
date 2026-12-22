@@ -1,5 +1,9 @@
 package app.circlet
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.circlet.ui.OpenRequest
+import app.circlet.remind.EXTRA_OPEN
+import android.content.Intent
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +44,15 @@ class AndroidHost(context: Context) : CircletHost {
     override val routeFiles: RouteFiles by lazy { RouteStore(app) }
 
     override val routeRecording: RouteRecording get() = RouteRecorder.get(app)
+
+    override val openRequests = MutableStateFlow<OpenRequest?>(null)
+
+    /** Takes the screen a launch intent names, once. */
+    fun take(intent: Intent?) {
+        val name = intent?.getStringExtra(EXTRA_OPEN) ?: return
+        intent.removeExtra(EXTRA_OPEN)
+        openRequests.value = OpenRequest.entries.find { it.name == name }
+    }
 
     override val gallery = DebugHooks.gallery
 

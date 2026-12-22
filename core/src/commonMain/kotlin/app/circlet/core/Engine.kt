@@ -72,6 +72,21 @@ interface InsightEngine {
      */
     fun recommendedBedtime(history: List<DaySummary>, zone: TimeZone, now: Instant): Instant?
 
+    /**
+     * [day] split into [HALF_HOURS_PER_DAY] slots, for a metric in [HALF_HOUR_KINDS]. Null is a slot with no reading.
+     * Steps and calories are the amount inside the slot and never add up to more than the day's own total.
+     * Strain is the score reached by the end of the slot and ends on the day's own score. Stress is the slot's average.
+     * [history] is older than [day] and only strain reads it. Only steps read [phoneSteps], in the form [DayInput] takes.
+     */
+    fun halfHours(
+        metric: MetricKind,
+        day: DaySummary,
+        history: List<DaySummary>,
+        profile: Profile,
+        phoneSteps: List<StepReading>,
+        zone: TimeZone,
+    ): List<Double?>
+
     /** Circlet Age on [today] from the [HEALTHSPAN_LOOKBACK_DAYS] before it. [days] may have gaps. */
     fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan
 }

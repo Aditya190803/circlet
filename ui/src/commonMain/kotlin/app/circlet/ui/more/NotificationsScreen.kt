@@ -1,100 +1,131 @@
 package app.circlet.ui.more
 
-import androidx.compose.foundation.layout.Arrangement
+import kotlinx.datetime.LocalTime
+import app.circlet.ui.design.TimeWheel
+import app.circlet.ui.design.Sheet
+import app.circlet.ui.design.PrimaryButton
+import app.circlet.core.Reminder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.circlet.core.UserSettings
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
-import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.MenuGroup
+import app.circlet.ui.design.ToggleRow
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.Palette
-import app.circlet.ui.design.SecondaryButton
 import app.circlet.ui.design.Segmented
-import app.circlet.ui.design.Toggle
-import app.circlet.ui.design.body
-import app.circlet.ui.design.label
 import app.circlet.ui.design.format
 
 private val THRESHOLDS = listOf(10, 15, 20, 30)
 private const val DEFAULT_QUIET_START = 22 * 60
 private const val DEFAULT_QUIET_END = 7 * 60
-private const val MINUTES_PER_DAY = 24 * 60
 
+/** [paired] hides what only a strap can do until there is one. */
 @Composable
-fun NotificationsScreen(settings: UserSettings, onChange: (UserSettings) -> Unit, onBack: () -> Unit) {
+fun NotificationsScreen(settings: UserSettings, onChange: (UserSettings) -> Unit, onBack: () -> Unit, reminders: Boolean = true, paired: Boolean = true) {
     val start = settings.quietStartMinute
     val end = settings.quietEndMinute
-    val quietOn = start != null && end != null
     Column(Modifier.fillMaxSize()) {
         DetailHeader("Notifications", onBack = onBack)
         ScreenColumn {
-            CallBuzzCard(settings, onChange)
-            Card("Alerts") {
-                ListRow("Off wrist", subtitle = "When the connected strap stays off your wrist for 5 minutes") {
-                    Toggle(settings.offWristAlerts, "Off wrist alert") { onChange(settings.copy(offWristAlerts = it)) }
-                }
-                Divider()
-                ListRow("Low battery", subtitle = "Once when the strap battery drops to the level below") {
-                    Toggle(settings.lowBatteryAlerts, "Low battery alert") { onChange(settings.copy(lowBatteryAlerts = it)) }
-                }
-                Column(Modifier.padding(vertical = 12.dp)) {
-                    Text("Alert at", style = label())
-                    Spacer(Modifier.height(10.dp))
-                    Segmented(
-                        THRESHOLDS.map { "$it%" },
-                        THRESHOLDS.indexOf(settings.lowBatteryThreshold),
-                        enabled = settings.lowBatteryAlerts,
-                    ) { onChange(settings.copy(lowBatteryThreshold = THRESHOLDS[it])) }
-                }
-            }
-            Card("Quiet hours") {
-                ListRow("Quiet hours", subtitle = "No alerts in this window") {
-                    Toggle(quietOn, "Quiet hours") {
-                        onChange(
-                            if (it) settings.copy(quietStartMinute = DEFAULT_QUIET_START, quietEndMinute = DEFAULT_QUIET_END)
-                            else settings.copy(quietStartMinute = null, quietEndMinute = null),
-                        )
-                    }
+            MenuGroup(null) {
+                ToggleRow("Quiet hours", start != null && end != null, "No alerts or reminders in this window") {
+                    onChange(
+                        if (it) settings.copy(quietStartMinute = DEFAULT_QUIET_START, quietEndMinute = DEFAULT_QUIET_END)
+                        else settings.copy(quietStartMinute = null, quietEndMinute = null),
+                    )
                 }
                 if (start != null && end != null) {
                     Divider()
-                    HourStepper("From", start) { onChange(settings.copy(quietStartMinute = it)) }
+                    QuietTime("From", start) { onChange(settings.copy(quietStartMinute = it)) }
                     Divider()
-                    HourStepper("Until", end) { onChange(settings.copy(quietEndMinute = it)) }
-                    Spacer(Modifier.height(6.dp))
-                    Text("A window that ends before it starts runs overnight.", style = body(13.sp, Palette.Faint))
+                    QuietTime("Until", end) { onChange(settings.copy(quietEndMinute = it)) }
                 }
+            }
+            if (reminders) {
+                ReminderGroup("Your day", listOf(Reminder.MORNING, Reminder.BEDTIME, Reminder.WEEKLY_RECAP), settings, onChange)
+                ReminderGroup("Movement", listOf(Reminder.MOVE, Reminder.STEP_GOAL, Reminder.STRAIN_TARGET), settings, onChange)
+            }
+            MenuGroup("Journal") {
+                ToggleRow("Ask about yesterday", settings.askYesterday, "The first time you open Circlet each day, if it isn't logged") {
+                    onChange(settings.copy(askYesterday = it))
+                }
+                if (reminders) {
+                    Divider()
+                    ReminderToggle(Reminder.JOURNAL, settings, onChange)
+                }
+            }
+            if (paired) {
+                MenuGroup("Strap") {
+                    ToggleRow("Off wrist", settings.offWristAlerts, "After 5 minutes off your wrist") { onChange(settings.copy(offWristAlerts = it)) }
+                    Divider()
+                    ToggleRow("Low battery", settings.lowBatteryAlerts, "Once, when it drops to the level you pick") { onChange(settings.copy(lowBatteryAlerts = it)) }
+                    if (settings.lowBatteryAlerts) {
+                        Segmented(THRESHOLDS.map { "$it%" }, THRESHOLDS.indexOf(settings.lowBatteryThreshold)) { onChange(settings.copy(lowBatteryThreshold = THRESHOLDS[it])) }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+                CallBuzzCard(settings, onChange)
             }
         }
     }
 }
 
+private fun Reminder.words(): Pair<String, String> = when (this) {
+    Reminder.MORNING -> "Morning summary" to "Sleep and recovery, once your night is scored"
+    Reminder.BEDTIME -> "Bedtime" to "Half an hour before your planned or recommended bedtime"
+    Reminder.MOVE -> "Time to move" to "After 90 minutes in the day with almost no steps"
+    Reminder.STRAIN_TARGET -> "Strain target reached" to "When today's strain meets the target your recovery sets"
+    Reminder.STEP_GOAL -> "Step goal reached" to "When you reach your daily steps"
+    Reminder.JOURNAL -> "Evening reminder" to "In the evening, if the day has no entry"
+    Reminder.WEEKLY_RECAP -> "Weekly recap" to "Monday morning, about the week before"
+}
+
 @Composable
-private fun HourStepper(title: String, minute: Int, onChange: (Int) -> Unit) {
-    Row(
-        Modifier.padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = label())
-            Text(clockLabel(minute, LocalTimeFormat.current.twentyFourHour), style = body(16.sp))
+private fun ReminderGroup(title: String, shown: List<Reminder>, settings: UserSettings, onChange: (UserSettings) -> Unit) {
+    MenuGroup(title) {
+        shown.forEachIndexed { index, reminder ->
+            if (index > 0) Divider()
+            ReminderToggle(reminder, settings, onChange)
         }
-        SecondaryButton("−1 H", modifier = Modifier.weight(1f)) { onChange((minute - 60).mod(MINUTES_PER_DAY)) }
-        SecondaryButton("+1 H", modifier = Modifier.weight(1f)) { onChange((minute + 60) % MINUTES_PER_DAY) }
+    }
+}
+
+@Composable
+private fun ReminderToggle(reminder: Reminder, settings: UserSettings, onChange: (UserSettings) -> Unit) {
+    val (name, detail) = reminder.words()
+    ToggleRow(name, reminder in settings.reminders, detail) { on ->
+        onChange(settings.copy(reminders = if (on) settings.reminders + reminder else settings.reminders - reminder))
+    }
+}
+
+@Composable
+private fun QuietTime(title: String, minute: Int, onChange: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ListRow(title, value = clockLabel(minute, LocalTimeFormat.current.twentyFourHour), valueColor = Palette.White, onClick = { open = true })
+    if (open) {
+        var picked by remember { mutableIntStateOf(minute) }
+        Sheet("Quiet hours: ${title.lowercase()}", onDismiss = { open = false }) {
+            TimeWheel(LocalTime(minute / 60, minute % 60)) { picked = it.hour * 60 + it.minute }
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton("Set time") {
+                onChange(picked)
+                open = false
+            }
+        }
     }
 }
 

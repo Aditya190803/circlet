@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.sp
 import app.circlet.core.Confidence
 import app.circlet.core.DaySummary
+import app.circlet.core.SLEEP_DEBT_CAP
 import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
 import app.circlet.core.SleepNeed
-import app.circlet.core.sleepDebtBalance
 import app.circlet.core.sleepDebtChange
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
@@ -33,42 +33,26 @@ private fun weekChanges(state: DayUiState, day: DaySummary) =
 @Composable
 internal fun SleepDebtCard(state: DayUiState, day: DaySummary) {
     val week = weekChanges(state, day)
-    val debt = sleepDebtBalance(week.mapNotNull { it.second })
+    val debt = day.sleepDebt.shortfall
     val daily = day.sleepDebtChange()
     val change = daily.value
-    val previous = sleepDebtBalance(week.dropLast(1).mapNotNull { it.second }).shortfall.value ?: Duration.ZERO
-    val repaid = change?.takeIf { it.isNegative() }?.let { minOf(it.absoluteValue, previous) } ?: Duration.ZERO
-    val dailyLabel = when {
-        repaid != Duration.ZERO -> "Debt repaid"
-        change?.isNegative() == true -> "Extra sleep"
-        state.isToday -> "Today’s shortfall"
-        else -> "Daily shortfall"
-    }
     Card("Sleep debt") {
         StatRow(
-            "7-day balance",
-            debt.shortfall.value?.debtDuration(),
-            note = "${debt.trackedNights} of 7 nights tracked",
-            absent = debt.shortfall.absentReason,
+            "Owed now",
+            debt.value?.debtDuration(),
+            note = "Half of each short night is added, about a third fades each day, up to ${SLEEP_DEBT_CAP.debtDuration()}",
+            absent = debt.absentReason,
         )
         StatRow(
-            dailyLabel,
-            (if (repaid == Duration.ZERO) change?.absoluteValue else repaid)?.debtDuration(),
+            if (change?.isNegative() == true) "Extra sleep" else "Short of baseline",
+            change?.absoluteValue?.debtDuration(),
             note = if (daily.confidence == Confidence.LOW && change != null) "Estimate against baseline sleep need" else null,
             absent = daily.absentReason,
         )
-        if (debt.trackedNights > 0) {
+        val changes = week.map { it.second?.value }
+        if (changes.any { it != null }) {
             Divider()
-            Text("+ adds debt · − repays debt", style = body(12.sp, Palette.Faint))
-            var previousBalance = Duration.ZERO
-            val changes = week.map { (_, change) ->
-                change?.value?.let {
-                    val next = maxOf(Duration.ZERO, previousBalance + it)
-                    val applied = next - previousBalance
-                    previousBalance = next
-                    applied
-                }
-            }
+            Text("Each day against your baseline need · + short, − extra", style = body(12.sp, Palette.Faint))
             val minutes = changes.map { it?.absoluteValue?.inWholeMinutes?.toFloat() }
             WeekBars(
                 values = minutes,
@@ -76,9 +60,7 @@ internal fun SleepDebtCard(state: DayUiState, day: DaySummary) {
                 max = (minutes.filterNotNull().maxOrNull() ?: 0f).coerceAtLeast(1f),
                 colors = changes.map { if (it?.isNegative() == true) Palette.Sleep.copy(alpha = 0.55f) else Palette.Sleep },
                 compact = true,
-                captions = changes.map { changeAmount ->
-                    if (changeAmount == null) "" else signedMinutes(changeAmount)
-                },
+                captions = changes.map { if (it == null) "" else signedMinutes(it) },
                 dates = week.map { it.first },
             )
         }
@@ -96,7 +78,7 @@ internal fun SleepTargetCard(need: SleepNeed, today: Boolean) {
             note = if (breakdown.baseline.confidence == Confidence.LOW) "Estimated baseline" else null,
             absent = breakdown.baseline.absentReason,
         )
-        StatRow("Recent sleep debt", signedMinutes(breakdown.debt), note = "Carried from recent nights, up to 2 h 7 min")
+        StatRow("Recent sleep debt", signedMinutes(breakdown.debt), note = "Carried from recent nights, up to ${SLEEP_DEBT_CAP.debtDuration()}")
         StatRow("Strain adjustment", signedMinutes(breakdown.strain))
         StatRow("Nap credit", signedMinutes(-breakdown.napCredit))
         val uncapped = breakdown.baseline.value?.plus(breakdown.debt)?.plus(breakdown.strain)?.minus(breakdown.napCredit)

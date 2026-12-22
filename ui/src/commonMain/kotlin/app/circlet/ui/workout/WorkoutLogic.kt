@@ -79,7 +79,7 @@ internal fun timeProblem(start: Instant, end: Instant, now: Instant): TimeProble
 internal fun TimeProblem.sentence(): String = when (this) {
     TimeProblem.END_NOT_AFTER_START -> "The end must be after the start."
     TimeProblem.END_IN_FUTURE -> "The end cannot be in the future."
-    TimeProblem.SPAN_OVER_A_DAY -> "A workout cannot run longer than 24 hours."
+    TimeProblem.SPAN_OVER_A_DAY -> "An activity cannot run longer than 24 hours."
 }
 
 /** Sports whose label contains [query], ignoring case and surrounding spaces. A blank query keeps all. */

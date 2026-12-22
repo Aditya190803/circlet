@@ -1,5 +1,9 @@
 package app.circlet.data
 
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellationException
+import app.circlet.data.repo.UserRecordsImpl
+import app.circlet.core.UserRecords
 import app.circlet.core.AlarmController
 import app.circlet.core.DataPortability
 import app.circlet.core.DayEngine
@@ -134,12 +138,13 @@ internal fun openDataModule(
         journal = JournalRepositoryImpl(store, memory, metrics),
         profile = ProfileRepositoryImpl(store, memory, pipeline),
         settings = SettingsRepositoryImpl(store, memory),
+        records = UserRecordsImpl(store),
         onboarding = OnboardingStateImpl(store, memory),
         alarms = AlarmControllerImpl(store, memory),
         workouts = WorkoutControllerImpl(store, memory, pipeline),
         ports = StrapPorts(
             samples = SampleSinkImpl(store, pipeline),
-            events = StrapEventSinkImpl(store),
+            events = StrapEventSinkImpl(store, memory),
             prefs = StrapPrefsImpl(store, memory),
             workouts = WorkoutStoreImpl(store, pipeline),
             sleepStage = StoredSleepStage(store),
@@ -165,7 +170,22 @@ internal fun openDataModule(
             store.ready.completeExceptionally(error)
         }
     }
-    if (startPipeline) pipeline.start()
+    if (startPipeline) {
+        pipeline.start()
+        effective.launch {
+            store.ready.await()
+            while (isActive) {
+                try {
+                    portability.reader.readIfDue()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Another app's data must not stop this one; the next round tries again.
+                }
+                delay(60_000)
+            }
+        }
+    }
     return data
 }
 
@@ -179,6 +199,7 @@ class CircletData internal constructor(
     val journal: JournalRepository,
     val profile: ProfileRepository,
     val settings: SettingsRepository,
+    val records: UserRecords,
     val onboarding: OnboardingState,
     val alarms: AlarmController,
     val workouts: WorkoutController,

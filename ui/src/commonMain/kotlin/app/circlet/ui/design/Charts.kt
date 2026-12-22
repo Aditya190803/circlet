@@ -1,5 +1,7 @@
 package app.circlet.ui.design
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -55,7 +57,6 @@ import androidx.compose.ui.unit.sp
 import app.circlet.core.SleepEpoch
 import app.circlet.core.SleepSession
 import app.circlet.core.SleepStage
-import app.circlet.core.StressPoint
 import app.circlet.core.ZoneMinutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -63,15 +64,15 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 
 @Composable
-private fun DayAxis() {
+internal fun DayAxis(modifier: Modifier = Modifier) {
     val axis = LocalTimeFormat.current.dayAxis
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (tick in axis) Text(tick, style = label(10.sp, Palette.Faint))
     }
 }
 
 @Composable
-private fun ChartNote(text: String) {
+internal fun ChartNote(text: String) {
     Text(
         text,
         style = body(13.sp, Palette.Faint),
@@ -83,14 +84,15 @@ private fun ChartNote(text: String) {
 }
 
 /** How long a tap's reading stays up. */
-private const val TAP_READOUT_MS = 2_500L
+private const val TAP_READOUT_MS = 4_000L
 
 /**
  * Press and hold, then drag, to read a chart; a tap reads one point for a moment. Reports the
  * touch as a fraction of the chart width, and null when the reading goes away. Waiting for the
- * hold leaves a plain vertical swipe to the page scroll.
+ * hold leaves a plain vertical swipe to the page scroll. [gutter] is room at the right edge that
+ * holds a scale and is not part of the reading.
  */
-fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = composed {
+fun Modifier.scrub(key: Any?, gutter: Dp = 0.dp, onChange: (Float?) -> Unit): Modifier = composed {
     val haptics = LocalHapticFeedback.current
     val report by rememberUpdatedState(onChange)
     var taps by remember { mutableIntStateOf(0) }
@@ -104,7 +106,7 @@ fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = composed {
     // consumes it; the tap detector then only fires for a quick tap.
     pointerInput(key) {
         detectTapGestures(onTap = {
-            report((it.x / size.width).coerceIn(0f, 1f))
+            report((it.x / (size.width - gutter.toPx())).coerceIn(0f, 1f))
             taps++
         })
     }.pointerInput(key) {
@@ -112,11 +114,11 @@ fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = composed {
             onDragStart = {
                 holding = true
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                report((it.x / size.width).coerceIn(0f, 1f))
+                report((it.x / (size.width - gutter.toPx())).coerceIn(0f, 1f))
             },
             onDrag = { change, _ ->
                 change.consume()
-                report((change.position.x / size.width).coerceIn(0f, 1f))
+                report((change.position.x / (size.width - gutter.toPx())).coerceIn(0f, 1f))
             },
             onDragEnd = {
                 holding = false
@@ -130,17 +132,28 @@ fun Modifier.scrub(key: Any?, onChange: (Float?) -> Unit): Modifier = composed {
     }
 }
 
-private const val SCRUB_HINT = "Tap, or hold and drag, to read"
+internal const val SCRUB_HINT = "Tap or drag to read"
 
 /** The line above a chart that shows what is under the finger, or a quiet hint when nothing is held. */
 @Composable
-private fun ScrubReadout(value: String?, detail: String?, idle: String?) {
-    Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ScrubReadout(value: String?, detail: String?, idle: String?, onOpen: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
         if (value != null) {
             Text(value, style = number(14.sp, Palette.White))
             if (detail != null) Text("  $detail", style = label(11.sp, Palette.Dim))
+            if (onOpen != null) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "OPEN DAY",
+                    style = caps(11.sp, Palette.Teal),
+                    modifier = Modifier
+                        .clip(Shapes.chip)
+                        .pressable(role = Role.Button, onClickLabel = "Open this day", onClick = onOpen)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                )
+            }
         } else if (idle != null) {
-            Text(idle, style = label(10.sp, Palette.Ghost))
+            Text(idle, style = label(11.sp, Palette.Faint))
         }
     }
 }
@@ -163,10 +176,10 @@ internal fun scrubBucket(minutes: List<Int?>, fraction: Float): IntRange? {
     return null
 }
 
-/** The hour a touch at [fraction] of a day reads, held on the nearest hour in [filled] when it has none. */
-internal fun scrubHour(filled: Set<Int>, fraction: Float): Int? {
+/** Of [count] slots across the chart, the one a touch at [fraction] reads, held on the nearest in [filled] when it has none. */
+internal fun scrubSlot(filled: Set<Int>, fraction: Float, count: Int): Int? {
     if (filled.isEmpty()) return null
-    val touched = (fraction.coerceIn(0f, 1f) * 24).toInt().coerceIn(0, 23)
+    val touched = (fraction.coerceIn(0f, 1f) * count).toInt().coerceIn(0, count - 1)
     return filled.minWith(compareBy({ kotlin.math.abs(it - touched) }, { it }))
 }
 
@@ -193,14 +206,18 @@ fun HeartRateChart(
     emptyText: String,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
+    spans: List<DaySpan> = emptyList(),
 ) {
     val valid = minutes.filterNotNull()
+    val measurer = rememberTextMeasurer()
+    val style = scaleStyle()
     val twentyFourHour = LocalTimeFormat.current.twentyFourHour
     var touch by remember { mutableStateOf<Float?>(null) }
-    val lo = if (valid.isEmpty()) 0f else valid.min() - 5f
-    val hi = if (valid.isEmpty()) 1f else valid.max() + 5f
+    // The scale runs between round numbers, so the lines can be labelled.
+    val lo = if (valid.isEmpty()) 0f else (valid.min() / 20 * 20).toFloat()
+    val hi = if (valid.isEmpty()) 1f else ((valid.max() + 19) / 20 * 20).toFloat().coerceAtLeast(lo + 20f)
     val bucket = touch?.let { scrubBucket(minutes, it) }
-    val reveal = rememberReveal(valid.size to valid.lastOrNull(), durationMs = 680)
+    val reveal = rememberReveal(loading || valid.isEmpty(), durationMs = 680)
     Column(modifier) {
         // The readout keeps its line whether or not a point is held, so the chart does not jump.
         Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +231,7 @@ fun HeartRateChart(
                 Spacer(Modifier.weight(1f))
                 Text("Range ${readings.min()}–${readings.max()}", style = label(10.sp, Palette.Faint))
             } else if (valid.isNotEmpty() && !loading) {
-                Text(SCRUB_HINT, style = label(10.sp, Palette.Ghost))
+                Text(SCRUB_HINT, style = label(11.sp, Palette.Faint))
                 Spacer(Modifier.weight(1f))
                 Text("Day range ${valid.min()}–${valid.max()}", style = label(10.sp, Palette.Faint))
             }
@@ -223,13 +240,22 @@ fun HeartRateChart(
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
-                    .scrub(minutes.size) { touch = it },
+                    .height(142.dp)
+                    .scrub(minutes.size, ScaleGutter) { touch = it }
+                    .semantics {
+                        contentDescription = if (valid.isEmpty()) emptyText
+                        else "Heart rate through the day, from ${valid.min()} to ${valid.max()} beats per minute"
+                    },
             ) {
-                for (i in 0..3) {
-                    val y = size.height * i / 3
-                    drawLine(Palette.CardLine, Offset(0f, y), Offset(size.width, y), 1f)
+                val plot = size.width - ScaleGutter.toPx()
+                val headroom = 6.dp.toPx()
+                val floor = size.height - 12.dp.toPx()
+                fun y(bpm: Float) = floor - (floor - headroom) * (bpm - lo) / (hi - lo)
+                for (part in 0..2) {
+                    val at = lo + (hi - lo) * part / 2
+                    scaleLine(measurer, style, if (valid.isEmpty()) "" else at.roundToInt().toString(), y(at), plot)
                 }
+                spanStrip(spans, floor + 5.dp.toPx(), plot)
                 if (valid.isEmpty() || loading) return@Canvas
                 val segments = mutableListOf<List<Offset>>()
                 var current = mutableListOf<Offset>()
@@ -241,17 +267,15 @@ fun HeartRateChart(
                         current = mutableListOf()
                         continue
                     }
-                    val x = size.width * start / minutes.size
-                    val y = size.height * (1 - (step.average().toFloat() - lo) / (hi - lo))
-                    current += Offset(x, y)
+                    current += Offset(plot * start / minutes.size, y(step.average().toFloat()))
                 }
                 if (current.size >= 2) segments += current
                 val fillBrush = Brush.verticalGradient(
                     listOf(color.copy(alpha = 0.24f), Color.Transparent),
                     startY = 0f,
-                    endY = size.height,
+                    endY = floor,
                 )
-                clipRect(right = size.width * reveal) {
+                clipRect(right = plot * reveal) {
                     for (seg in segments) {
                         val linePath = Path().apply {
                             moveTo(seg[0].x, seg[0].y)
@@ -264,8 +288,8 @@ fun HeartRateChart(
                         }
                         val areaPath = Path().apply {
                             addPath(linePath)
-                            lineTo(seg.last().x, size.height)
-                            lineTo(seg.first().x, size.height)
+                            lineTo(seg.last().x, floor)
+                            lineTo(seg.first().x, floor)
                             close()
                         }
                         drawPath(areaPath, fillBrush)
@@ -274,19 +298,19 @@ fun HeartRateChart(
                 }
                 if (bucket != null) {
                     val readings = bucket.mapNotNull { minutes[it] }
-                    val x = size.width * bucket.first / minutes.size
-                    val y = size.height * (1 - (readings.average().toFloat() - lo) / (hi - lo))
-                    drawLine(Palette.Dim.copy(alpha = 0.7f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                    drawLine(Palette.Faint.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                    drawCircle(color.copy(alpha = 0.28f), 9.dp.toPx(), Offset(x, y))
-                    drawCircle(Palette.Card, 6.dp.toPx(), Offset(x, y))
-                    drawCircle(color, 4.dp.toPx(), Offset(x, y))
+                    val at = Offset(plot * bucket.first / minutes.size, y(readings.average().toFloat()))
+                    drawLine(Palette.Dim.copy(alpha = 0.7f), Offset(at.x, 0f), Offset(at.x, floor), 1.dp.toPx())
+                    drawLine(Palette.Faint.copy(alpha = 0.5f), Offset(0f, at.y), Offset(plot, at.y), 1.dp.toPx())
+                    drawCircle(color.copy(alpha = 0.28f), 9.dp.toPx(), at)
+                    drawCircle(Palette.Card, 6.dp.toPx(), at)
+                    drawCircle(color, 4.dp.toPx(), at)
                 }
             }
             if (loading) Skeleton(Modifier.size(width = 160.dp, height = 14.dp)) else if (valid.isEmpty()) ChartNote(emptyText)
         }
-        Spacer(Modifier.height(6.dp))
-        DayAxis()
+        Spacer(Modifier.height(4.dp))
+        DayAxis(Modifier.padding(end = ScaleGutter))
+        SpanLegend(spans)
     }
 }
 
@@ -341,7 +365,7 @@ fun Hypnogram(session: SleepSession, modifier: Modifier = Modifier) {
                 Spacer(Modifier.weight(1f))
                 Text(minutesWords((held.end - held.start).inWholeMinutes), style = label(10.sp, Palette.Faint))
             } else {
-                Text(SCRUB_HINT, style = label(10.sp, Palette.Ghost))
+                Text(SCRUB_HINT, style = label(11.sp, Palette.Faint))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -463,6 +487,7 @@ private fun stageShort(stage: SleepStage): String = when (stage) {
  * Tap a bar, or hold and drag across them, to read one: the line above the bars gives its
  * reading (from [readings], else its caption) and its day (from [dates], else its label).
  * More than a week of bars always shares the width, so every bar stays on screen.
+ * With [onOpen], a bar being read offers a way into that day.
  */
 @Composable
 fun WeekBars(
@@ -476,12 +501,13 @@ fun WeekBars(
     compact: Boolean = false,
     dates: List<LocalDate>? = null,
     readings: List<String>? = null,
+    onOpen: ((Int) -> Unit)? = null,
 ) {
     val flat = loading || values.all { it == null }
     val shared = compact || values.size > 7
     var touch by remember(values.size) { mutableStateOf<Float?>(null) }
     val held = touch?.let { heldBar(it, values.size) }?.takeUnless { flat }
-    val reveal = rememberReveal(values, durationMs = 560)
+    val reveal = rememberReveal(flat, durationMs = 560)
     val haptics = LocalHapticFeedback.current
     val lastHeld = remember { arrayOfNulls<Int>(1) }
     LaunchedEffect(held) {
@@ -495,11 +521,17 @@ fun WeekBars(
             value = held?.let { barReading(values[it], (readings ?: captions)[it]) },
             detail = held?.let { dates?.getOrNull(it)?.barDay() ?: labels[it] },
             idle = if (flat) null else SCRUB_HINT,
+            onOpen = if (onOpen != null && held != null && values[held] != null) ({ onOpen(held) }) else null,
         )
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(if (flat) 44.dp else 150.dp)
+                .height(if (flat) 48.dp else 154.dp)
+                .semantics {
+                    contentDescription = values.indices.filter { values[it] != null }.joinToString(". ") {
+                        "${dates?.getOrNull(it)?.barDay() ?: labels[it]}: ${barReading(values[it], (readings ?: captions)[it])}"
+                    }.ifEmpty { "No readings" }
+                }
                 .scrub(values.size) { touch = it },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
@@ -513,7 +545,7 @@ fun WeekBars(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = (if (shared) Modifier.weight(1f) else Modifier.width(38.dp))
                         .clip(Shapes.chip)
-                        .background(if (i == selected) Color(0x14FFFFFF) else Color.Transparent)
+                        .background(if (i == selected) Palette.Veil else Color.Transparent)
                         .padding(top = 6.dp, bottom = 4.dp),
                 ) {
                     Text(
@@ -525,7 +557,8 @@ fun WeekBars(
                     Spacer(Modifier.height(4.dp))
                     Box(
                         Modifier
-                            .width(barWidth)
+                            // Thirty bars share the width, so each leaves a gap instead of taking its full size.
+                            .then(if (values.size > 13) Modifier.fillMaxWidth(if (held == i) 0.95f else 0.68f) else Modifier.width(barWidth))
                             .height(barHeight)
                             .clip(Shapes.bar)
                             .background(
@@ -550,7 +583,7 @@ fun WeekBars(
 @Composable
 fun ZoneBars(zones: ZoneMinutes?) {
     val total = (zones?.total ?: 0).coerceAtLeast(1)
-    val reveal = rememberReveal(zones, durationMs = 600)
+    val reveal = rememberReveal(zones == null, durationMs = 600)
     for (zone in ZoneMinutes.ZONE_COUNT - 1 downTo 0) {
         val minutes = zones?.minutes?.get(zone)
         val targetFraction = if (minutes != null && minutes > 0) (minutes.toFloat() / total) * reveal else 0f
@@ -590,62 +623,6 @@ internal fun secondsFrom(start: Instant, at: Instant): Long {
     val span = at - start
     val whole = span.inWholeSeconds
     return if (span < whole.seconds) whole - 1 else whole
-}
-
-/**
- * Stress through one day. Each point is a bar at its time of day, taller and warmer as the
- * score rises. [dayStart] is local midnight. An empty list draws the grid with [emptyText].
- */
-@Composable
-fun StressTimeline(points: List<StressPoint>, dayStart: Instant, emptyText: String, modifier: Modifier = Modifier) {
-    val twentyFourHour = LocalTimeFormat.current.twentyFourHour
-    var touch by remember(dayStart) { mutableStateOf<Float?>(null) }
-    val filled = remember(points, dayStart) {
-        points.mapNotNull { point ->
-            secondsFrom(dayStart, point.at).takeIf { it in 0 until 24 * 3600L }?.let { (it / 3600).toInt() }
-        }.toSet()
-    }
-    val hour = touch?.let { scrubHour(filled, it) }
-    val inHour = hour?.let { h ->
-        points.filter { secondsFrom(dayStart, it.at) in h * 3600L until (h + 1) * 3600L }
-    }.orEmpty()
-    Column(modifier) {
-        ScrubReadout(
-            value = if (inHour.isEmpty()) null else "STRESS ${inHour.map { it.score }.average().roundToInt()}",
-            detail = hour?.takeIf { inHour.isNotEmpty() }?.let { minuteLabel(it * 60, twentyFourHour) },
-            idle = if (points.isEmpty()) null else SCRUB_HINT,
-        )
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(
-                Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .scrub(dayStart) { touch = it },
-            ) {
-                for (i in 0..2) {
-                    val y = size.height * i / 2
-                    drawLine(Palette.CardLine, Offset(0f, y), Offset(size.width, y), 1f)
-                }
-                val slot = size.width / 24f
-                val bar = slot * 0.6f
-                for (point in points) {
-                    val hours = secondsFrom(dayStart, point.at) / 3600f
-                    if (hours < 0f || hours >= 24f) continue
-                    val height = size.height * (point.score / 100.0).toFloat().coerceIn(0.04f, 1f)
-                    val dim = hour != null && hours.toInt() != hour
-                    drawRoundRect(
-                        if (dim) Palette.stress(point.score).copy(alpha = 0.3f) else Palette.stress(point.score),
-                        Offset(hours * slot + (slot - bar) / 2, size.height - height),
-                        Size(bar, height),
-                        CornerRadius(3f, 3f),
-                    )
-                }
-            }
-            if (points.isEmpty()) ChartNote(emptyText)
-        }
-        Spacer(Modifier.height(6.dp))
-        DayAxis()
-    }
 }
 
 /**

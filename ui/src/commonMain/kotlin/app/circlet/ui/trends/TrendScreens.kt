@@ -1,5 +1,8 @@
 package app.circlet.ui.trends
 
+import app.circlet.core.Recovery
+import app.circlet.core.Strain
+import app.circlet.ui.design.format
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.circlet.core.DaySummary
+import app.circlet.core.HALF_HOUR_KINDS
 import app.circlet.core.MetricKind
 import app.circlet.core.MetricsRepository
 import app.circlet.core.RecordKind
@@ -39,6 +46,7 @@ import app.circlet.ui.design.RangeBar
 import app.circlet.ui.design.RangeLegend
 import app.circlet.ui.design.forKind
 import app.circlet.ui.state.today
+import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -49,7 +57,6 @@ import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.EmptyState
 import app.circlet.ui.design.ErrorState
-import app.circlet.ui.design.Figure
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.IconButton
@@ -92,6 +99,8 @@ fun TrendsScreen(
     onOpenDay: (LocalDate) -> Unit,
     onOpenRecap: () -> Unit,
     onOpenRecords: () -> Unit,
+    onOpenMonth: () -> Unit = {},
+    onOpenStreaks: () -> Unit = {},
 ) {
     val vm = containerViewModel { c, _ -> TrendsViewModel(c.metrics, c.time) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -140,6 +149,18 @@ fun TrendsScreen(
                 onClick = onOpenRecap,
             )
             ListRow(
+                title = "Monthly report",
+                glyph = Glyph.Calendar,
+                subtitle = "A month against the one before",
+                onClick = onOpenMonth,
+            )
+            ListRow(
+                title = "Streaks and milestones",
+                glyph = Glyph.Star,
+                subtitle = "Days in a row, and totals",
+                onClick = onOpenStreaks,
+            )
+            ListRow(
                 title = "Personal records",
                 glyph = Glyph.Target,
                 subtitle = "Your best day for each measure",
@@ -149,27 +170,44 @@ fun TrendsScreen(
     }
 }
 
-/** One metric over a week or a month: gapped chart, min, average and max, change, and the day list. */
+private val RANGE_NAMES = listOf("Week", "Month", "3M", "6M", "1Y")
+
+/** One metric through a day where it moves within one, opening on [date], or over a longer stretch: chart, summary, change, and the day list. */
 @Composable
-fun MetricTrendScreen(kind: MetricKind, onBack: () -> Unit) {
+fun MetricTrendScreen(kind: MetricKind, date: LocalDate, onBack: () -> Unit) {
     val vm = containerViewModel { c, _ -> MetricTrendViewModel(c.metrics, c.time) }
     LaunchedEffect(kind) { vm.open(kind) }
     val state by vm.state.collectAsStateWithLifecycle()
     val rangeVm = containerViewModel { c, _ -> TodayRangeViewModel(c.metrics, c.time) }
     val today by rangeVm.day.collectAsStateWithLifecycle()
-    ScreenColumn {
+    val hasDay = kind in HALF_HOUR_KINDS
+    val dayVm = containerViewModel { c, _ -> HalfHourViewModel(c.metrics, c.settings, c.time) }
+    LaunchedEffect(dayVm) { if (hasDay) dayVm.open(kind, date) }
+    var showDay by rememberSaveable(kind) { mutableStateOf(hasDay) }
+    val openDay: ((LocalDate) -> Unit)? = if (hasDay) ({ dayVm.show(kind, it); showDay = true }) else null
+    Column(Modifier.fillMaxSize()) {
         DetailHeader(kind.label(), onBack = onBack)
-        Segmented(
-            options = listOf("Week", "Month"),
-            selected = if (state.range == TrendRange.WEEK) 0 else 1,
-            onSelect = { index -> vm.select(if (index == 0) TrendRange.WEEK else TrendRange.MONTH) },
-        )
-        when (val content = state.content) {
-            Loadable.Loading -> Skeleton(Modifier.fillMaxWidth().height(220.dp))
-            is Loadable.Failed -> ErrorState(content.message)
-            is Loadable.Ready -> TrendBody(kind, content.value)
+        ScreenColumn {
+            val options = if (hasDay) listOf("Day") + RANGE_NAMES else RANGE_NAMES
+            Segmented(
+                options = options,
+                selected = if (showDay) 0 else state.range.ordinal + options.size - RANGE_NAMES.size,
+                onSelect = { index ->
+                    showDay = options[index] == "Day"
+                    if (!showDay) vm.select(TrendRange.entries[index - (options.size - RANGE_NAMES.size)])
+                },
+            )
+            if (showDay) {
+                HalfHourDay(kind, dayVm)
+            } else {
+                when (val content = state.content) {
+                    Loadable.Loading -> Skeleton(Modifier.fillMaxWidth().height(220.dp))
+                    is Loadable.Failed -> ErrorState(content.message)
+                    is Loadable.Ready -> TrendBody(kind, content.value, state.canShowNext, vm::shift, openDay)
+                }
+                YourRangeCard(kind, today)
+            }
         }
-        YourRangeCard(kind, today)
     }
 }
 
@@ -423,26 +461,50 @@ private fun CalendarCell(
 }
 
 @Composable
-private fun TrendBody(kind: MetricKind, trend: MetricTrend) {
-    val dates = trend.window.dates()
-    val values = trend.points.map { it.value?.toFloat() }
+private fun TrendBody(
+    kind: MetricKind,
+    trend: MetricTrend,
+    canShowNext: Boolean,
+    onShift: (Int) -> Unit,
+    onOpenDay: ((LocalDate) -> Unit)?,
+) {
+    val bars = trend.bars()
     val isWeek = trend.range == TrendRange.WEEK
-    val readings = trend.points.map { point -> point.value?.let { kind.format(it) } ?: "" }
-    Card(title = windowLabel(trend.window)) {
+    val daily = bars.all { it.from == it.to }
+    val readings = bars.map { bar ->
+        bar.value?.let { kind.withUnit(it) + if (daily) "" else " average, ${bar.from.shortDate("d MMM")} to ${bar.to.shortDate("d MMM")}" } ?: ""
+    }
+    Card(
+        title = windowLabel(trend.window),
+        trailing = {
+            Row {
+                IconButton(Glyph.ChevronLeft, "Earlier", onClick = { onShift(-1) })
+                IconButton(
+                    Glyph.ChevronRight, "Later",
+                    tint = if (canShowNext) Palette.White else Palette.Ghost, enabled = canShowNext, onClick = { onShift(1) },
+                )
+            }
+        },
+    ) {
         WeekBars(
-            values = values,
-            labels = if (isWeek) {
-                dates.map { it.narrowDay() }
-            } else {
-                dates.mapIndexed { index, date -> if (index % 5 == 0) date.day.toString() else "" }
+            values = bars.map { it.value?.toFloat() },
+            labels = bars.mapIndexed { index, bar ->
+                when {
+                    isWeek -> bar.from.narrowDay()
+                    daily -> if (index % 5 == 0) bar.from.day.toString() else ""
+                    index == 0 || bars[index - 1].from.month != bar.from.month -> bar.from.shortDate("MMM").take(3)
+                    else -> ""
+                }
             },
-            max = maxOf(trend.stats.max ?: 0.0, 1.0).toFloat(),
-            colors = trend.points.map { point ->
-                if (kind == MetricKind.RECOVERY) Palette.recovery(point.value?.roundToInt()) else Palette.Teal
+            max = maxOf(bars.mapNotNull { it.value }.maxOrNull() ?: 0.0, 1.0).toFloat(),
+            colors = bars.map { bar ->
+                kind.barColor(bar.value)
             },
-            captions = if (isWeek) readings else values.map { "" },
-            dates = dates,
+            captions = if (isWeek) bars.map { bar -> bar.value?.let { kind.format(it) } ?: "" } else bars.map { "" },
+            dates = if (daily) bars.map { it.from } else null,
             readings = readings,
+            selected = if (canShowNext) -1 else bars.lastIndex,
+            onOpen = if (daily && onOpenDay != null) ({ onOpenDay(bars[it].from) }) else null,
         )
     }
     val unit = kind.unit().takeIf { it.isNotEmpty() && it != "%" && !kind.isDuration() }
@@ -456,7 +518,7 @@ private fun TrendBody(kind: MetricKind, trend: MetricTrend) {
         ChangeLine(kind, trend)
     }
     val withValues = trend.points.filter { it.value != null }.asReversed()
-    Card(title = "Days") {
+    if (daily) Card(title = "Days") {
         if (withValues.isEmpty()) {
             Text("No readings in this period.", style = body(14.sp))
         }
@@ -464,6 +526,7 @@ private fun TrendBody(kind: MetricKind, trend: MetricTrend) {
             ListRow(
                 title = dateTitle(point.date, trend.window.to),
                 value = point.value?.let { kind.withUnit(it) },
+                onClick = onOpenDay?.let { open -> { open(point.date) } },
             )
         }
     }
@@ -481,7 +544,7 @@ private fun SummaryFigure(value: Double?, caption: String, kind: MetricKind, ali
 
 @Composable
 private fun ChangeLine(kind: MetricKind, trend: MetricTrend) {
-    val span = "${trend.range.length()} days"
+    val span = "${trend.range.days} days"
     val change = trend.change
     if (change == null) {
         Text(
@@ -539,7 +602,7 @@ private fun RecapBody(recap: WeeklyRecap) {
             absent = recap.averageHrvMs.absentReason,
         )
         StatRow(
-            name = "Sleep debt from this week",
+            name = "Sleep debt at the end of the week",
             value = recap.sleepDebt.value?.hoursMinutes(),
             note = "${recap.days.count { it.sleep.present }} of 7 nights tracked",
             absent = recap.sleepDebt.absentReason,
@@ -594,8 +657,10 @@ private fun monthTitle(month: YearMonth): String =
 private fun weekLabel(weekStart: LocalDate): String =
     "${weekStart.shortDate("d MMM")} to ${weekStart.plus(6, DateTimeUnit.DAY).shortDate("d MMM")}"
 
-private fun windowLabel(window: DayWindow): String =
-    "${window.from.shortDate("d MMM")} to ${window.to.shortDate("d MMM")}"
+private fun windowLabel(window: DayWindow): String {
+    val pattern = if (window.from.year == window.to.year) "d MMM" else "d MMM yyyy"
+    return "${window.from.shortDate(pattern)} to ${window.to.shortDate(pattern)}"
+}
 
 private fun LocalDate.shortDate(pattern: String = "d MMM yyyy"): String =
     DatePattern(pattern, defaultLocale()).format(this)

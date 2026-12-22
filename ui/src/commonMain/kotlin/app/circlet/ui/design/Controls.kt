@@ -2,7 +2,6 @@ package app.circlet.ui.design
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -186,7 +184,7 @@ fun Segmented(
             .height(40.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(Shapes.control)
-            .background(Color(0xFF21272B))
+            .background(Palette.Inset)
             .border(1.dp, Palette.WellEdge, Shapes.control)
             .padding(3.dp),
     ) {
@@ -245,7 +243,7 @@ fun Chip(
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    val bg by animateColorAsState(if (selected) Palette.White else Color(0xFF292E30), tween(180), label = "chipBg")
+    val bg by animateColorAsState(if (selected) Palette.White else Palette.Inset, tween(180), label = "chipBg")
     val tint by animateColorAsState(if (selected) Palette.BgBottom else Palette.Dim, tween(180), label = "chipTint")
     Box(
         Modifier
@@ -299,14 +297,14 @@ fun Toggle(checked: Boolean, description: String, enabled: Boolean = true, onCha
                 .size(width = 44.dp, height = 26.dp)
                 .clip(Shapes.pill)
                 .background(track)
-                .border(1.dp, Color(0x1AFFFFFF), Shapes.pill),
+                .border(1.dp, Palette.Veil, Shapes.pill),
         ) {
             Box(
                 Modifier
                     .offset(x = thumb, y = 3.dp)
                     .size(20.dp)
                     .clip(Shapes.pill)
-                    .background(Palette.White),
+                    .background(Palette.OnColor),
             )
         }
     }
@@ -347,7 +345,7 @@ fun Field(
                 .width(96.dp)
                 .heightIn(min = Space.touch)
                 .clip(Shapes.chip)
-                .border(1.dp, if (isError) Palette.Warn else Color(0x38FFFFFF), Shapes.chip)
+                .border(1.dp, if (isError) Palette.Warn else Palette.Ghost, Shapes.chip)
                 .padding(horizontal = 12.dp, vertical = 11.dp)
                 .semantics { contentDescription = name },
         )
@@ -380,7 +378,7 @@ fun TextEntry(
                 Modifier
                     .heightIn(min = 50.dp)
                     .clip(Shapes.control)
-                    .border(1.dp, Color(0x38FFFFFF), Shapes.control)
+                    .border(1.dp, Palette.Ghost, Shapes.control)
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -468,8 +466,8 @@ fun ProgressSteps(done: Int, total: Int, color: Color, modifier: Modifier = Modi
 
 /** A short line that appears above the navigation bar and goes away by itself. */
 @Composable
-fun MessageBar(text: String, modifier: Modifier = Modifier) {
-    Box(
+fun MessageBar(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+    Row(
         modifier
             .padding(horizontal = Space.screen, vertical = Space.sm)
             .widthIn(max = 480.dp)
@@ -479,5 +477,18 @@ fun MessageBar(text: String, modifier: Modifier = Modifier) {
             .border(1.dp, Palette.CardRim, Shapes.control)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
-    ) { Text(text, style = body(14.sp, Palette.White)) }
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = body(14.sp, Palette.White), modifier = Modifier.weight(1f))
+        if (action != null) {
+            Text(
+                action.uppercase(),
+                style = caps(12.sp, Palette.Teal),
+                modifier = Modifier
+                    .clip(Shapes.chip)
+                    .pressable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+        }
+    }
 }

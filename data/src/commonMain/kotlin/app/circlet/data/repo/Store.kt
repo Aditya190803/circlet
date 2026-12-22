@@ -1,5 +1,18 @@
 package app.circlet.data.repo
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import app.circlet.data.health.healthStepsKey
+import app.circlet.data.health.fullerSteps
+import app.circlet.core.StepCsv
+import app.circlet.core.StepReading
+import app.circlet.core.SleepGoal
+import app.circlet.core.HomeScore
+import app.circlet.core.MetricKind
+import app.circlet.core.Reminder
+import app.circlet.core.ThemeStyle
+import app.circlet.core.DistanceUnit
 import app.circlet.core.BackupSettings
 import app.circlet.core.CallSource
 import app.circlet.core.ClockStyle
@@ -54,7 +67,30 @@ internal class Store(
     val lock = Mutex()
     val ready = CompletableDeferred<Unit>()
 
-    suspend fun <T> io(block: suspend () -> T): T = withContext(io) { if (cloud == null) block() else cloud.local(block) }
+    /**
+     * Runs [block] on the storage dispatcher, inside the cloud copy's gate when there is one. The gate does not
+     * let the same caller in twice, so a call made from inside another one runs in the turn it already has.
+     */
+    suspend fun <T> io(block: suspend () -> T): T {
+        if (currentCoroutineContext()[InStorage] != null) return block()
+        return withContext(io + InStorage()) { if (cloud == null) block() else cloud.local(block) }
+    }
+
+    private class InStorage : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<InStorage>
+    }
+
+    /** The step readings of [date]: this phone's own, or another app's when Health Connect knows of more. */
+    suspend fun readSteps(date: LocalDate): List<StepReading> = io {
+        val otherApp = database.kv().get(healthStepsKey(date))?.let { StepCsv.parse(it.lineSequence()) }.orEmpty()
+        fullerSteps(platform.readPhoneSteps(date), otherApp)
+    }
+
+    /** True when the day's count came from another app, which has already told Health Connect about it. */
+    suspend fun stepsFromOtherApp(date: LocalDate): Boolean = io {
+        database.kv().get(healthStepsKey(date)) != null && readSteps(date) != platform.readPhoneSteps(date)
+    }
+
     suspend fun ensureCloudSamples(date: LocalDate): Boolean = withContext(io) { cloud?.ensureSamples(date, time.zone()) ?: true }
     suspend fun prepareCloudExport() = withContext(io) { cloud?.loadForExport() }
 }
@@ -203,8 +239,25 @@ internal suspend fun readSettings(db: CircletDatabase): UserSettings {
             .mapNotNull { name -> runCatching { CallSource.valueOf(name) }.getOrNull() }
             .toSet(),
         findPhone = db.kv().get(Keys.FIND_PHONE) == "true",
+        distance = named<DistanceUnit>(db.kv().get(Keys.DISTANCE)) ?: defaults.distance,
+        theme = named<ThemeStyle>(db.kv().get(Keys.THEME)) ?: defaults.theme,
+        reminders = db.kv().get(Keys.REMINDERS)?.let { names<Reminder>(it).toSet() } ?: defaults.reminders,
+        stepGoal = db.kv().get(Keys.STEP_GOAL)?.toIntOrNull()?.takeIf { it > 0 },
+        dashboard = db.kv().get(Keys.DASHBOARD)?.let { names<MetricKind>(it).distinct() }.orEmpty(),
+        plannerWakeMinute = db.kv().get(Keys.PLANNER_WAKE)?.toIntOrNull()?.takeIf { it in 0..1439 },
+        plannerGoal = named<SleepGoal>(db.kv().get(Keys.PLANNER_GOAL)) ?: defaults.plannerGoal,
+        readHealthConnect = db.kv().get(Keys.READ_HEALTH) == "true",
+        cycleTracking = db.kv().get(Keys.CYCLE_TRACKING)?.toBooleanStrictOrNull(),
+        askYesterday = db.kv().get(Keys.ASK_YESTERDAY) != "false",
+        detectMinutes = db.kv().get(Keys.DETECT_MINUTES)?.toIntOrNull()?.takeIf { it >= 0 } ?: defaults.detectMinutes,
+        hiddenScores = db.kv().get(Keys.HIDDEN_SCORES)?.let { names<HomeScore>(it).toSet() }.orEmpty(),
     )
 }
+
+private inline fun <reified T : Enum<T>> named(value: String?): T? = enumValues<T>().find { it.name == value }
+
+/** A stored list of enum names. A name this version does not know is left out. */
+private inline fun <reified T : Enum<T>> names(value: String): List<T> = value.split(',').mapNotNull { named<T>(it) }
 
 internal suspend fun readBackup(db: CircletDatabase): BackupSettings {
     val defaults = defaultBackup()

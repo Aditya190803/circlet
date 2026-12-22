@@ -139,18 +139,18 @@ fun ZonesScreen(onBack: () -> Unit) {
             Card("Zone changes") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Buzz when I change zone during a workout",
+                        "Buzz when I change zone during an activity",
                         style = body(15.sp, Palette.White),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(Space.md))
-                    Toggle(settings.zoneBuzz, "Buzz when I change zone during a workout") {
+                    Toggle(settings.zoneBuzz, "Buzz when I change zone during an activity") {
                         vm.update(settings.copy(zoneBuzz = it))
                     }
                 }
                 Spacer(Modifier.height(Space.sm))
                 Text(
-                    "A new zone has to hold for 10 seconds, and buzzes are at least 30 seconds apart. Nothing buzzes while the workout is paused.",
+                    "A new zone has to hold for 10 seconds, and buzzes are at least 30 seconds apart. Nothing buzzes while the activity is paused.",
                     style = body(13.sp, Palette.Faint),
                 )
             }

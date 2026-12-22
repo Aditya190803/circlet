@@ -1,5 +1,24 @@
 package app.circlet.ui.alarm
 
+import kotlinx.datetime.DayOfWeek
+import app.circlet.ui.design.displayName
+import app.circlet.ui.design.defaultLocale
+import app.circlet.ui.design.Shapes
+import app.circlet.ui.design.DayNameStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import app.circlet.ui.design.minutesWords
+import app.circlet.ui.design.hoursMinutes
+import app.circlet.ui.design.TimeWheel
+import app.circlet.ui.design.SecondaryButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,10 +46,8 @@ import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
-import app.circlet.ui.design.Chip
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.EmptyState
-import app.circlet.ui.design.Field
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.NoticeCard
@@ -47,7 +64,6 @@ import app.circlet.ui.design.Toggle
 import app.circlet.ui.design.body
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
-import app.circlet.ui.design.format
 import app.circlet.ui.design.pressable
 import app.circlet.ui.state.containerViewModel
 import kotlinx.datetime.LocalTime
@@ -56,9 +72,9 @@ import kotlinx.datetime.LocalTime
 private data class Editing(val alarm: StrapAlarm, val isNew: Boolean)
 
 @Composable
-fun AlarmsScreen(onBack: () -> Unit) {
+fun AlarmsScreen(onBack: () -> Unit, onOpenPlanner: () -> Unit) {
     val vm = containerViewModel { container, _ ->
-        AlarmViewModel(container.alarms, container.strap, container.time)
+        AlarmViewModel(container.alarms, container.strap, container.metrics, container.time)
     }
     val messenger = LocalMessenger.current
     val state by vm.state.collectAsStateWithLifecycle()
@@ -80,7 +96,14 @@ fun AlarmsScreen(onBack: () -> Unit) {
                     if (next != null || s.alarms.isNotEmpty()) Card(title = "Next alarm") {
                         if (next != null) {
                             Text(formatAlarmTime(next.alarm.time, twentyFourHour), style = number(34.sp, Palette.Teal))
+                            Text("Rings in ${minutesWords((next.at - s.now).inWholeMinutes + 1)}", style = body(14.sp, Palette.White))
                             Text(describeDays(next.alarm.weekdays), style = body(13.sp, Palette.Dim))
+                            s.bedtimeFor(next.at)?.let {
+                                Text(
+                                    "Be in bed by ${LocalTimeFormat.current.time(it)} to get the ${s.need?.hoursMinutes()} you need.",
+                                    style = body(13.sp, Palette.Faint), modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
                         } else {
                             EmptyState(
                                 glyph = Glyph.Alarm,
@@ -121,6 +144,7 @@ fun AlarmsScreen(onBack: () -> Unit) {
                         }
                     }
 
+                    SecondaryButton("Plan tonight's sleep", glyph = Glyph.Moon, onClick = onOpenPlanner)
                     QuietButton(
                         text = "Test buzz",
                         color = Palette.Teal,
@@ -136,16 +160,17 @@ fun AlarmsScreen(onBack: () -> Unit) {
         Sheet(title = if (e.isNew) "New alarm" else "Edit alarm", onDismiss = { editing = null }) {
             AlarmEditor(
                 existing = e.alarm,
-                twentyFourHour = twentyFourHour,
-                onSave = { alarm -> vm.save(alarm) { editing = null } },
+                suggested = (state as? AlarmUiState.Ready)?.suggestedWake,
+                // Saving also arms the strap, which can take a while to answer, so the sheet does not wait for it.
+                onSave = { alarm ->
+                    vm.save(alarm)
+                    editing = null
+                },
             )
             if (!e.isNew) {
-                // Deleting takes two taps: the first arms the button, the second removes the alarm.
-                var armed by remember(e.alarm.id) { mutableStateOf(false) }
-                if (armed) {
-                    PrimaryButton(text = "Delete this alarm", danger = true, onClick = { vm.remove(e.alarm.id) { editing = null } })
-                } else {
-                    QuietButton(text = "Delete alarm", color = Palette.Danger, onClick = { armed = true })
+                QuietButton(text = "Delete alarm", color = Palette.Danger) {
+                    vm.remove(e.alarm) { messenger.offer("Alarm deleted", "Undo") { vm.restore(e.alarm) } }
+                    editing = null
                 }
             }
         }
@@ -187,71 +212,32 @@ private fun AlarmRow(
     }
 }
 
-/**
- * Hour and minute entry, weekday chips, smart wake, and save. An empty weekday
- * set means the alarm rings once. Deleting is not offered: the core
- * AlarmController has no remove call.
- */
+/** The time on wheels, weekday chips, smart wake, and save. An empty weekday set means the alarm rings once. */
 @Composable
 private fun AlarmEditor(
     existing: StrapAlarm,
-    twentyFourHour: Boolean,
+    suggested: LocalTime?,
     onSave: (StrapAlarm) -> Unit,
 ) {
-    var hourText by remember(existing.id) {
-        mutableStateOf(displayHour(existing.time.hour, twentyFourHour).toString())
-    }
-    var minuteText by remember(existing.id) {
-        mutableStateOf("%02d".format(existing.time.minute))
-    }
-    var pm by remember(existing.id) { mutableStateOf(existing.time.hour >= 12) }
+    var time by remember(existing.id) { mutableStateOf(existing.time) }
+    var wheel by remember(existing.id) { mutableIntStateOf(0) }
     var days by remember(existing.id) { mutableStateOf(existing.weekdays) }
     var option by remember(existing.id) { mutableStateOf(smartWakeOption(existing.smartWake)) }
+    val twentyFourHour = LocalTimeFormat.current.twentyFourHour
 
-    val hourValue = hourText.toIntOrNull()
-    val minuteValue = minuteText.toIntOrNull()
-    val hourRange = if (twentyFourHour) 0..23 else 1..12
-    val hourOk = hourValue != null && hourValue in hourRange
-    val minuteOk = minuteValue != null && minuteValue in 0..59
-    val parsed: LocalTime? =
-        if (hourValue != null && minuteValue != null && hourOk && minuteOk) {
-            LocalTime(if (twentyFourHour) hourValue else withPeriod(hourValue % 12, pm), minuteValue)
-        } else {
-            null
+    key(wheel) { TimeWheel(time) { time = it } }
+    if (suggested != null && suggested != time) {
+        QuietButton("Use ${formatAlarmTime(suggested, twentyFourHour)}, a full night from your bedtime", color = Palette.Teal) {
+            time = suggested
+            wheel++
         }
-
-    Field(
-        name = "Hour",
-        value = hourText,
-        hint = if (twentyFourHour) "0 to 23" else "1 to 12",
-        isError = hourText.isNotEmpty() && !hourOk,
-        maxLength = 2,
-        onChange = { if (it.length <= 2 && it.all(Char::isDigit)) hourText = it },
-    )
-    Field(
-        name = "Minute",
-        value = minuteText,
-        hint = "0 to 59",
-        isError = minuteText.isNotEmpty() && !minuteOk,
-        maxLength = 2,
-        onChange = { if (it.length <= 2 && it.all(Char::isDigit)) minuteText = it },
-    )
-    if (!twentyFourHour) {
-        Segmented(
-            options = listOf("AM", "PM"),
-            selected = if (pm) 1 else 0,
-            onSelect = { pm = it == 1 },
-        )
     }
+    Spacer(Modifier.height(Space.md))
 
-    Text("Repeat", style = label(11.sp, Palette.Faint), modifier = Modifier.padding(horizontal = 4.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+    Text("Repeat", style = label(12.sp, Palette.Dim), modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         WEEK_ORDER.forEach { day ->
-            Chip(
-                text = shortDay(day),
-                selected = day in days,
-                onClick = { days = if (day in days) days - day else days + day },
-            )
+            DayToggle(day, day in days) { days = if (day in days) days - day else days + day }
         }
     }
     Text(
@@ -261,32 +247,48 @@ private fun AlarmEditor(
             "Repeats ${describeDays(days).lowercase()}."
         },
         style = body(13.sp, Palette.Faint),
-        modifier = Modifier.padding(horizontal = 4.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
     )
 
-    Text("Smart wake", style = label(11.sp, Palette.Faint), modifier = Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(Space.lg))
+    Text("Smart wake", style = label(12.sp, Palette.Dim), modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
     Segmented(
         options = listOf("Off", "15 min", "30 min"),
         selected = option,
         onSelect = { option = it },
     )
-    Text(smartWakeLine(option), style = body(13.sp, Palette.Faint), modifier = Modifier.padding(horizontal = 4.dp))
+    Text(smartWakeLine(option), style = body(13.sp, Palette.Faint), modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+    Spacer(Modifier.height(Space.sm))
 
     PrimaryButton(
         text = "Save alarm",
-        enabled = parsed != null,
         onClick = {
-            parsed?.let { time ->
-                onSave(
-                    StrapAlarm(
-                        id = existing.id,
-                        time = time,
-                        weekdays = days,
-                        smartWake = SMART_WAKE_OPTIONS[option],
-                        enabled = existing.enabled,
-                    ),
-                )
-            }
+            onSave(
+                StrapAlarm(
+                    id = existing.id,
+                    time = time,
+                    weekdays = days,
+                    smartWake = SMART_WAKE_OPTIONS[option],
+                    enabled = existing.enabled,
+                ),
+            )
         },
     )
+}
+
+/** One weekday of a repeat, as a round button with its letter. Seven fit across any phone. */
+@Composable
+private fun DayToggle(day: DayOfWeek, on: Boolean, onToggle: () -> Unit) {
+    val name = day.displayName(DayNameStyle.SHORT, defaultLocale())
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(Shapes.pill)
+            .background(if (on) Palette.White else Palette.Inset)
+            .toggleable(on, role = Role.Checkbox) { onToggle() }
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(day.displayName(DayNameStyle.NARROW, defaultLocale()), style = number(16.sp, if (on) Palette.BgBottom else Palette.Dim))
+    }
 }

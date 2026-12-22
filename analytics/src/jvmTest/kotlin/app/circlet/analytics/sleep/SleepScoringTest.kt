@@ -1,28 +1,18 @@
 package app.circlet.analytics.sleep
 
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SleepScoringTest {
-    private fun minutes(n: Long) = n.minutes
-
     @Test
-    fun debtCarriesPartOfYesterdayAndHalfOfLastNightsShortfall() {
-        // WHOOP export: 100 min owed, 476 min need without debt, 405 min asleep -> about 100 min.
-        assertEquals(100L, carriedSleepDebt(minutes(100), minutes(476), minutes(405)).inWholeMinutes)
-    }
-
-    @Test
-    fun debtIsCappedAndNeverNegative() {
-        assertEquals(DEBT_CAP, carriedSleepDebt(minutes(127), minutes(500), minutes(200)))
-        assertEquals(Duration.ZERO, carriedSleepDebt(Duration.ZERO, minutes(400), minutes(600)))
-    }
-
-    @Test
-    fun aMissingNightOnlyDecaysTheOldDebt() {
-        assertEquals(65L, carriedSleepDebt(minutes(100), minutes(480), null).inWholeMinutes)
+    fun consistencyComparesSleepAndWakeTimesWithTheNightsBefore() {
+        val usual = SleepClockTimes(23 * 60 + 50, 7 * 60)
+        assertEquals(91.2, sleepConsistency(usual, List(3) { usual })!!, 1e-9)
+        // Past midnight is 20 minutes later, not a day earlier: 20 + 40 minutes apart.
+        assertEquals(91.2 - 0.138 * 60, sleepConsistency(SleepClockTimes(10, 7 * 60 + 40), listOf(usual))!!, 1e-9)
+        assertEquals(0.0, sleepConsistency(SleepClockTimes(11 * 60, 19 * 60), List(3) { usual })!!, 1e-9)
+        assertNull(sleepConsistency(usual, emptyList()))
     }
 
     @Test

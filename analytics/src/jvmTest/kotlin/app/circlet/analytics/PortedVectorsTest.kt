@@ -295,7 +295,8 @@ class PortedVectorsTest {
         val profile = CalorieProfile(70.0, 170.0, 30.0, "male")
         assertEquals(0.0, Calories.dailyEnergy(List(960) { 100.0 }, profile, 187.0, 60.0)!!.active, 1e-6)
         val mixed = List(915) { 100.0 } + List(45) { 145.0 }
-        assertEquals(553.0, Calories.dailyEnergy(mixed, profile, 187.0, 60.0)!!.active, 5.0)
+        // Keytel gives 13.47 kcal a minute at 145 bpm; 67 % of reserve scales it to 11.54, less 1.12 basal.
+        assertEquals(468.6, Calories.dailyEnergy(mixed, profile, 187.0, 60.0)!!.active, 1.0)
         assertEquals(106.68, Calories.activeGateHr(184.2, 55.0)!!, 0.01)
     }
 

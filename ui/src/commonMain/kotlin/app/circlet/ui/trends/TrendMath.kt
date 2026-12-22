@@ -90,18 +90,12 @@ fun periodChange(current: List<Double?>, previous: List<Double?>): PeriodChange?
 /** The inclusive local dates a trend covers. [from] and [to] are both days. */
 data class DayWindow(val from: LocalDate, val to: LocalDate)
 
-/** The days a range covers, ending today: 7 for a week, 30 for a month. */
-fun TrendRange.length(): Int = when (this) {
-    TrendRange.WEEK -> 7
-    TrendRange.MONTH -> 30
-}
-
 fun currentWindow(range: TrendRange, today: LocalDate): DayWindow =
-    DayWindow(today.minus(range.length() - 1L, DateTimeUnit.DAY), today)
+    DayWindow(today.minus(range.days - 1L, DateTimeUnit.DAY), today)
 
 /** The equal period immediately before [currentWindow]. */
 fun previousWindow(range: TrendRange, today: LocalDate): DayWindow =
-    DayWindow(today.minus(2L * range.length() - 1, DateTimeUnit.DAY), today.minus(range.length().toLong(), DateTimeUnit.DAY))
+    DayWindow(today.minus(2L * range.days - 1, DateTimeUnit.DAY), today.minus(range.days.toLong(), DateTimeUnit.DAY))
 
 /** The Monday of the week containing [today]. Nothing after it can be shown. */
 fun currentWeekStart(today: LocalDate): LocalDate = today.toIsoWeekStart()
@@ -155,6 +149,24 @@ fun metricTrend(
         previous = previous.dates().map(valueOn),
     )
     return MetricTrend(kind, range, current, points, seriesStats(points.map { it.value }), change)
+}
+
+/** The longest ranges are drawn as this many bars, each the average of the days it covers. */
+private const val LONG_BARS = 13
+
+/** One bar of a trend chart: a day, or a run of days averaged. */
+data class TrendBar(val from: LocalDate, val to: LocalDate, val value: Double?)
+
+/** A week or a month keeps a bar a day. Longer ranges average equal runs of days, so the chart stays readable. */
+fun MetricTrend.bars(): List<TrendBar> {
+    val run = if (range.days <= TrendRange.MONTH.days) 1 else range.days / LONG_BARS
+    return points.chunked(run).map { days -> TrendBar(days.first().date, days.last().date, days.map { it.value }.averageOrNull()) }
+}
+
+/** How many days in a row, up to the newest, reached [goal]. Today does not break a run it has not finished. */
+fun goalStreak(points: List<DayPoint>, goal: Double, today: LocalDate): Int {
+    val past = points.sortedByDescending { it.date }.dropWhile { it.date == today && (it.value ?: 0.0) < goal }
+    return past.takeWhile { (it.value ?: 0.0) >= goal }.size
 }
 
 /** Records under their kind, in [RecordKind] order. Kinds with no record are left out. */

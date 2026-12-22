@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 class DataViewModel(private val data: DataPortability, private val settings: SettingsRepository,
     val cloud: app.circlet.core.CloudSyncController = app.circlet.core.NoCloudSync) : ViewModel() {
     val countPhoneSteps: Flow<Boolean> = settings.settings.map { it.countPhoneSteps }.distinctUntilChanged()
+    val readsHealthConnect: Flow<Boolean> = settings.settings.map { it.readHealthConnect }.distinctUntilChanged()
     val healthConnect: StateFlow<HealthConnectStatus> = data.healthConnect
     val backup: StateFlow<BackupSettings> = data.backup
 
@@ -49,6 +50,15 @@ class DataViewModel(private val data: DataPortability, private val settings: Set
         viewModelScope.launch {
             val result = settings.update(settings.settings.value.copy(countPhoneSteps = enabled))
             if (result is Outcome.Err) messageChannel.send(result.error.words())
+        }
+    }
+
+    fun setReadHealthConnect(enabled: Boolean) {
+        viewModelScope.launch {
+            val saved = settings.update(settings.settings.value.copy(readHealthConnect = enabled))
+            val result = if (saved is Outcome.Err || !enabled) saved else data.readHealthConnect()
+            if (result is Outcome.Err) messageChannel.send(result.error.words())
+            else if (enabled) messageChannel.send("Reading from Health Connect.")
         }
     }
 

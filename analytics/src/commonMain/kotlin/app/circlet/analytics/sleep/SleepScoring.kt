@@ -1,33 +1,34 @@
-// Sleep debt carry-over and sleep performance, fitted to a WHOOP data export
+// Sleep consistency and sleep performance, fitted to a WHOOP data export
 // (physiological_cycles.csv and sleeps.csv, 77 nights, July–October 2026).
-// Debt reproduces WHOOP's nightly "Sleep debt" to about 3 minutes; performance
-// reproduces WHOOP's "Sleep performance %" to about 4.5 points.
+// Performance reproduces WHOOP's "Sleep performance %" to about 4.5 points.
 
 package app.circlet.analytics.sleep
 
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
+import kotlin.math.abs
 
-/** Share of yesterday's debt still owed today. */
-internal const val DEBT_CARRY = 0.65
+/** Nights before this one its sleep and wake times are compared with. */
+internal const val CONSISTENCY_NIGHTS = 3
 
-/** Share of last night's shortfall added to the debt. */
-internal const val DEBT_SHORTFALL_SHARE = 0.5
+/** Nights further back than this are not recent enough to compare with. */
+internal const val CONSISTENCY_LOOKBACK_DAYS = 7
 
-/** WHOOP never reported more debt than this. */
-internal val DEBT_CAP: Duration = 127.minutes
+/** When a night began and ended, in minutes after local midnight. */
+internal data class SleepClockTimes(val asleepAt: Int, val awakeAt: Int)
 
 /**
- * Debt carried into tonight's need. [previousDebt] is the debt inside last night's need,
- * [previousNeedWithoutDebt] that need without it, and [asleep] the sleep that night got.
- * With no night recorded the old debt still decays.
+ * Sleep consistency: how far this night's sleep and wake times sit, on average, from the
+ * nights in [before]. Fitted to WHOOP's "Sleep consistency %" (correlation 0.91, about 6 points off).
  */
-internal fun carriedSleepDebt(previousDebt: Duration, previousNeedWithoutDebt: Duration, asleep: Duration?): Duration {
-    val shortfall = asleep?.let { (previousNeedWithoutDebt - it).inWholeSeconds.toDouble() } ?: 0.0
-    val seconds = DEBT_CARRY * previousDebt.inWholeSeconds + DEBT_SHORTFALL_SHARE * shortfall
-    return seconds.coerceIn(0.0, DEBT_CAP.inWholeSeconds.toDouble()).toLong().seconds
+internal fun sleepConsistency(night: SleepClockTimes, before: List<SleepClockTimes>): Double? {
+    if (before.isEmpty()) return null
+    val minutesApart = before.map { clockGap(night.asleepAt, it.asleepAt) + clockGap(night.awakeAt, it.awakeAt) }.average()
+    return (91.2 - 0.138 * minutesApart).coerceIn(0.0, 100.0)
 }
+
+/** The shorter way round the clock, so 23:50 and 00:10 are 20 minutes apart. */
+private fun clockGap(a: Int, b: Int): Int = abs(a - b).let { minOf(it, MINUTES_PER_DAY - it) }
+
+private const val MINUTES_PER_DAY = 24 * 60
 
 /**
  * Sleep performance from hours against need, efficiency and consistency, each in percent.

@@ -12,7 +12,7 @@ import kotlinx.datetime.minus
  * The unit of [TrendPoint.value] is fixed per kind:
  * sleep performance and efficiency and recovery are percent;
  * sleep duration, need, and debt are minutes;
- * consistency is the 0–100 regularity index;
+ * consistency is 0–100;
  * strain is 0–21;
  * stress is 0–100;
  * resting heart rate is beats per minute;
@@ -42,10 +42,13 @@ enum class MetricKind {
     SKIN_TEMPERATURE,
 }
 
-/** How far back a trend looks from today. A week is 7 local days and a month is 30. */
-enum class TrendRange {
-    WEEK,
-    MONTH,
+/** How far back a trend looks from today, in local days. */
+enum class TrendRange(val days: Int) {
+    WEEK(7),
+    MONTH(30),
+    QUARTER(91),
+    HALF_YEAR(182),
+    YEAR(364),
 }
 
 /**

@@ -1,5 +1,17 @@
 package app.circlet.ui.workout
 
+import app.circlet.core.Strain
+import app.circlet.ui.design.fullDay
+import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import app.circlet.ui.design.scrubSlot
+import app.circlet.ui.design.scrub
+import app.circlet.ui.design.ShareSheet
+import app.circlet.ui.design.SCRUB_HINT
+import app.circlet.ui.design.IconButton
+import app.circlet.core.Sport
+import app.circlet.core.DistanceUnit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +23,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlin.math.roundToInt
+import app.circlet.ui.design.ScaleGutter
+import app.circlet.ui.design.pressable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,19 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.produceState
 import app.circlet.ui.LocalAppContainer
 import app.circlet.ui.LocalHost
 import app.circlet.core.Route
-import app.circlet.core.RouteKind
 import app.circlet.core.RoutePoint
 import app.circlet.core.routeKind
-import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
 import app.circlet.core.Outcome
@@ -44,11 +59,8 @@ import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.truncateToMinutes
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
-import app.circlet.ui.design.Divider
 import app.circlet.ui.design.ErrorState
 import app.circlet.ui.design.Figure
-import app.circlet.ui.design.HeroDial
-import app.circlet.ui.design.StatRow
 import app.circlet.ui.design.glyph
 import app.circlet.ui.design.hoursMinutes
 import app.circlet.ui.design.LocalTimeFormat
@@ -58,7 +70,6 @@ import app.circlet.ui.design.SecondaryButton
 import app.circlet.ui.design.Sheet
 import app.circlet.ui.design.Skeleton
 import app.circlet.ui.design.Space
-import app.circlet.ui.design.ZoneBars
 import app.circlet.ui.design.body
 import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.decimal
@@ -84,7 +95,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -99,6 +109,9 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
+/** Longer than the Undo button stays up, so a route is only deleted once it cannot be asked for. */
+private const val UNDO_WINDOW_MS = 10_000L
+
 @Composable
 fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit) {
     val container = LocalAppContainer.current
@@ -106,6 +119,7 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
     val vm = containerViewModel { container, _ -> ActivityDetailViewModel(container.metrics, container.workouts, routeFiles) }
     val state by vm.state.collectAsStateWithLifecycle()
     val dayHeartRate by vm.dayHeartRate.collectAsStateWithLifecycle()
+    val usual by vm.usual.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val format = LocalTimeFormat.current
     val today = Clock.System.todayIn(format.zone)
@@ -127,10 +141,30 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
     )
     LaunchedEffect(activityId, date) { vm.open(activityId, date) }
     LaunchedEffect(vm) { vm.messages.collect { messenger.show(it) } }
-    LaunchedEffect(vm) { vm.deleted.collect { onBack() } }
+    LaunchedEffect(vm) {
+        vm.deleted.collect { gone ->
+            onBack()
+            // The messenger outlives this screen, so Undo works after it has closed.
+            val forgetRoute = container.scope.launch {
+                delay(UNDO_WINDOW_MS)
+                routeFiles.delete(gone.id)
+            }
+            messenger.offer("Activity deleted", "Undo") {
+                forgetRoute.cancel()
+                container.scope.launch { container.workouts.restore(gone) }
+            }
+        }
+    }
+    val preferences by container.settings.settings.collectAsStateWithLifecycle()
+    val zones = containerViewModel { c, _ -> ZoneBoundsViewModel(c) }
+    val bounds by zones.bounds.collectAsStateWithLifecycle()
+    var sharing by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        DetailHeader(dateTitle(date, today), onBack = onBack)
+        DetailHeader(
+            dateTitle(date, today), onBack = onBack,
+            action = { if (ready != null) IconButton(Glyph.Share, "Share", Palette.Dim) { sharing = true } },
+        )
         ScreenColumn {
             when (val current = state) {
                 Loadable.Loading -> Card("Activity") {
@@ -143,11 +177,14 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
                     activity = current.value,
                     heartRate = workoutMinutes(dayHeartRate, current.value, date, format),
                     format = format,
+                    bounds = bounds,
+                    usual = usual,
                 )
             }
+            if (ready?.sport == Sport.STRENGTH) StrengthCard(activityId)
             val track = route
             if (ready != null && track != null) {
-                RouteCard(ready, track) {
+                RouteCard(ready, track, preferences.distance) {
                     exportGpx("circlet-${ready.sport.name.lowercase()}-${ready.start.toLocalDateTime(format.zone).date}.gpx")
                 }
             }
@@ -206,10 +243,27 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
         }
     }
 
+    if (sharing && ready != null) {
+        ShareSheet(
+            ready.sport.label(), "${date.fullDay()}, ${format.range(ready.start, ready.end)}",
+            "circlet-${ready.sport.name.lowercase()}-$date.png", onDismiss = { sharing = false },
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Figure(ready.strain.value?.decimal(), "Strain", Palette.Strain)
+                Figure((ready.end - ready.start).hoursMinutes(), "Duration")
+                Figure(ready.averageHeartRateBpm.value?.toString(), "Avg bpm")
+                Figure(ready.calories.value?.grouped(), "kcal", alignEnd = true)
+            }
+            Spacer(Modifier.height(14.dp))
+            val minutes = workoutMinutes(dayHeartRate, ready, date, format)
+            if (minutes.count { it != null } >= 2) WorkoutHeartChart(minutes, bounds, ready.start, format, interactive = false)
+        }
+    }
+
     if (confirming) {
         Sheet(title = "Delete this activity?", onDismiss = { confirming = false }) {
             Text(
-                "The activity and its recorded heart rate and strain will be removed. This cannot be undone.",
+                "It is taken off this day. Your heart rate for that time is kept, and you can undo this for a few seconds.",
                 style = body(14.sp, Palette.Dim),
             )
             Spacer(Modifier.height(Space.md))
@@ -224,17 +278,17 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
 }
 
 @Composable
-private fun RouteCard(activity: Activity, points: List<RoutePoint>, onExport: () -> Unit) {
+private fun RouteCard(activity: Activity, points: List<RoutePoint>, unit: DistanceUnit, onExport: () -> Unit) {
     val metres = Route.distanceM(points)
     val kind = activity.sport.routeKind()
     val moving = (activity.end - activity.start).inWholeSeconds - activity.pausedSeconds
-    val pace = kind?.let { RoutePace.of(it, metres, moving) }
+    val pace = kind?.let { RoutePace.of(it, metres, moving, unit) }
     Card("Route") {
         Row(Modifier.fillMaxWidth()) {
-            Figure(value = distanceKm(metres), caption = "Distance km", modifier = Modifier.weight(1f))
+            Figure(value = distanceIn(unit, metres), caption = "Distance ${unit.short()}", modifier = Modifier.weight(1f))
             Figure(
                 value = pace?.value,
-                caption = if (kind == RouteKind.CYCLING) "Avg km/h" else "Avg min/km",
+                caption = "Avg ${pace?.unit.orEmpty()}".trim(),
                 alignEnd = true,
                 modifier = Modifier.weight(1f),
             )
@@ -247,7 +301,8 @@ private fun RouteCard(activity: Activity, points: List<RoutePoint>, onExport: ()
 }
 
 @Composable
-private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: TimeFormat) {
+private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: TimeFormat, bounds: List<Int>?, usual: ActivityUsual?) {
+    var zone by remember(activity.id) { mutableStateOf<Int?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(activity.sport.glyph(), Palette.White, 28.dp)
         Spacer(Modifier.width(12.dp))
@@ -267,11 +322,17 @@ private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: Time
         val strain = activity.strain.value
         if (strain == null) AbsentDash(Modifier.padding(vertical = 12.dp)) else Text(strain.decimal(), style = number(26.sp, Palette.Strain))
         Text("ACTIVITY STRAIN", style = caps(10.sp, Palette.Dim))
+        if (strain != null && usual?.strain != null) {
+            Text(
+                "Usually ${usual.strain.decimal()} over your last ${usual.count}",
+                style = label(12.sp, Palette.Faint), modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
     if (heartRate.count { it != null } >= 2) {
         Column {
-            WorkoutHeartChart(heartRate)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            WorkoutHeartChart(heartRate, bounds, activity.start, format, zone = zone)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = ScaleGutter), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(format.time(activity.start), style = number(10.sp))
                 Text(format.time(activity.end), style = number(10.sp))
             }
@@ -282,26 +343,28 @@ private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: Time
         Text("DURATION ", style = caps(10.sp, Palette.Dim))
         Text((activity.end - activity.start).hoursMinutes(), style = number(15.sp))
     }
-    ZoneRows(activity)
+    ZoneRows(activity, bounds, zone, usual?.zoneShares.orEmpty()) { zone = if (zone == it) null else it }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Text("KEY STATISTICS", style = caps(11.sp), modifier = Modifier.weight(1f))
     }
     val stats = listOfNotNull(
-        Triple(Glyph.Flame, "Calories", activity.calories.value?.grouped()?.let { it to "cals" }),
-        Triple(Glyph.Heart, "Avg HR", activity.averageHeartRateBpm.value?.let { it.toString() to "bpm" }),
-        Triple(Glyph.Pulse, "Max HR", activity.maxHeartRateBpm.value?.let { it.toString() to "bpm" }),
-        activity.heartRateRecovery?.dropBpm?.value?.let { Triple(Glyph.Heart, "HR drop after", it.toString() to "bpm") },
+        Stat(Glyph.Flame, "Calories", activity.calories.value?.grouped(), "cals", usual?.calories?.roundToInt()?.grouped()),
+        Stat(Glyph.Heart, "Avg HR", activity.averageHeartRateBpm.value?.toString(), "bpm", usual?.averageBpm?.roundToInt()?.toString()),
+        Stat(Glyph.Pulse, "Max HR", activity.maxHeartRateBpm.value?.toString(), "bpm"),
+        activity.heartRateRecovery?.dropBpm?.value?.let { Stat(Glyph.Heart, "HR drop after", it.toString(), "bpm") },
     )
     stats.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEach { (glyph, name, value) -> KeyStat(glyph, name, value, Modifier.weight(1f)) }
+            pair.forEach { KeyStat(it, Modifier.weight(1f)) }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }
 
+private class Stat(val glyph: Glyph, val name: String, val value: String?, val unit: String, val usual: String? = null)
+
 @Composable
-private fun KeyStat(glyph: Glyph, name: String, value: Pair<String, String>?, modifier: Modifier) {
+private fun KeyStat(stat: Stat, modifier: Modifier) {
     Column(
         modifier
             .clip(Shapes.card)
@@ -309,66 +372,60 @@ private fun KeyStat(glyph: Glyph, name: String, value: Pair<String, String>?, mo
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(glyph, Palette.Dim, 18.dp)
+            Icon(stat.glyph, Palette.Dim, 18.dp)
             Spacer(Modifier.width(8.dp))
-            Text(name.uppercase(), style = caps(9.5.sp, Palette.Dim))
+            Text(stat.name.uppercase(), style = caps(9.5.sp, Palette.Dim))
         }
         Spacer(Modifier.height(16.dp))
-        if (value == null) AbsentDash(Modifier.padding(vertical = 10.dp)) else Row(verticalAlignment = Alignment.Bottom) {
-            Text(value.first, style = number(28.sp))
-            Text(" ${value.second}", style = label(12.sp, Palette.White), modifier = Modifier.padding(bottom = 5.dp))
+        if (stat.value == null) AbsentDash(Modifier.padding(vertical = 10.dp)) else Row(verticalAlignment = Alignment.Bottom) {
+            Text(stat.value, style = number(28.sp))
+            Text(" ${stat.unit}", style = label(12.sp, Palette.White), modifier = Modifier.padding(bottom = 5.dp))
         }
+        if (stat.usual != null) Text("Usually ${stat.usual}", style = label(11.sp, Palette.Faint))
     }
 }
 
-/** WHOOP's zone rows: top zone first, each a card with its share of the workout as a filled, hatched bar. */
+/** Top zone first, with its heart rates and its share of the activity. Tapping one shows on the chart when it happened. */
 @Composable
-private fun ZoneRows(activity: Activity) {
+private fun ZoneRows(activity: Activity, bounds: List<Int>?, selected: Int?, usual: List<Float>, onSelect: (Int) -> Unit) {
     val zones = activity.zoneMinutes?.minutes
     val total = (zones?.sum() ?: 0).coerceAtLeast(1)
-    for (zone in 5 downTo 0) {
-        val minutes = zones?.getOrNull(zone)
-        val share = (minutes ?: 0).toFloat() / total
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .alpha(if ((minutes ?: 0) == 0) 0.4f else 1f)
-                .clip(Shapes.chip)
-                .background(Palette.Card)
-                .padding(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("ZONE $zone", style = caps(10.sp))
-                Spacer(Modifier.width(8.dp))
-                Text("${(share * 100).toInt()}%", style = number(9.5.sp, Palette.Zones[zone]), modifier = Modifier.weight(1f))
-                if (minutes == null) AbsentDash() else Text(hoursMinutes(minutes), style = number(14.sp))
-            }
-            Spacer(Modifier.height(9.dp))
-            Box(
+    Card {
+        for (zone in 5 downTo 0) {
+            val minutes = zones?.getOrNull(zone)
+            val share = (minutes ?: 0).toFloat() / total
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .height(14.dp)
-                    .clip(Shapes.bar)
-                    .drawBehind {
-                        val gap = 5.dp.toPx()
-                        var x = -size.height
-                        while (x < size.width) {
-                            drawLine(Color(0xFF3B4146), Offset(x, size.height), Offset(x + size.height, 0f), 1.5.dp.toPx())
-                            x += gap
-                        }
-                    },
+                    .clip(Shapes.chip)
+                    .background(if (selected == zone) Palette.CardRaised else Color.Transparent)
+                    .pressable(enabled = share > 0f, role = Role.Button, onClickLabel = "Show zone $zone on the chart") { onSelect(zone) }
+                    .alpha(if (share > 0f) 1f else 0.5f)
+                    .padding(horizontal = 8.dp, vertical = 9.dp),
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ZONE $zone", style = caps(10.5.sp))
+                    if (bounds != null) Text("  ${zoneBpm(zone, bounds)}", style = label(11.sp, Palette.Faint))
+                    Spacer(Modifier.weight(1f))
+                    if (share > 0f) Text("${(share * 100).roundToInt()}%   ", style = label(11.sp, Palette.Dim))
+                    if (minutes == null) AbsentDash() else Text(hoursMinutes(minutes), style = number(14.sp))
+                }
+                // A zone that was never reached needs no empty bar.
                 if (share > 0f) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(share)
-                            .height(14.dp)
-                            .clip(Shapes.bar)
-                            .background(Palette.Zones[zone]),
-                    )
+                    Spacer(Modifier.height(7.dp))
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(Shapes.pill).background(Palette.Track)) {
+                        Box(Modifier.fillMaxWidth(share).height(8.dp).clip(Shapes.pill).background(Palette.Zones[zone]))
+                        val typical = usual.getOrNull(zone)
+                        if (typical != null && typical > 0.01f) {
+                            Row(Modifier.fillMaxWidth(typical).height(8.dp), horizontalArrangement = Arrangement.End) {
+                                Box(Modifier.width(2.dp).height(8.dp).background(Palette.White))
+                            }
+                        }
+                    }
                 }
             }
         }
+        if (usual.isNotEmpty()) Text("The white mark is your usual share.", style = label(11.sp, Palette.Faint), modifier = Modifier.padding(start = 8.dp, top = 6.dp))
     }
 }
 
@@ -380,33 +437,83 @@ private fun workoutMinutes(day: List<Int?>, activity: Activity, date: LocalDate,
     return day.subList(from, to)
 }
 
-/** Heart rate across the workout as a filled line. Gaps where the strap had no reading are left open. */
+/**
+ * Heart rate across the activity in one colour, with a thin labelled line where each zone begins.
+ * [zone] shades that zone and brightens the time spent in it. Gaps where the strap had no reading
+ * are left open. Tap or drag to read a minute.
+ */
 @Composable
-private fun WorkoutHeartChart(minutes: List<Int?>) {
+private fun WorkoutHeartChart(
+    minutes: List<Int?>, bounds: List<Int>?, start: Instant, format: TimeFormat, interactive: Boolean = true, zone: Int? = null,
+) {
     val valid = minutes.filterNotNull()
     val low = valid.min() - 5f
     val high = valid.max() + 5f
-    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
-        val step = size.width / (minutes.size - 1).coerceAtLeast(1)
-        fun y(bpm: Int) = size.height * (1f - (bpm - low) / (high - low))
-        val line = Path()
-        var open = false
-        minutes.forEachIndexed { i, bpm ->
+    var touch by remember(minutes.size) { mutableStateOf<Float?>(null) }
+    val filled = remember(minutes) { minutes.indices.filter { minutes[it] != null }.toSet() }
+    val held = touch?.let { scrubSlot(filled, it, minutes.size) }
+    val measurer = rememberTextMeasurer()
+    val mark = label(10.sp, Palette.Faint)
+    if (interactive) {
+        Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            val bpm = held?.let { minutes[it] }
             if (bpm == null) {
-                open = false
+                Text(SCRUB_HINT, style = label(11.sp, Palette.Faint))
             } else {
-                if (open) line.lineTo(i * step, y(bpm)) else line.moveTo(i * step, y(bpm))
-                open = true
+                Text("$bpm bpm", style = number(15.sp))
+                val within = bounds?.let { " · Zone ${zoneAt(bpm, it)}" }.orEmpty()
+                Text("  ${format.time(start + (held * 60).seconds)}$within", style = label(11.5.sp))
             }
         }
-        val area = Path().apply {
-            addPath(line)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
+    }
+    val summary = "Heart rate through the activity, from ${valid.min()} to ${valid.max()} beats per minute"
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(170.dp)
+            .then(if (interactive) Modifier.scrub(minutes.size, ScaleGutter) { touch = it } else Modifier)
+            .semantics { contentDescription = summary },
+    ) {
+        val plot = size.width - ScaleGutter.toPx()
+        val step = plot / (minutes.size - 1).coerceAtLeast(1)
+        fun y(bpm: Float) = size.height * (1f - (bpm - low) / (high - low))
+        if (bounds != null && zone != null) {
+            val top = if (zone >= 5) high else bounds[zone].toFloat().coerceIn(low, high)
+            val bottom = if (zone == 0) low else bounds[zone - 1].toFloat().coerceIn(low, high)
+            drawRect(Palette.Strain.copy(alpha = 0.14f), Offset(0f, y(top)), Size(plot, y(bottom) - y(top)))
         }
-        drawPath(area, Brush.verticalGradient(listOf(Palette.Strain.copy(alpha = 0.35f), Color.Transparent)))
-        drawPath(line, Palette.Strain, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        bounds?.take(5)?.forEachIndexed { i, bound ->
+            if (bound > low && bound < high) {
+                val at = y(bound.toFloat())
+                drawLine(Palette.Ghost, Offset(0f, at), Offset(plot, at), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+                val text = measurer.measure("Z${i + 1}", mark)
+                drawText(text, topLeft = Offset(size.width - text.size.width, (at - text.size.height / 2f).coerceIn(0f, size.height - text.size.height)))
+            }
+        }
+        val fill = Brush.verticalGradient(listOf(Palette.Strain.copy(alpha = 0.28f), Color.Transparent))
+        for (i in 0 until minutes.lastIndex) {
+            val from = minutes[i] ?: continue
+            val to = minutes[i + 1] ?: continue
+            val a = Offset(i * step, y(from.toFloat()))
+            val b = Offset((i + 1) * step, y(to.toFloat()))
+            val area = Path().apply {
+                moveTo(a.x, size.height)
+                lineTo(a.x, a.y)
+                lineTo(b.x, b.y)
+                lineTo(b.x, size.height)
+                close()
+            }
+            drawPath(area, fill)
+            val lit = zone == null || bounds == null || zoneAt(from, bounds) == zone
+            drawLine(Palette.Strain.copy(alpha = if (lit) 1f else 0.35f), a, b, 2.dp.toPx(), StrokeCap.Round)
+        }
+        val bpm = held?.let { minutes[it] }
+        if (held != null && bpm != null) {
+            val at = Offset(held * step, y(bpm.toFloat()))
+            drawLine(Palette.Dim, Offset(at.x, 0f), Offset(at.x, size.height), 1.dp.toPx())
+            drawCircle(Palette.Card, 6.dp.toPx(), at)
+            drawCircle(Palette.Strain, 4.dp.toPx(), at)
+        }
     }
 }
 

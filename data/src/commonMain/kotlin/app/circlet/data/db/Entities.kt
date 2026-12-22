@@ -53,6 +53,9 @@ data class StrapEventEntity(
     val flag: Boolean?,
 )
 
+/** The key and age of a stored day. */
+data class DayStamp(val date: String, val computedAtMillis: Long)
+
 /** One derived local day. [payload] is the [app.circlet.core.DaySummary] JSON. */
 @Entity(tableName = "day_summaries")
 data class DaySummaryEntity(

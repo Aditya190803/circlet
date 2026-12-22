@@ -27,20 +27,20 @@ import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.Icon
+import app.circlet.ui.design.MenuGroup
 import app.circlet.ui.design.Palette
+import app.circlet.ui.design.ToggleRow
 import app.circlet.ui.design.PrimaryButton
 import app.circlet.ui.design.QuietButton
 import app.circlet.ui.design.SecondaryButton
-import app.circlet.ui.design.Segmented
 import app.circlet.ui.design.Sheet
 import app.circlet.ui.design.StatRow
 import app.circlet.ui.design.TextEntry
-import app.circlet.ui.design.Toggle
 import app.circlet.ui.design.body
 import app.circlet.ui.design.agoWords
 import app.circlet.ui.design.stalled
 import app.circlet.ui.design.syncProgressLabel
-import app.circlet.ui.design.label
 import app.circlet.ui.design.words
 import app.circlet.ui.state.StrapAction
 import app.circlet.ui.strap.Access
@@ -74,22 +74,25 @@ fun DeviceSettingsScreen(
             } else {
                 StrapCard(strap, settings, busy, actions)
             }
-            Card("Background sync") {
-                val healthy = access.nearby && access.notifications && access.battery
-                Text(
-                    if (healthy) "Circlet stays connected with the app closed and checks in every 15 minutes."
-                    else "Android may pause syncing while the app is closed. Allow the settings below to keep overnight data flowing.",
-                    style = body(14.sp),
-                )
-                Spacer(Modifier.height(6.dp))
-                AccessRows(access)
-                Divider()
-                StatRow(
-                    "Strap association", if (checks.companionDeviceAssociated) "On" else "Off",
-                    color = if (checks.companionDeviceAssociated) Palette.Teal else Palette.Dim,
-                    note = "Wakes Circlet when the strap is near",
-                )
+            MenuGroup("Background sync") {
+                if (access.ready) {
+                    ListRow("Working", subtitle = "Stays connected with the app closed and checks in every 15 minutes") {
+                        Icon(Glyph.Check, Palette.Teal, 20.dp)
+                    }
+                } else {
+                    Text(
+                        "Android may pause syncing while the app is closed. Allow these to keep overnight data flowing.",
+                        style = body(14.sp),
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    AccessRows(access)
+                }
+                if (strap.link != LinkState.UNPAIRED) {
+                    Divider()
+                    ListRow("Strap association", subtitle = "Wakes Circlet when the strap is near", value = if (checks.companionDeviceAssociated) "On" else "Off")
+                }
             }
+            if (strap.link != LinkState.UNPAIRED) ForgetStrap(strap, enabled = busy == null, onForget = actions.forget)
         }
     }
 }
@@ -97,7 +100,6 @@ fun DeviceSettingsScreen(
 @Composable
 private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapAction?, actions: MoreActions) {
     var renaming by rememberSaveable { mutableStateOf(false) }
-    var forgetting by rememberSaveable { mutableStateOf(false) }
     val connected = strap.link == LinkState.CONNECTED
     val idle = connected && busy == null
     Card("Strap") {
@@ -143,22 +145,16 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
             SecondaryButton("Buzz", enabled = idle, glyph = Glyph.Vibrate, modifier = Modifier.weight(1f), onClick = actions.buzz)
             SecondaryButton("Find strap", enabled = idle, glyph = Glyph.Search, modifier = Modifier.weight(1f), onClick = actions.find)
         }
-        Spacer(Modifier.height(8.dp))
-        ListRow(
-            "Heart rate broadcast", Glyph.Broadcast, "Lets gym equipment and bike computers read your heart rate.",
-            enabled = idle || busy == StrapAction.BROADCAST,
-        ) {
-            Toggle(settings.heartRateBroadcast, "Heart rate broadcast", enabled = idle, onChange = actions.setBroadcast)
-        }
+    }
+    MenuGroup("On the strap") {
+        ToggleRow(
+            "Heart rate broadcast", settings.heartRateBroadcast, "Lets gym equipment and bike computers read your heart rate",
+            Glyph.Broadcast, enabled = idle || busy == StrapAction.BROADCAST, onChange = actions.setBroadcast,
+        )
         Divider()
-        Column(Modifier.padding(vertical = 12.dp)) {
-            Text("Double tap on the strap", style = label())
-            Spacer(Modifier.height(10.dp))
-            val options = listOf(DoubleTapAction.STOP_ALARM, DoubleTapAction.MARK_MOMENT)
-            Segmented(listOf("Stops the alarm", "Marks a moment"), options.indexOf(settings.doubleTap)) { actions.setDoubleTap(options[it]) }
-        }
-        FindPhoneRow(settings.findPhone, enabled = strap.link != LinkState.UNPAIRED, onChange = actions.setFindPhone)
-        QuietButton("Forget this strap", Palette.Danger, enabled = busy == null) { forgetting = true }
+        val options = listOf(DoubleTapAction.STOP_ALARM, DoubleTapAction.MARK_MOMENT)
+        Choice("Double tap", listOf("Stops the alarm", "Marks a moment"), options.indexOf(settings.doubleTap)) { actions.setDoubleTap(options[it]) }
+        FindPhoneRow(settings.findPhone, enabled = true, onChange = actions.setFindPhone)
     }
     if (renaming) {
         var name by rememberSaveable { mutableStateOf(strap.name.orEmpty()) }
@@ -173,6 +169,12 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
             }
         }
     }
+}
+
+@Composable
+private fun ForgetStrap(strap: StrapState, enabled: Boolean, onForget: () -> Unit) {
+    var forgetting by rememberSaveable { mutableStateOf(false) }
+    QuietButton("Forget this strap", Palette.Danger, enabled = enabled) { forgetting = true }
     if (forgetting) {
         Sheet("Forget ${strap.name ?: "this strap"}?", onDismiss = { forgetting = false }) {
             Text(
@@ -181,7 +183,7 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
             )
             Spacer(Modifier.height(16.dp))
             PrimaryButton("Forget strap", danger = true) {
-                actions.forget()
+                onForget()
                 forgetting = false
             }
             QuietButton("Keep it") { forgetting = false }

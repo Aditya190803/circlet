@@ -172,4 +172,26 @@ interface WorkoutController {
     suspend fun delete(id: String): Outcome<Unit>
 
     suspend fun merge(ids: List<String>): Outcome<Activity>
+
+    /** Adds a workout that was not recorded live. Its numbers come from the heart rate the strap has for that time. */
+    suspend fun log(sport: Sport, start: Instant, end: Instant): Outcome<Activity>
+
+    /** Puts back an activity that [delete] removed. */
+    suspend fun restore(activity: Activity): Outcome<Unit>
 }
+
+/** A workout the user entered, before the day engine has scored it. */
+fun loggedActivity(id: String, sport: Sport, start: Instant, end: Instant): Activity = Activity(
+    id = id,
+    source = ActivitySource.MANUAL,
+    sport = sport,
+    sportConfidence = null,
+    start = start,
+    end = end,
+    strain = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    averageHeartRateBpm = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    maxHeartRateBpm = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    calories = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    zoneMinutes = ZoneMinutes.ZERO,
+    heartRateRecovery = null,
+)

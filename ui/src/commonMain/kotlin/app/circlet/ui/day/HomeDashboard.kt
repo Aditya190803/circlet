@@ -1,10 +1,21 @@
 package app.circlet.ui.day
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import app.circlet.ui.trends.unit
+import app.circlet.ui.trends.label
+import app.circlet.ui.trends.format
+import app.circlet.ui.trends.GoalBar
+import app.circlet.ui.design.Toggle
+import app.circlet.ui.design.Sheet
+import app.circlet.ui.design.QuietButton
+import app.circlet.ui.design.IconButton
+import app.circlet.ui.design.Divider
+import app.circlet.core.reading
+import app.circlet.core.UserSettings
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,7 +56,6 @@ import app.circlet.core.DaySummary
 import app.circlet.core.MetricKind
 import app.circlet.core.StressPoint
 import app.circlet.ui.design.AbsentDash
-import app.circlet.ui.design.EaseOutCubic
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.LocalTimeFormat
@@ -56,7 +66,6 @@ import app.circlet.ui.design.caps
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.forKind
 import app.circlet.ui.design.grouped
-import app.circlet.ui.design.hoursMinutes
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
 import app.circlet.ui.design.pressable
@@ -82,63 +91,115 @@ fun vitals(day: DaySummary): List<Vital> {
 }
 
 /** Today against the average of the days before it, the way WHOOP's dashboard reads. */
-private class DashMetric(
-    val kind: MetricKind,
-    val glyph: Glyph,
-    val name: String,
-    val today: Double?,
-    val baseline: Double?,
-    val higherIsBetter: Boolean?,
-    val format: (Double) -> String,
+/** What the dashboard shows until the user chooses. */
+val DEFAULT_DASHBOARD = listOf(
+    MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.RESPIRATORY_RATE, MetricKind.SLEEP_DURATION,
+    MetricKind.STEPS, MetricKind.CALORIES, MetricKind.VO2_MAX,
 )
 
+private fun MetricKind.glyph(): Glyph = when (this) {
+    MetricKind.HRV, MetricKind.RECOVERY -> Glyph.Pulse
+    MetricKind.RESTING_HEART_RATE -> Glyph.Heart
+    MetricKind.RESPIRATORY_RATE -> Glyph.Lungs
+    MetricKind.STEPS -> Glyph.Steps
+    MetricKind.CALORIES -> Glyph.Flame
+    MetricKind.VO2_MAX -> Glyph.Cycle
+    MetricKind.STRAIN -> Glyph.Bolt
+    MetricKind.STRESS -> Glyph.Stress
+    MetricKind.SKIN_TEMPERATURE -> Glyph.Thermometer
+    MetricKind.SLEEP_CONSISTENCY -> Glyph.Sync
+    else -> Glyph.Moon
+}
+
+/** Which way is good, or null for a number that is neither. */
+private fun MetricKind.higherIsBetter(): Boolean? = when (this) {
+    MetricKind.RESTING_HEART_RATE, MetricKind.SLEEP_DEBT, MetricKind.STRESS -> false
+    MetricKind.RESPIRATORY_RATE, MetricKind.CALORIES, MetricKind.SLEEP_NEED, MetricKind.SKIN_TEMPERATURE, MetricKind.STRAIN -> null
+    else -> true
+}
+
+private fun MetricKind.shown(value: Double): String = when {
+    this == MetricKind.HRV || this == MetricKind.VO2_MAX -> value.decimal(0)
+    unit() == "%" -> format(value) + "%"
+    else -> format(value)
+}
+
 @Composable
-fun Dashboard(state: DayUiState, summary: DaySummary?, loading: Boolean, onOpenMetric: (MetricKind) -> Unit) {
+fun Dashboard(state: DayUiState, summary: DaySummary?, loading: Boolean, onOpenMetric: (MetricKind) -> Unit, settings: UserSettings? = null) {
     if (summary == null) {
         repeat(4) { Skeleton(Modifier.fillMaxWidth().height(64.dp).clip(Shapes.card)) }
         if (!loading) Text("Your dashboard fills in once the strap has synced a day.", style = label(12.sp, Palette.Faint))
         return
     }
     val earlier = state.earlier.takeLast(7)
-    fun base(pick: (DaySummary) -> Double?) = average(earlier.mapNotNull(pick))
-    val rows = listOf(
-        DashMetric(MetricKind.HRV, Glyph.Pulse, "Heart rate variability", summary.heart.hrv.rmssdMs.value, base { it.heart.hrv.rmssdMs.value }, true) { it.decimal(0) },
-        DashMetric(MetricKind.RESTING_HEART_RATE, Glyph.Heart, "Resting heart rate", summary.heart.resting.bpm.value?.toDouble(), base { it.heart.resting.bpm.value?.toDouble() }, false) { it.decimal(0) },
-        DashMetric(MetricKind.RESPIRATORY_RATE, Glyph.Lungs, "Respiratory rate", summary.heart.respiratoryRate.breathsPerMinute.value, base { it.heart.respiratoryRate.breathsPerMinute.value }, null) { it.decimal() },
-        DashMetric(MetricKind.SLEEP_DURATION, Glyph.Moon, "Hours of sleep", summary.sleep.value?.timeAsleep?.inWholeMinutes?.toDouble(), base { it.sleep.value?.timeAsleep?.inWholeMinutes?.toDouble() }, true) { hoursMinutes(it.toInt()) },
-        DashMetric(MetricKind.STEPS, Glyph.Steps, "Steps", summary.steps.count.value?.toDouble(), base { it.steps.count.value?.toDouble() }, true) { it.toInt().grouped() },
-        DashMetric(MetricKind.CALORIES, Glyph.Flame, "Calories", summary.calories.value?.toDouble(), base { it.calories.value?.toDouble() }, null) { it.toInt().grouped() },
-        DashMetric(MetricKind.VO2_MAX, Glyph.Cycle, "VO₂ max", summary.vo2Max.mlPerKgMin.value, base { it.vo2Max.mlPerKgMin.value }, true) { it.decimal(0) },
-    )
-    for (row in rows) DashRow(row) { onOpenMetric(row.kind) }
+    for (kind in settings?.dashboard.orEmpty().ifEmpty { DEFAULT_DASHBOARD }) {
+        val goal = settings?.stepGoal?.takeIf { kind == MetricKind.STEPS }
+        DashRow(kind, summary.reading(kind).value, average(earlier.mapNotNull { it.reading(kind).value }), goal) { onOpenMetric(kind) }
+    }
 }
 
 @Composable
-private fun DashRow(row: DashMetric, onClick: () -> Unit) {
-    Row(
+private fun DashRow(kind: MetricKind, today: Double?, baseline: Double?, goal: Int?, onClick: () -> Unit) {
+    Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
             .clip(Shapes.card)
             .background(Palette.CardFill)
             .border(1.dp, Palette.CardRim, Shapes.card)
             .pressable(pressedScale = 0.98f, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(row.glyph, Palette.Dim, 21.dp)
-        Spacer(Modifier.width(14.dp))
-        Text(row.name.uppercase(), style = caps(10.5.sp), modifier = Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val today = row.today
-                if (today == null) AbsentDash() else Text(row.format(today), style = number(21.sp))
-                Spacer(Modifier.width(8.dp))
-                TrendMark(today, row.baseline, row.higherIsBetter)
+        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(kind.glyph(), Palette.Dim, 21.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(kind.label().uppercase(), style = caps(11.sp), modifier = Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (today == null) AbsentDash() else Text(kind.shown(today), style = number(21.sp))
+                    Spacer(Modifier.width(8.dp))
+                    TrendMark(today, baseline, kind.higherIsBetter())
+                }
+                val under = if (goal != null) "of ${goal.grouped()}" else baseline?.let { "usual ${kind.shown(it)}" }
+                if (under != null) Text(under, style = label(11.5.sp, Palette.Faint), modifier = Modifier.padding(end = 16.dp))
             }
-            row.baseline?.let { Text(row.format(it), style = number(10.sp, Palette.Dim).copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(end = 16.dp)) }
+            Icon(Glyph.ChevronRight, Palette.Faint, 14.dp, Modifier.padding(start = 8.dp))
         }
-        Icon(Glyph.ChevronRight, Palette.Faint, 14.dp, Modifier.padding(start = 8.dp))
+        if (goal != null) GoalBar(((today ?: 0.0) / goal).toFloat(), Modifier.padding(top = 8.dp, bottom = 4.dp))
+    }
+}
+
+/** Chooses the dashboard's metrics and their order. Changes apply as they are made. */
+@Composable
+fun DashboardSheet(chosen: List<MetricKind>, onDismiss: () -> Unit, onChange: (List<MetricKind>) -> Unit) {
+    var shown by remember { mutableStateOf(chosen.ifEmpty { DEFAULT_DASHBOARD }) }
+    fun change(next: List<MetricKind>) {
+        shown = next
+        onChange(if (next == DEFAULT_DASHBOARD) emptyList() else next)
+    }
+    Sheet("Your dashboard", onDismiss) {
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            shown.forEachIndexed { index, kind ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(kind.label(), style = label(14.sp, Palette.White), modifier = Modifier.weight(1f))
+                    IconButton(Glyph.ChevronUp, "Move ${kind.label()} up", enabled = index > 0) {
+                        change(shown.toMutableList().apply { add(index - 1, removeAt(index)) })
+                    }
+                    IconButton(Glyph.ChevronDown, "Move ${kind.label()} down", enabled = index < shown.lastIndex) {
+                        change(shown.toMutableList().apply { add(index + 1, removeAt(index)) })
+                    }
+                    Toggle(true, "Show ${kind.label()}", enabled = shown.size > 1) { change(shown - kind) }
+                }
+            }
+            Divider()
+            for (kind in MetricKind.entries - shown.toSet()) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(kind.label(), style = label(14.sp, Palette.Faint), modifier = Modifier.weight(1f))
+                    Toggle(false, "Show ${kind.label()}") { change(shown + kind) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            QuietButton("Use the original order") { change(DEFAULT_DASHBOARD) }
+        }
     }
 }
 
@@ -174,15 +235,15 @@ fun TrendMark(today: Double?, baseline: Double?, higherIsBetter: Boolean?) {
 fun StressLine(points: List<StressPoint>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val format = LocalTimeFormat.current
-    val axis = TextStyle(fontFamily = app.circlet.ui.design.Barlow, fontSize = 9.sp, color = Palette.Faint)
-    val reveal = rememberReveal(points.size to points.lastOrNull()?.at, durationMs = 720)
+    val axis = TextStyle(fontFamily = app.circlet.ui.design.Barlow, fontSize = 10.5.sp, color = Palette.Faint)
+    val reveal = rememberReveal(points.isEmpty(), durationMs = 720)
     Canvas(modifier.fillMaxWidth().height(140.dp)) {
         val left = 22.dp.toPx()
         val bottom = size.height - 18.dp.toPx()
         val top = 6.dp.toPx()
         fun y(score: Double) = bottom - (score / 100.0).toFloat().coerceIn(0f, 1f) * (bottom - top)
         for ((i, line) in listOf(0.0, 33.0, 67.0, 100.0).withIndex()) {
-            drawLine(Color(0x12FFFFFF), Offset(left, y(line)), Offset(size.width, y(line)), 1f)
+            drawLine(Palette.Veil, Offset(left, y(line)), Offset(size.width, y(line)), 1f)
             drawText(measurer, listOf("0", "1", "2", "3")[i], Offset(0f, y(line) - 6.dp.toPx()), axis)
         }
         if (points.size < 2) return@Canvas
@@ -230,9 +291,9 @@ fun StressLine(points: List<StressPoint>, modifier: Modifier = Modifier) {
 @Composable
 fun StrainRecoveryChart(strain: List<Double?>, recovery: List<Int?>, days: List<String>) {
     val measurer = rememberTextMeasurer()
-    val small = TextStyle(fontFamily = app.circlet.ui.design.Barlow, fontSize = 9.sp, color = Palette.Faint)
+    val small = TextStyle(fontFamily = app.circlet.ui.design.Barlow, fontSize = 10.5.sp, color = Palette.Faint)
     val value = TextStyle(fontFamily = app.circlet.ui.design.Barlow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-    val reveal = rememberReveal(strain to recovery, durationMs = 740)
+    val reveal = rememberReveal(strain.all { it == null } && recovery.all { it == null }, durationMs = 740)
     Canvas(Modifier.fillMaxWidth().height(250.dp)) {
         val left = 18.dp.toPx()
         val right = size.width - 28.dp.toPx()
@@ -244,13 +305,13 @@ fun StrainRecoveryChart(strain: List<Double?>, recovery: List<Int?>, days: List<
         fun ys(v: Double) = bottom - (v / 21.0).toFloat() * (bottom - top)
         fun yr(v: Int) = bottom - v / 100f * (bottom - top)
         drawRoundRect(
-            Color(0x14FFFFFF),
+            Palette.Veil,
             Offset(x(n - 1) - 13.dp.toPx(), top - 8.dp.toPx()),
             Size(26.dp.toPx(), bottom - top + 46.dp.toPx()),
             CornerRadius(7.dp.toPx()),
         )
         for (s in listOf(0, 7, 14, 21)) {
-            drawLine(Color(0x0FFFFFFF), Offset(left, ys(s.toDouble())), Offset(right, ys(s.toDouble())), 1f)
+            drawLine(Palette.Veil, Offset(left, ys(s.toDouble())), Offset(right, ys(s.toDouble())), 1f)
             drawText(measurer, "$s", Offset(0f, ys(s.toDouble()) - 6.dp.toPx()), small.copy(color = Palette.Strain))
         }
         for ((v, c) in listOf(100 to Palette.RecoveryHigh, 66 to Palette.RecoveryMid, 33 to Palette.RecoveryLow, 0 to Palette.RecoveryLow)) {
@@ -280,7 +341,7 @@ fun StrainRecoveryChart(strain: List<Double?>, recovery: List<Int?>, days: List<
                 )
             }
             polyline(strainPts, Palette.Strain)
-            polyline(recoveryPts, Color(0x66FFFFFF))
+            polyline(recoveryPts, Palette.Mark)
         }
         for (i in 0 until n) {
             val s = strain[i]

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shortcut names its package in full, so each build type that changes the application id has its own copy. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="activity"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_activity"
+        android:shortcutShortLabel="@string/shortcut_activity">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.circlet.preview"
+            android:targetClass="app.circlet.MainActivity">
+            <extra
+                android:name="app.circlet.OPEN"
+                android:value="START_ACTIVITY" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="journal"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_journal"
+        android:shortcutShortLabel="@string/shortcut_journal">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.circlet.preview"
+            android:targetClass="app.circlet.MainActivity">
+            <extra
+                android:name="app.circlet.OPEN"
+                android:value="JOURNAL" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="steps"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_steps"
+        android:shortcutShortLabel="@string/shortcut_steps">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.circlet.preview"
+            android:targetClass="app.circlet.MainActivity">
+            <extra
+                android:name="app.circlet.OPEN"
+                android:value="STEPS" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="planner"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_planner"
+        android:shortcutShortLabel="@string/shortcut_planner">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.circlet.preview"
+            android:targetClass="app.circlet.MainActivity">
+            <extra
+                android:name="app.circlet.OPEN"
+                android:value="PLANNER" />
+        </intent>
+    </shortcut>
+</shortcuts>

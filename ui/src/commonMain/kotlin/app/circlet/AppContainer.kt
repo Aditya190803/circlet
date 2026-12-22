@@ -1,5 +1,10 @@
 package app.circlet
 
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import app.circlet.core.UserRecords
+import app.circlet.core.MemoryRecords
 import app.circlet.core.AlarmController
 import app.circlet.core.DataPortability
 import app.circlet.core.JournalRepository
@@ -35,7 +40,11 @@ class AppContainer(
     val zoneDefaults: ZoneDefaults = PercentOfMaxZones,
     val diagnostics: SyncDiagnostics = NoSyncDiagnostics,
     val cloud: app.circlet.core.CloudSyncController = app.circlet.core.NoCloudSync,
+    val records: UserRecords = MemoryRecords(),
 ) {
+    /** Work that has to finish after the screen that asked for it has closed. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     companion object {
         /** A container over one [FakeCirclet], which implements every core interface. */
         fun of(fake: FakeCirclet, time: TimeSource): AppContainer = AppContainer(

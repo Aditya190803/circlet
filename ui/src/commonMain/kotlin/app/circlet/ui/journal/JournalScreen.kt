@@ -1,9 +1,13 @@
 package app.circlet.ui.journal
 
+import app.circlet.ui.design.format
+import app.circlet.ui.design.pressable
+import app.circlet.ui.design.number
+import app.circlet.ui.design.DaySheet
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +32,6 @@ import app.circlet.core.JournalTag
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
-import app.circlet.ui.design.Card
-import app.circlet.ui.design.Chip
 import app.circlet.ui.design.EmptyState
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.IconButton
@@ -54,8 +56,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.Shapes
@@ -74,7 +74,7 @@ private val DateSaver = Saver<LocalDate, String>(save = { it.toString() }, resto
 fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Unit) {
     val today = Clock.System.todayIn(LocalTimeFormat.current.zone)
     var shown by rememberSaveable(date, stateSaver = DateSaver) { mutableStateOf(clampToToday(date, today)) }
-    val vm = containerViewModel { container, _ -> JournalViewModel(container.journal) }
+    val vm = containerViewModel { container, _ -> JournalViewModel(container.journal, container.records) }
     val messenger = LocalMessenger.current
 
     LaunchedEffect(shown) { vm.open(shown) }
@@ -83,12 +83,18 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
     val tags by vm.tags.collectAsState()
     val day by vm.day.collectAsState()
     val noteDraft by vm.noteDraft.collectAsState()
+    val dayBefore by vm.dayBefore.collectAsState()
+    val amounts by vm.amounts.collectAsState()
+    val logged by vm.logged.collectAsState()
+    var browsing by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    LifecycleStopEffect(vm::saveNote)
     var managing by remember { mutableStateOf(false) }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(JournalSky),
+            .background(Palette.JournalSky),
     ) {
         DetailHeader(
             "Journal", onBack = onBack,
@@ -97,11 +103,19 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
         ScreenColumn {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 IconButton(Glyph.ChevronLeft, "Previous day") { shown = shiftDay(shown, -1, today) }
-                Text(dateTitle(shown, today).uppercase(), style = caps(11.sp), textAlign = TextAlign.Center, modifier = Modifier.width(140.dp))
+                Text(
+                    dateTitle(shown, today).uppercase(), style = caps(11.sp), textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .width(140.dp)
+                        .clip(Shapes.chip)
+                        .pressable(role = Role.Button, onClickLabel = "Pick a day") { picking = true }
+                        .padding(vertical = 12.dp),
+                )
                 IconButton(Glyph.ChevronRight, "Next day", tint = if (shown < today) Palette.White else Palette.Ghost, enabled = shown < today) {
                     shown = shiftDay(shown, 1, today)
                 }
             }
+            JournalWeek(shown, today, logged) { shown = it }
             Text(
                 "What happened on ${DatePattern("MMMM d").format(shown)}?",
                 style = title(17.sp),
@@ -116,7 +130,7 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                     Modifier
                         .fillMaxWidth()
                         .clip(Shapes.card)
-                        .background(Color(0x1FFFFFFF))
+                        .background(Palette.Veil)
                         .padding(14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,15 +146,17 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                         maxLength = MAX_NOTE,
                         onChange = vm::onNoteChange,
                     )
-                    val dirty = noteDraft.trim() != current.savedNote
-                    if (dirty) {
-                        Spacer(Modifier.height(10.dp))
-                        SecondaryButton("Save note") { vm.saveNote() }
-                    }
+                    Text(
+                        if (noteDraft.trim() == current.savedNote) (if (current.savedNote.isEmpty()) "Saves as you type" else "Saved") else "Saving…",
+                        style = label(11.sp, Palette.Faint), modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
-                Text("BEHAVIORS", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(top = 14.dp))
+                Text("BEHAVIOURS", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(top = 14.dp))
+                if (current.tagIds.isEmpty() && dayBefore.isNotEmpty()) {
+                    SecondaryButton("Same as the day before", glyph = Glyph.Document, onClick = vm::copyDayBefore)
+                }
                 if (tags.isEmpty()) {
-                    EmptyState(Glyph.Journal, "No behaviors yet", "Add one to log what shaped the day.")
+                    EmptyState(Glyph.Journal, "No behaviours yet", "Add one to log what shaped the day.")
                 }
                 tags.forEach { tag ->
                     val on = tag.id in current.tagIds
@@ -149,27 +165,35 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .clip(Shapes.chip)
-                            .background(Color(0x12FFFFFF))
+                            .background(Palette.Veil)
                             .toggleable(value = on, role = Role.Checkbox) { vm.toggle(tag.id) }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(tag.name, style = label(13.sp, Palette.White), modifier = Modifier.weight(1f))
+                        Text(tag.name, style = label(14.sp, Palette.White), modifier = Modifier.weight(1f))
+                        if (on) {
+                            val amount = amounts[tag.id] ?: 1
+                            Stepper(tag.name, amount) { vm.setAmount(tag.id, it) }
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Box(
                             Modifier
                                 .size(30.dp)
                                 .clip(Shapes.bar)
-                                .background(if (on) Palette.White else Color(0x1AFFFFFF)),
+                                .background(if (on) Palette.White else Palette.Veil),
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Glyph.Check, if (on) Palette.BgBottom else Palette.White, 15.dp) }
+                        ) { if (on) Icon(Glyph.Check, Palette.BgBottom, 15.dp) }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                SecondaryButton("Behavior insights", glyph = Glyph.Bulb, onClick = onOpenInsights)
+                SecondaryButton("Add behaviours", glyph = Glyph.Plus) { browsing = true }
+                SecondaryButton("Behaviour insights", glyph = Glyph.Bulb, onClick = onOpenInsights)
             }
         }
     }
 
+    if (picking) DaySheet("Pick a day", shown, today, onDismiss = { picking = false }) { shown = it; picking = false }
+    if (browsing) BehaviourSheet(tags, vm::addTag, onDismiss = { browsing = false })
     if (managing) {
         TagManager(
             tags = tags,
@@ -177,6 +201,24 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
             onRemove = vm::removeTag,
             onDismiss = { managing = false },
         )
+    }
+}
+
+/** Runs [onStop] when the screen is left or the app goes to the background, so nothing typed is lost. */
+@Composable
+private fun LifecycleStopEffect(onStop: () -> Unit) {
+    LifecycleStartEffect(Unit) { onStopOrDispose { onStop() } }
+}
+
+private const val MOST = 20
+
+/** How many: a minus, the count, a plus. */
+@Composable
+private fun Stepper(name: String, amount: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(Glyph.Minus, "One less $name", if (amount > 1) Palette.White else Palette.Ghost, enabled = amount > 1) { onChange(amount - 1) }
+        Text("$amount", style = number(17.sp), textAlign = TextAlign.Center, modifier = Modifier.width(24.dp))
+        IconButton(Glyph.Plus, "One more $name", if (amount < MOST) Palette.White else Palette.Ghost, enabled = amount < MOST) { onChange(amount + 1) }
     }
 }
 
@@ -251,8 +293,3 @@ private fun RemoveTagButton(tag: JournalTag, onRequest: () -> Unit) {
     )
 }
 
-/** WHOOP's journal sky: warm sand at the top fading into the app's night blue. */
-private val JournalSky = Brush.verticalGradient(
-    0f to Color(0xFFC8AC8B), 0.1f to Color(0xFFC2A888), 0.2f to Color(0xFF999083), 0.27f to Color(0xFF6C6D69),
-    0.34f to Color(0xFF4B565C), 0.42f to Color(0xFF2E414F), 0.55f to Color(0xFF1E2A31), 0.75f to Palette.BgBottom,
-)

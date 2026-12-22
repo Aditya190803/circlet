@@ -1,5 +1,10 @@
 package app.circlet.ui.workout
 
+import kotlinx.coroutines.flow.first
+import app.circlet.core.UserSettings
+import app.circlet.core.SettingsRepository
+import app.circlet.core.UserRecords
+import app.circlet.core.RecordShelf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.circlet.core.Activity
@@ -38,59 +43,40 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
+/** Activities of one day, newest first. */
+data class ActivityDay(val date: LocalDate, val activities: List<Activity>)
+
 data class WorkoutsPage(
-    val activities: List<Activity>,
+    val days: List<ActivityDay>,
     val selected: Set<String>,
     val mergeable: Boolean,
 )
 
+/** Every activity, by day. Holding one starts a selection to merge. */
 class WorkoutsViewModel(
-    private val metrics: MetricsRepository,
+    metrics: MetricsRepository,
     private val workouts: WorkoutController,
     private val time: TimeSource,
 ) : ViewModel() {
-    private val day = MutableStateFlow<LocalDate?>(null)
     private val selected = MutableStateFlow<Set<String>>(emptySet())
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
 
-    private val loaded: Flow<Loadable<List<Activity>>> = day.flatMapLatest<LocalDate?, Loadable<List<Activity>>> { date ->
-        if (date == null) {
-            flowOf(Loadable.Loading)
-        } else {
-            metrics.observeDay(date)
-                .map<DaySummary, Loadable<List<Activity>>> { Loadable.Ready(it.activities) }
-                .catch { emit(Loadable.Failed("This day could not be read.")) }
-        }
-    }
-
-    val state: StateFlow<Loadable<WorkoutsPage>> = combine(loaded, selected) { result, picked ->
-        when (result) {
-            is Loadable.Ready -> {
-                val activities = newestFirst(result.value)
-                val ids = activities.map { it.id }.toSet()
-                val live = picked.intersect(ids)
-                Loadable.Ready(
-                    WorkoutsPage(
-                        activities = activities,
-                        selected = live,
-                        mergeable = canMerge(activities, live, time.zone()),
-                    ),
-                )
-            }
-            is Loadable.Failed -> result
-            Loadable.Loading -> Loadable.Loading
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Loadable.Loading)
-
-    fun setDate(date: LocalDate) {
-        if (day.value == date) return
-        day.value = date
-        selected.value = emptySet()
-    }
+    val state: StateFlow<Loadable<WorkoutsPage>> = combine(metrics.observeActivities(), selected) { all, picked ->
+        val live = picked.intersect(all.map { it.id }.toSet())
+        val zone = time.zone()
+        val days = all.groupBy { localDay(it.start, zone) }.map { (date, found) -> ActivityDay(date, newestFirst(found)) }.sortedByDescending { it.date }
+        val sameDay = days.firstOrNull { day -> day.activities.any { it.id in live } }?.activities.orEmpty()
+        Loadable.Ready(WorkoutsPage(days, live, canMerge(sameDay, live, zone))) as Loadable<WorkoutsPage>
+    }.catch { emit(Loadable.Failed("Your activities could not be read.")) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Loadable.Loading)
 
     fun toggle(id: String) {
         selected.update { if (id in it) it - id else it + id }
+    }
+
+    fun clearSelection() {
+        selected.value = emptySet()
     }
 
     fun merge() {
@@ -107,6 +93,13 @@ class WorkoutsViewModel(
             }
         }
     }
+
+    fun log(sport: Sport, start: Instant, end: Instant) {
+        viewModelScope.launch {
+            val result = workouts.log(sport, start, end)
+            messageChannel.send(if (result is Outcome.Err) result.error.words() else "Activity added")
+        }
+    }
 }
 
 class ActivityDetailViewModel(
@@ -116,9 +109,11 @@ class ActivityDetailViewModel(
 ) : ViewModel() {
     private val target = MutableStateFlow<Pair<String, LocalDate>?>(null)
     private val messageChannel = Channel<String>(Channel.BUFFERED)
-    private val deletedChannel = Channel<Unit>(Channel.BUFFERED)
+    private val deletedChannel = Channel<Activity>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
-    val deleted: Flow<Unit> = deletedChannel.receiveAsFlow()
+
+    /** The activity that was just deleted, so it can be offered back. */
+    val deleted: Flow<Activity> = deletedChannel.receiveAsFlow()
 
     val state: StateFlow<Loadable<Activity>> = target.flatMapLatest<Pair<String, LocalDate>?, Loadable<Activity>> { open ->
         if (open == null) {
@@ -133,6 +128,11 @@ class ActivityDetailViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Loadable.Loading)
 
+    /** What the same sport usually comes to, once there is enough of it to say. */
+    val usual: StateFlow<ActivityUsual?> = combine(state, metrics.observeActivities()) { shown, all ->
+        (shown as? Loadable.Ready)?.value?.let { usualFor(it, all) }
+    }.catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** The day's heart rate by minute, for the chart of the workout itself. */
     val dayHeartRate: StateFlow<List<Int?>> = target.flatMapLatest { open ->
         if (open == null) flowOf(emptyList()) else metrics.observeDay(open.second).map { it.heartRateByMinute }.catch { emit(emptyList()) }
@@ -143,13 +143,10 @@ class ActivityDetailViewModel(
     }
 
     fun delete() {
-        val id = target.value?.first ?: return
+        val activity = (state.value as? Loadable.Ready)?.value ?: return
         viewModelScope.launch {
-            when (val result = workouts.delete(id)) {
-                is Outcome.Ok -> {
-                    routes.delete(id)
-                    deletedChannel.send(Unit)
-                }
+            when (val result = workouts.delete(activity.id)) {
+                is Outcome.Ok -> deletedChannel.send(activity)
                 is Outcome.Err -> messageChannel.send(result.error.words())
             }
         }
@@ -162,12 +159,31 @@ class ActivityDetailViewModel(
     }
 }
 
-class StartWorkoutViewModel(private val workouts: WorkoutController) : ViewModel() {
+/** The sports to choose from. [favourites] and [recent] are empty while the user searches. */
+data class SportChoice(val favourites: List<Sport>, val recent: List<Sport>, val all: List<Sport>)
+
+private const val RECENT_SPORTS = 4
+
+internal fun sportChoice(query: String, favourites: Set<Sport>, startedAt: Map<Sport, Long>): SportChoice {
+    if (query.isNotBlank()) return SportChoice(emptyList(), emptyList(), filterSports(query))
+    val liked = Sport.entries.filter { it in favourites }
+    val recent = startedAt.entries.sortedByDescending { it.value }.map { it.key }.filter { it !in favourites }.take(RECENT_SPORTS)
+    return SportChoice(liked, recent, Sport.entries - liked.toSet() - recent.toSet())
+}
+
+class StartWorkoutViewModel(
+    private val workouts: WorkoutController,
+    private val records: UserRecords,
+    private val time: TimeSource,
+) : ViewModel() {
     private val queryFlow = MutableStateFlow("")
     val query: StateFlow<String> = queryFlow
-    val sports: StateFlow<List<Sport>> = queryFlow
-        .map { filterSports(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), filterSports(""))
+    val favourites: StateFlow<Set<Sport>> = records.observe(RecordShelf.FAVOURITE_SPORT)
+        .map { it.keys.mapNotNull(::sportNamed).toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val sports: StateFlow<SportChoice> = combine(queryFlow, favourites, records.observe(RecordShelf.RECENT_SPORT)) { typed, liked, recent ->
+        sportChoice(typed, liked, recent.mapNotNull { (name, at) -> sportNamed(name)?.let { it to (at.toLongOrNull() ?: 0L) } }.toMap())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), sportChoice("", emptySet(), emptyMap()))
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     private val startedChannel = Channel<Unit>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
@@ -177,14 +193,23 @@ class StartWorkoutViewModel(private val workouts: WorkoutController) : ViewModel
         queryFlow.value = text
     }
 
+    fun setFavourite(sport: Sport, on: Boolean) {
+        viewModelScope.launch { records.put(RecordShelf.FAVOURITE_SPORT, sport.name, if (on) "1" else null) }
+    }
+
     fun start(sport: Sport) {
         viewModelScope.launch {
             when (val result = workouts.start(sport)) {
-                is Outcome.Ok -> startedChannel.send(Unit)
+                is Outcome.Ok -> {
+                    records.put(RecordShelf.RECENT_SPORT, sport.name, time.now().toEpochMilliseconds().toString())
+                    startedChannel.send(Unit)
+                }
                 is Outcome.Err -> messageChannel.send(result.error.words())
             }
         }
     }
+
+    private fun sportNamed(name: String): Sport? = Sport.entries.find { it.name == name }
 }
 
 sealed interface LiveUi {
@@ -200,7 +225,15 @@ class LiveWorkoutViewModel(
     private val workouts: WorkoutController,
     private val time: TimeSource,
     private val recorder: RouteRecording,
+    private val settings: SettingsRepository,
+    private val records: UserRecords,
 ) : ViewModel() {
+    val preferences: StateFlow<UserSettings> = settings.settings
+
+    fun setZoneBuzz(on: Boolean) {
+        viewModelScope.launch { settings.update(settings.settings.value.copy(zoneBuzz = on)) }
+    }
+
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     private val finishedChannel = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
@@ -221,14 +254,14 @@ class LiveWorkoutViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveUi.Loading)
 
-    val route: StateFlow<LiveRoute> = combine(recorder.active, recorder.points, state) { active, points, ui ->
+    val route: StateFlow<LiveRoute> = combine(recorder.active, recorder.points, state, settings.settings) { active, points, ui, prefs ->
         val sport = (ui as? LiveUi.Recording)?.live?.sport
         val kind = sport?.routeKind()
         if (!active || kind == null || ui !is LiveUi.Recording) {
             LiveRoute(active, 0.0, null)
         } else {
             val metres = Route.distanceM(Route.filter(points, kind))
-            LiveRoute(true, metres, RoutePace.of(kind, metres, ui.elapsed.inWholeSeconds))
+            LiveRoute(true, metres, RoutePace.of(kind, metres, ui.elapsed.inWholeSeconds, prefs.distance))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveRoute(recorder.active.value, 0.0, null))
 
@@ -261,6 +294,12 @@ class LiveWorkoutViewModel(
             when (val result = workouts.stop()) {
                 is Outcome.Ok -> {
                     recorder.stop(result.value.id)
+                    // Sets logged while it ran had no activity to belong to until now.
+                    val sets = records.observe(RecordShelf.STRENGTH).first()[LIVE_SETS]
+                    if (sets != null) {
+                        records.put(RecordShelf.STRENGTH, result.value.id, sets)
+                        records.put(RecordShelf.STRENGTH, LIVE_SETS, null)
+                    }
                     finishedChannel.send(result.value.id)
                 }
                 is Outcome.Err -> messageChannel.send(result.error.words())

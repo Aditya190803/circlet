@@ -183,6 +183,15 @@ class WorkoutPauseTest {
 }
 
 internal class QuietInsights : InsightEngine {
+    override fun halfHours(
+        metric: MetricKind,
+        day: DaySummary,
+        history: List<DaySummary>,
+        profile: Profile,
+        phoneSteps: List<app.circlet.core.StepReading>,
+        zone: TimeZone,
+    ): List<Double?> = error("not used here")
+
     override fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan = error("not used here")
 
     override fun trend(days: List<DaySummary>, metric: MetricKind): List<TrendPoint> = emptyList()

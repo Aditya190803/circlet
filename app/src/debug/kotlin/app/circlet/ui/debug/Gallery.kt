@@ -213,20 +213,20 @@ private val entries = listOf(
     },
     Entry("Onboarding", "Connected, synced") { ReadyPage(demoDay(FakeScenario.PAIRED).strap) {} },
 
-    Entry("More", "Connected") { MoreScreen(demoDay(FakeScenario.PAIRED).strap, settings, checks, someAccess, null, MoreActions(gallery = {})) },
+    Entry("More", "Connected") { MoreScreen(demoDay(FakeScenario.PAIRED).strap, settings, someAccess, null, MoreActions(gallery = {})) },
     Entry("More", "Syncing") {
         MoreScreen(
             demoDay(FakeScenario.PAIRED).strap.copy(sync = SyncProgress(5_400, draining = true), charging = true),
-            settings, checks, fullAccess, StrapAction.SYNC, MoreActions(),
+            settings, fullAccess, StrapAction.SYNC, MoreActions(),
         )
     },
     Entry("More", "Out of range, with error") {
         MoreScreen(
             demoDay(FakeScenario.PAIRED).strap.copy(link = LinkState.RECONNECTING, error = StrapError.LinkLost),
-            settings, checks, fullAccess, null, MoreActions(),
+            settings, fullAccess, null, MoreActions(),
         )
     },
-    Entry("More", "Unpaired") { MoreScreen(StrapState(), settings, checks.copy(companionDeviceAssociated = false), noAccess, null, MoreActions()) },
+    Entry("More", "Unpaired") { MoreScreen(StrapState(), settings, noAccess, null, MoreActions()) },
 )
 
 /** Every component and every screen state, drawn from the fakes. Debug builds only. */

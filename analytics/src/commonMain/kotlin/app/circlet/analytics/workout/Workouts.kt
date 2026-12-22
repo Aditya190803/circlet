@@ -1,5 +1,6 @@
 package app.circlet.analytics.workout
 
+import app.circlet.analytics.motion.phoneStepsPerMinute
 import app.circlet.analytics.strain.CalorieProfile
 import app.circlet.analytics.strain.Calories
 import app.circlet.analytics.strain.HeartRateZones
@@ -21,6 +22,7 @@ import app.circlet.core.measurementBpm
 import app.circlet.core.Sample
 import app.circlet.core.SignalBounds
 import app.circlet.core.Sport
+import app.circlet.core.StepReading
 import app.circlet.core.WorkoutPause
 import app.circlet.core.ZoneMinutes
 import app.circlet.core.ageOn
@@ -36,8 +38,8 @@ import kotlinx.datetime.toLocalDateTime
 // Ported from OpenStrap lib/src/onehz/workout/auto_detect.dart, sport.dart,
 // and workout.dart. A detected bout is a suggestion: heart rate at or above
 // max(RHR+40, RHR+0.45·HRR) for 12 minutes. The 1 Hz stream cannot type a
-// sport (Mannini HAR needs ~100 Hz), so the guess is "detected" at low
-// confidence. A recorded window and a merge of windows use the same Banister
+// sport (Mannini HAR needs ~100 Hz); the phone's steps can name a walk or a
+// run, and anything else stays "detected" at low confidence. A recorded window and a merge of windows use the same Banister
 // strain, zones, calories, and heart-rate recovery as a detected bout.
 
 fun detectActivities(
@@ -51,6 +53,7 @@ fun detectActivities(
     quietSettled: Boolean,
     priorResting: List<Double> = emptyList(),
     saved: List<Pair<Instant, Instant>> = emptyList(),
+    phoneSteps: List<StepReading> = emptyList(),
 ): List<Activity> {
     val nowSec = now.epochSeconds
     val range = dayRange(date, zone)
@@ -75,16 +78,19 @@ fun detectActivities(
         motion = motion,
         savedSpans = savedSpans,
     )
+    if (found.isEmpty()) return emptyList()
+    val steps = phoneStepsPerMinute(phoneSteps)
     return found.map { bout ->
+        val named = sportFromSteps(steps, bout.startSec, bout.endSec)
         windowActivity(
             samples = samples,
             profile = profile,
             zone = zone,
             start = Instant.fromEpochSeconds(bout.startSec.toLong()),
             end = Instant.fromEpochSeconds(bout.endSec.toLong()),
-            sport = sportFromLabel(bout.sport),
+            sport = named ?: sportFromLabel(bout.sport),
             source = ActivitySource.AUTO,
-            sportConfidence = Confidence.LOW,
+            sportConfidence = if (named == null) Confidence.LOW else Confidence.MEDIUM,
             id = "auto-${bout.startSec}",
             restingHeartRateBpm = restingHeartRateBpm,
             quietWakingHrr = quietWakingHrr,

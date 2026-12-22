@@ -25,6 +25,8 @@ data class HealthConnectStatus(
     val available: Boolean,
     val enabled: Boolean,
     val granted: Set<HealthKind>,
+    /** The user allows reading steps other apps wrote. */
+    val canRead: Boolean = false,
 )
 
 /**
@@ -86,4 +88,7 @@ interface DataPortability {
     suspend fun importWhoopExport(uri: String): Outcome<ImportResult>
 
     suspend fun setHealthConnectEnabled(enabled: Boolean): Outcome<Unit>
+
+    /** Brings in steps, weight and workouts other apps recorded in the last week, when the setting and the permission allow it. */
+    suspend fun readHealthConnect(): Outcome<Unit>
 }

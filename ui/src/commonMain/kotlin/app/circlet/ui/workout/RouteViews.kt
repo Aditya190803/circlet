@@ -1,5 +1,6 @@
 package app.circlet.ui.workout
 
+import app.circlet.core.DistanceUnit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,22 +23,30 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** A pace for display: minutes per kilometre on foot, kilometres per hour on a bike. */
+private const val METRES_IN_MILE = 1609.344
+private const val KM_IN_MILE = METRES_IN_MILE / 1000
+
+/** A pace for display: minutes per kilometre or mile on foot, distance per hour on a bike. */
 data class RoutePace(val value: String, val unit: String) {
     companion object {
-        fun of(kind: RouteKind, distanceM: Double, seconds: Long): RoutePace? = when (kind) {
+        fun of(kind: RouteKind, distanceM: Double, seconds: Long, unit: DistanceUnit): RoutePace? = when (kind) {
             RouteKind.FOOT -> Route.paceMinPerKm(distanceM, seconds)?.let {
-                val total = (it * 60).roundToInt()
-                RoutePace("%d:%02d".format(usLocale, total / 60, total % 60), "min/km")
+                val miles = unit == DistanceUnit.MILE
+                val total = (it * 60 * if (miles) KM_IN_MILE else 1.0).roundToInt()
+                RoutePace("%d:%02d".format(usLocale, total / 60, total % 60), if (miles) "min/mi" else "min/km")
             }
             RouteKind.CYCLING -> Route.speedKmh(distanceM, seconds)?.let {
-                RoutePace("%.1f".format(usLocale, it), "KM/H")
+                if (unit == DistanceUnit.MILE) RoutePace("%.1f".format(usLocale, it / KM_IN_MILE), "mph")
+                else RoutePace("%.1f".format(usLocale, it), "km/h")
             }
         }
     }
 }
 
-fun distanceKm(metres: Double): String = "%.2f".format(usLocale, metres / 1000.0)
+fun distanceIn(unit: DistanceUnit, metres: Double): String =
+    "%.2f".format(usLocale, metres / if (unit == DistanceUnit.MILE) METRES_IN_MILE else 1000.0)
+
+fun DistanceUnit.short(): String = if (this == DistanceUnit.MILE) "mi" else "km"
 
 /** The track fitted to the box with equal scale on both axes (equirectangular projection). */
 @Composable

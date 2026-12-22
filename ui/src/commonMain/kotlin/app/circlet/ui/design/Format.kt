@@ -4,7 +4,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import app.circlet.core.AbsentReason
 import app.circlet.core.Confidence
 import app.circlet.core.CoreError
-import app.circlet.core.SkinTemperature
 import app.circlet.core.Sport
 import app.circlet.core.StrapError
 import app.circlet.core.SyncOutcome
@@ -80,6 +79,9 @@ fun dateTitle(date: LocalDate, today: LocalDate): String = when (date) {
 
 fun LocalDate.narrowDay(): String = dayOfWeek.displayName(DayNameStyle.NARROW, defaultLocale())
 
+/** A day in full, for a picture that is read later: "Tuesday 22 December 2026". */
+fun LocalDate.fullDay(): String = DatePattern("EEEE d MMMM yyyy", defaultLocale()).format(this)
+
 /** A day as a chart readout names it, such as "Mon 14 Dec". */
 fun LocalDate.barDay(): String = DatePattern("EEE d MMM", defaultLocale()).format(this)
 
@@ -119,7 +121,8 @@ fun CoreError.words(): String = when (this) {
     is CoreError.Storage -> "Storage problem: $detail"
 }
 
-fun Sport.label(): String = name.replace('_', ' ')
+fun Sport.label(): String =
+    if (this == Sport.HIIT) name else name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
 
 fun Sport.glyph(): Glyph = when (this) {
     Sport.RUNNING -> Glyph.Run

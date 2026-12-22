@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,7 +66,7 @@ fun Modifier.pressable(
         }
         .clickable(
             interactionSource = interactions,
-            indication = ripple(color = Color.White.copy(alpha = 0.14f)),
+            indication = ripple(color = Palette.White.copy(alpha = 0.14f)),
             enabled = enabled,
             role = role,
             onClickLabel = onClickLabel,
@@ -81,6 +79,8 @@ fun Modifier.pressable(
 
 /**
  * Animates a 0..1 reveal fraction whenever [key] changes, with optional stagger [delayMs].
+ * Key it on whether there is anything to draw, never on the values: today's readings change while
+ * the screen is open, and each change would wipe the chart and draw it again.
  * Used for charts, bars, and rings so they glide in smoothly on entry rather than popping statically.
  */
 @Composable
@@ -109,9 +109,9 @@ fun shimmerBrush(): Brush {
     )
     return Brush.linearGradient(
         colors = listOf(
-            Color(0xFF282F34),
-            Color(0xFF3A444B),
-            Color(0xFF282F34),
+            Palette.ShimmerLow,
+            Palette.ShimmerHigh,
+            Palette.ShimmerLow,
         ),
         start = Offset(x, 0f),
         end = Offset(x + 260f, 120f),

@@ -1,5 +1,9 @@
 package app.circlet.ui.alarm
 
+import app.circlet.ui.state.today
+import app.circlet.core.planSleep
+import app.circlet.core.SleepGoal
+import app.circlet.core.MetricsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.circlet.core.AlarmController
@@ -35,7 +39,16 @@ sealed interface AlarmUiState {
         val alarms: List<StrapAlarm>,
         val next: ScheduledAlarm?,
         val link: LinkState,
-    ) : AlarmUiState
+        /** Tonight's sleep need, and the nights that say how much of the time in bed is slept. */
+        val need: Duration? = null,
+        val efficiencies: List<Double> = emptyList(),
+        /** The wake time that gives a full night from the recommended bedtime. */
+        val suggestedWake: LocalTime? = null,
+    ) : AlarmUiState {
+        /** When to be in bed for a full night before [wake], or null when the need is unknown or that time has passed. */
+        fun bedtimeFor(wake: Instant): Instant? =
+            need?.let { planSleep(wake, it, SleepGoal.PEAK, efficiencies).bedtime }?.takeIf { it > now }
+    }
 }
 
 /** A new alarm: 07:00 on weekdays, smart wake off, switched on. */
@@ -50,6 +63,7 @@ fun newAlarm(): StrapAlarm = StrapAlarm(
 class AlarmViewModel(
     private val alarms: AlarmController,
     private val strap: StrapController,
+    metrics: MetricsRepository,
     private val time: TimeSource,
 ) : ViewModel() {
     private val messageChannel = Channel<String>(Channel.BUFFERED)
@@ -63,24 +77,28 @@ class AlarmViewModel(
         }
     }
 
-    val state: StateFlow<AlarmUiState> = combine(alarms.alarms, strap.state, minuteTicks) { list, strapState, _ ->
+    val state: StateFlow<AlarmUiState> = combine(alarms.alarms, strap.state, minuteTicks, metrics.night(time.today())) { list, strapState, _, night ->
         val now = time.now()
+        val need = night.need.duration.value
         AlarmUiState.Ready(
             now = now,
             alarms = list,
             next = earliestNext(list, now, time.zone()),
             link = strapState.link,
+            need = need,
+            efficiencies = night.efficiencies,
+            suggestedWake = night.wakeFrom(time.zone()),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmUiState.Loading)
 
-    /** Saves an alarm as given. [onSaved] runs only on success, so the editor can close. */
-    fun save(alarm: StrapAlarm, onSaved: () -> Unit) =
-        report("Alarm saved.", onSaved) { alarms.set(alarm) }
+    fun save(alarm: StrapAlarm) = report("Alarm saved.") { alarms.set(alarm) }
+
+    fun remove(alarm: StrapAlarm, onRemoved: () -> Unit) =
+        report(null, onRemoved) { alarms.remove(alarm.id) }
+
+    fun restore(alarm: StrapAlarm) = report(null) { alarms.set(alarm) }
 
     /** Switches an alarm on (re-saved enabled) or off (through disable). */
-    fun remove(id: String, onRemoved: () -> Unit) =
-        report("Alarm deleted.", onRemoved) { alarms.remove(id) }
-
     fun toggle(alarm: StrapAlarm, on: Boolean) =
         report(null) { if (on) alarms.set(alarm.copy(enabled = true)) else alarms.disable(alarm.id) }
 

@@ -72,11 +72,20 @@ class RecoveryDayTest {
     @Test
     fun fourteenNightsOfBaselineMakeTheScorePersonal() {
         val short = score(ordinary().takeLast(13), 70.0, 52, 15.0, 85)
-        assertNull(short.score.value)
         assertEquals(CalibrationStatus.CALIBRATING, short.calibration)
+        assertEquals(Confidence.LOW, short.score.confidence)
         val ready = score(ordinary().takeLast(14), 70.0, 52, 15.0, 85)
         assertEquals(CalibrationStatus.READY, ready.calibration)
         assertEquals(recoveryTypicalScore, ready.score.value!!.toDouble(), 3.0)
+    }
+
+    @Test
+    fun aFewOwnNightsGiveACautiousEarlyScore() {
+        assertNull(score(ordinary().takeLast(3), 70.0, 52, 15.0, 85).score.value)
+        val great = score(ordinary().takeLast(4), 140.0, 40, 12.0, 99)
+        assertEquals(CalibrationStatus.CALIBRATING, great.calibration)
+        assertTrue("early ${great.score.value}", great.score.value!! in 58..70)
+        assertTrue(score(ordinary().takeLast(4), 30.0, 70, 19.0, 40).score.value!! in 44..56)
     }
 
     @Test

@@ -7,6 +7,8 @@ import kotlin.math.min
 // Keytel et al. 2005 active energy plus Mifflin–St Jeor 1990 basal rate,
 // split at the HR-flex point (Spurr 1988 / Ceesay 1989) of 40% heart-rate
 // reserve — the same ACSM moderate floor the strain exercise gate uses.
+// Keytel was fitted to steady cycling and reads about twice too high for daily walking, so
+// it is scaled by heart-rate reserve to match the energy WHOOP reports (see activeKcalPerS).
 // Walking METs below that gate follow Tudor-Locke et al. 2019 (CADENCE-Adults).
 // The nonbinary coefficient block is the element-wise mean of the two published
 // sex sets, not a third published equation.
@@ -51,6 +53,9 @@ internal object Calories {
 
     const val ACTIVE_HRR_FRACTION = 0.40
     const val WORKOUT_DIVISOR = 251.04
+
+    /** Fitted to 264 workouts in a WHOOP export (July-October 2026): about 0.4 kcal/min off per workout. */
+    private const val RESERVE_SCALE = 1.28
     const val DEFAULT_MERGE_GAP_CAP_S = 150.0
 
     fun activeGateHr(hrmax: Double, restingHr: Double): Double? =
@@ -99,7 +104,7 @@ internal object Calories {
         for (i in hrPerMin.indices) {
             val hr = hrPerMin[i]
             if (hr.isFinite() && hr >= flexHr) {
-                val activePerMin = activeKcalPerS(coeffs, hr, hrmax, weightKg, age) * 60.0
+                val activePerMin = activeKcalPerS(coeffs, hr, hrmax, restingHr, weightKg, age) * 60.0
                 val surplus = activePerMin - basalPerMin
                 if (surplus > 0) active += surplus
                 continue
@@ -128,7 +133,6 @@ internal object Calories {
         val usedDefault = hrmax == null || restingHr == null || activeGateHr(hrmax, restingHr) == null
         val effMax = if (usedDefault) 220.0 else hrmax!!
         val effRest = if (usedDefault) 60.0 else restingHr!!
-        val threshold = activeGateHr(effMax, effRest)!!
         val restingRate = restingKcalPerS(coeffs, weightKg, heightCm, age)
         // Bout samples arrive chronological; the permutation is the identity then.
         val order = if (isAscending(hrTsSec)) IntArray(hrTsSec.size) { it } else {
@@ -145,7 +149,7 @@ internal object Calories {
             } else {
                 1.0
             }
-            total += if (b < threshold) restingRate * dur else activeKcalPerS(coeffs, b, effMax, weightKg, age) * dur
+            total += max(restingRate, activeKcalPerS(coeffs, b, effMax, effRest, weightKg, age)) * dur
         }
         return BoutCalories(total, total * 4.184, usedDefault)
     }
@@ -169,14 +173,17 @@ internal object Calories {
         return max(0.0, bmr) / 86400.0
     }
 
+    /** Keytel's rate times the share of heart-rate reserve in use, never above Keytel itself. */
     private fun activeKcalPerS(
         c: CalorieCoeffs,
         hr: Double,
         hrmax: Double,
+        restingHr: Double,
         weightKg: Double,
         age: Double,
     ): Double {
         val ee = c.workoutHr * min(hr, hrmax) + c.workoutWeight * weightKg + c.workoutAge * age + c.workoutAlpha
-        return max(0.0, ee) / WORKOUT_DIVISOR
+        val reserve = (min(hr, hrmax) - restingHr) / (hrmax - restingHr)
+        return max(0.0, ee) / WORKOUT_DIVISOR * (RESERVE_SCALE * reserve).coerceIn(0.0, 1.0)
     }
 }

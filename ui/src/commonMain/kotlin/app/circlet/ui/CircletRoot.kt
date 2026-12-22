@@ -1,12 +1,30 @@
 package app.circlet.ui
 
+import app.circlet.ui.day.TravelCard
+import app.circlet.ui.design.ErrorState
+import app.circlet.ui.more.BreatheMode
+import app.circlet.ui.more.DetectionScreen
+import app.circlet.ui.plan.PlanCard
+import app.circlet.ui.plan.PlanScreen
+import app.circlet.ui.portability.CloudSetupScreen
+import app.circlet.ui.trends.MonthReportScreen
+import app.circlet.ui.trends.StreaksScreen
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import app.circlet.ui.health.HeartDayScreen
+import app.circlet.core.showsCycle
+import app.circlet.ui.health.CycleScreen
+import app.circlet.ui.journal.MorningJournal
+import app.circlet.ui.more.MoreFacts
+import app.circlet.ui.day.MomentsCard
+import app.circlet.ui.coach.CoachScreen
 import app.circlet.ui.health.HealthspanScreen
 import app.circlet.ui.health.HealthspanViewModel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -26,9 +44,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -87,6 +103,7 @@ import app.circlet.core.ClockStyle
 import app.circlet.core.LinkState
 import app.circlet.core.MetricKind
 import app.circlet.ui.alarm.AlarmsScreen
+import app.circlet.ui.alarm.SleepPlannerScreen
 import app.circlet.ui.day.DayScreen
 import app.circlet.ui.day.HomeScreen
 import app.circlet.ui.day.RecoveryScreen
@@ -98,14 +115,12 @@ import app.circlet.ui.design.EaseOutExpo
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.MessageBar
-import app.circlet.ui.design.Motion
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.TimeFormat
 import app.circlet.ui.design.label
 import app.circlet.ui.design.pressable
 import app.circlet.ui.design.springBouncy
 import app.circlet.ui.design.springGentle
-import app.circlet.ui.design.springGlide
 import app.circlet.ui.design.springSnappy
 import app.circlet.ui.more.AboutScreen
 import app.circlet.ui.more.DiagnosticsScreen
@@ -125,6 +140,7 @@ import app.circlet.ui.more.BreatheScreen
 import app.circlet.ui.stress.StressScreen
 import app.circlet.ui.trends.MetricTrendScreen
 import app.circlet.ui.trends.RecordsScreen
+import app.circlet.ui.trends.ThroughTheDayCard
 import app.circlet.ui.trends.TrendsScreen
 import app.circlet.ui.trends.WeeklyRecapScreen
 import app.circlet.ui.workout.ActivityDetailScreen
@@ -163,11 +179,12 @@ enum class Tab(val route: String, val title: String, val glyph: Glyph) {
  * - health/monitor: HealthMonitorScreen
  * - more/profile, more/units, more/about, more/updates, more/pair, more/data, more/import, more/zones, more/diagnostics,
  *   more/notifications, more/breathe: More rows and setup screens
- * - trends/metric/{kind}: MetricTrendScreen. trends/recap: WeeklyRecapScreen. trends/records: RecordsScreen
- * - alarms: AlarmsScreen
+ * - trends/metric/{kind}/{date}: MetricTrendScreen. trends/recap: WeeklyRecapScreen. trends/records: RecordsScreen
+ * - health/heart: HeartDayScreen. health/cycle: CycleScreen. coach: CoachScreen
+ * - alarms: AlarmsScreen. planner: SleepPlannerScreen
  * - stress/{date}: StressScreen
  * - journal/{date}: JournalScreen. insights/journal: JournalInsightsScreen
- * - workouts/{date}: WorkoutsScreen. workout/{id}/{date}: ActivityDetailScreen
+ * - workouts: WorkoutsScreen. workout/{id}/{date}: ActivityDetailScreen
  * - workout/start: StartWorkoutScreen. workout/live: LiveWorkoutScreen
  * - debug/gallery: debug builds only
  */
@@ -187,21 +204,31 @@ object Routes {
     const val IMPORT = "more/import"
     const val BREATHE = "more/breathe"
     const val NOTIFICATIONS = "more/notifications"
+    const val DETECTION = "more/detection"
+    const val PLAN = "plan"
+    const val MONTH = "trends/month"
+    const val STREAKS = "trends/streaks"
     const val ZONES = "more/zones"
     const val DIAGNOSTICS = "more/diagnostics"
     const val UPDATES = "more/updates"
     const val RECAP = "trends/recap"
     const val RECORDS = "trends/records"
     const val ALARMS = "alarms"
+    const val PLANNER = "planner"
+    const val COACH = "coach"
+    const val CYCLE = "health/cycle"
+    const val HEART = "health/heart"
     const val JOURNAL_INSIGHTS = "insights/journal"
     const val START_WORKOUT = "workout/start"
     const val LIVE_WORKOUT = "workout/live"
     const val GALLERY = "debug/gallery"
 
-    fun trend(kind: MetricKind) = "trends/metric/${kind.name}"
+    fun trend(kind: MetricKind, date: LocalDate) = "trends/metric/${kind.name}/$date"
     fun stress(date: LocalDate) = "stress/$date"
+
+    fun breathe(mode: BreatheMode) = "breathe/${mode.name}"
     fun journal(date: LocalDate) = "journal/$date"
-    fun workouts(date: LocalDate) = "workouts/$date"
+    const val WORKOUTS = "workouts"
     fun workout(id: String, date: LocalDate) = "workout/$id/$date"
 }
 
@@ -218,13 +245,30 @@ class Messenger {
     var shown by mutableIntStateOf(0)
         private set
 
-    fun show(message: String) {
+    /** The button beside the line, such as Undo, or null. */
+    var action by mutableStateOf<String?>(null)
+        private set
+    private var onAction: () -> Unit = {}
+
+    fun show(message: String) = offer(message, null) {}
+
+    /** Shows [message] with a button. The line stays longer, so there is time to reach it. */
+    fun offer(message: String, action: String?, onAction: () -> Unit) {
         text = message
+        this.action = action
+        this.onAction = onAction
         shown++
+    }
+
+    fun act() {
+        val run = onAction
+        clear()
+        run()
     }
 
     fun clear() {
         text = null
+        onAction = {}
     }
 }
 
@@ -282,7 +326,7 @@ fun CircletRoot(host: CircletHost) {
         )
     }
     val messenger = remember { Messenger() }
-    CircletTheme(timeFormat) {
+    CircletTheme(timeFormat, settings.theme) {
         CompositionLocalProvider(LocalMessenger provides messenger, LocalHost provides host, LocalAppContainer provides container) {
             Box(
                 Modifier
@@ -315,6 +359,9 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
     val day = containerViewModel { c, saved -> DayViewModel(c.metrics, c.strap, c.time, saved) }
     val state by day.state.collectAsStateWithLifecycle()
     val refreshing by day.refreshing.collectAsStateWithLifecycle()
+    val ownProfile by container.profile.profile.collectAsStateWithLifecycle()
+    val ownSettings by container.settings.settings.collectAsStateWithLifecycle()
+    val openCycle: (() -> Unit)? = if (ownSettings.showsCycle(ownProfile.sex)) ({ nav.navigate(Routes.CYCLE) }) else null
     LaunchedEffect(day) { day.messages.collect(messenger::show) }
     val inApp = entry != null && entry?.destination?.route != Routes.ONBOARDING
     LifecycleStartEffect(inApp) {
@@ -323,7 +370,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
     }
     LaunchedEffect(messenger.shown) {
         if (messenger.text != null) {
-            delay(3_500)
+            delay(if (messenger.action == null) 3_500 else 7_000)
             messenger.clear()
         }
     }
@@ -335,6 +382,23 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
     }
 
     val openWorkout = { nav.navigate(if (liveWorkout != null) Routes.LIVE_WORKOUT else Routes.START_WORKOUT) }
+    val request by host.openRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(request, inApp) {
+        val wanted = request ?: return@LaunchedEffect
+        // Before onboarding is done there is nothing to open; the request waits for it.
+        if (!inApp) return@LaunchedEffect
+        host.openRequests.value = null
+        nav.select(Tab.HOME)
+        when (wanted) {
+            OpenRequest.HOME -> Unit
+            OpenRequest.START_ACTIVITY -> openWorkout()
+            OpenRequest.JOURNAL -> nav.navigate(Routes.journal(state.today))
+            OpenRequest.PLANNER -> nav.navigate(Routes.PLANNER)
+            OpenRequest.RECAP -> nav.navigate(Routes.RECAP)
+            OpenRequest.STEPS -> nav.navigate(Routes.trend(MetricKind.STEPS, state.today))
+            OpenRequest.STRAIN -> nav.navigate(Routes.STRAIN)
+        }
+    }
     var lastTab by remember { mutableStateOf(Tab.HOME) }
     if (tab != null) lastTab = tab
     var lastMessage by remember { mutableStateOf("") }
@@ -396,6 +460,8 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     }
                 }
                 composable(Tab.HOME.route) {
+                    val home = moreViewModel(messenger)
+                    val preferences by home.settings.collectAsStateWithLifecycle()
                     HomeScreen(
                         state, refreshing,
                         onRefresh = day::sync,
@@ -420,16 +486,23 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                         onProfile = { nav.navigate(Routes.PROFILE) },
                         onStrap = { nav.navigate(Routes.DEVICE) },
                         onOpenActivity = { id -> nav.navigate(Routes.workout(id, state.date)) },
-                        onOpenAllActivities = { nav.navigate(Routes.workouts(state.date)) },
+                        onOpenAllActivities = { nav.navigate(Routes.WORKOUTS) },
                         live = liveWorkout,
                         onStartWorkout = { nav.navigate(Routes.START_WORKOUT) },
                         onOpenLive = { nav.navigate(Routes.LIVE_WORKOUT) },
-                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
+                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) },
                         onOpenStress = { nav.navigate(Routes.stress(state.date)) },
                         onOpenMonitor = { nav.navigate(Routes.HEALTH_MONITOR) },
                         onOpenJournal = { nav.navigate(Routes.journal(state.date)) },
                         onOpenInsights = { nav.navigate(Routes.JOURNAL_INSIGHTS) },
                         onOpenAlarms = { nav.navigate(Routes.ALARMS) },
+                        onOpenPlanner = { nav.navigate(Routes.PLANNER) },
+                        onOpenCoach = { nav.navigate(Routes.COACH) },
+                        settings = preferences,
+                        onSettings = home::update,
+                        moments = { MomentsCard(state.date) },
+                        travel = { TravelCard() },
+                        plan = { PlanCard { nav.navigate(Routes.PLAN) } },
                     )
                 }
                 composable(Tab.HEALTH.route) {
@@ -441,12 +514,21 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                         onOpenRecords = { nav.navigate(Routes.RECORDS) },
                         onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenBreathe = { nav.navigate(Routes.BREATHE) },
-                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
+                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) },
                         healthspan = healthspan.state.collectAsStateWithLifecycle().value,
                         onOpenHealthspan = { nav.navigate(Routes.HEALTHSPAN) },
                         onOpenProfile = { nav.navigate(Routes.PROFILE) },
+                        onShift = day::shift,
+                        onOpenHeart = { nav.navigate(Routes.HEART) },
+                        onOpenCoach = { nav.navigate(Routes.COACH) },
+                        onOpenCycle = openCycle,
                     )
                 }
+                composable(Routes.HEART) {
+                    HeartDayScreen(state, onBack = { nav.popBackStack() }, onShift = day::shift, onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) })
+                }
+                composable(Routes.CYCLE) { CycleScreen { nav.popBackStack() } }
+                composable(Routes.COACH) { CoachScreen { nav.popBackStack() } }
                 composable(Routes.HEALTHSPAN) {
                     val healthspan = containerViewModel { c, _ -> HealthspanViewModel(c.metrics) }
                     HealthspanScreen(
@@ -456,16 +538,18 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     )
                 }
                 composable(Routes.HEALTH_MONITOR) {
-                    HealthMonitorScreen(state, onBack = { nav.popBackStack() }, onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) })
+                    HealthMonitorScreen(state, onBack = { nav.popBackStack() }, onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) })
                 }
-                composable(Routes.SLEEP) { SleepScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry) }
-                composable(Routes.RECOVERY) { RecoveryScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry) }
+                composable(Routes.SLEEP) { SleepScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry, onShift = day::shift, onOpenPlanner = { nav.navigate(Routes.PLANNER) }) }
+                composable(Routes.RECOVERY) { RecoveryScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry, onShift = day::shift) }
                 composable(Routes.STRAIN) {
                     StrainScreen(
                         state,
                         onBack = { nav.popBackStack() },
                         onRetry = day::retry,
+                        onShift = day::shift,
                         onOpenActivity = { id -> nav.navigate(Routes.workout(id, state.date)) },
+                        throughDay = { ThroughTheDayCard(state.date) },
                     )
                 }
                 composable(Tab.MORE.route) {
@@ -474,8 +558,11 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     val settings by more.settings.collectAsStateWithLifecycle()
                     val checks by more.checks.collectAsStateWithLifecycle()
                     val busy by more.busy.collectAsStateWithLifecycle()
+                    val profile by more.profile.collectAsStateWithLifecycle()
+                    val nextAlarm by container.alarms.next.collectAsStateWithLifecycle()
+                    val cloud by container.cloud.state.collectAsStateWithLifecycle()
                     MoreScreen(
-                        strap, settings, checks, access, busy,
+                        strap, settings, access, busy,
                         MoreActions(
                             sync = more::sync,
                             buzz = more::buzz,
@@ -494,7 +581,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                             journal = { nav.navigate(Routes.journal(state.date)) },
                             alarms = { nav.navigate(Routes.ALARMS) },
                             stress = { nav.navigate(Routes.stress(state.date)) },
-                            workouts = { nav.navigate(Routes.workouts(state.date)) },
+                            workouts = { nav.navigate(Routes.WORKOUTS) },
                             data = { nav.navigate(Routes.DATA) },
                             importHistory = { nav.navigate(Routes.IMPORT) },
                             breathe = { nav.navigate(Routes.BREATHE) },
@@ -502,7 +589,14 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                             gallery =host.gallery?.let { { nav.navigate(Routes.GALLERY) } },
                             device = { nav.navigate(Routes.DEVICE) },
                             updates = { nav.navigate(Routes.UPDATES) },
+                            planner = { nav.navigate(Routes.PLANNER) },
+                            coach = { nav.navigate(Routes.COACH) },
+                            cycle = openCycle,
+                            zones = { nav.navigate(Routes.ZONES) },
+                            plan = { nav.navigate(Routes.PLAN) },
+                            detection = { nav.navigate(Routes.DETECTION) },
                         ),
+                        facts = MoreFacts(profile, nextAlarm, cloud),
                         updateLine = host.updateLine(),
                     )
                 }
@@ -534,7 +628,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     val settings by more.settings.collectAsStateWithLifecycle()
                     val error by more.profileError.collectAsStateWithLifecycle()
                     ProfileScreen(
-                        profile, settings.mass, error, more::saveProfile,
+                        profile, settings, error, more::saveProfile, more::update,
                         onZones = { nav.navigate(Routes.ZONES) },
                         onBack = { nav.popBackStack() },
                     )
@@ -544,10 +638,22 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     val settings by more.settings.collectAsStateWithLifecycle()
                     UnitsScreen(settings, more::update) { nav.popBackStack() }
                 }
+                composable(Routes.DETECTION) {
+                    val more = moreViewModel(messenger)
+                    val settings by more.settings.collectAsStateWithLifecycle()
+                    DetectionScreen(settings, more::update) { nav.popBackStack() }
+                }
+                composable(Routes.PLAN) { PlanScreen { nav.popBackStack() } }
+                composable(Routes.MONTH) { MonthReportScreen { nav.popBackStack() } }
+                composable(Routes.STREAKS) { StreaksScreen { nav.popBackStack() } }
                 composable(Routes.NOTIFICATIONS) {
                     val more = moreViewModel(messenger)
                     val settings by more.settings.collectAsStateWithLifecycle()
-                    NotificationsScreen(settings, more::update) { nav.popBackStack() }
+                    val strap by more.strapState.collectAsStateWithLifecycle()
+                    NotificationsScreen(
+                        settings, more::update, onBack = { nav.popBackStack() }, reminders = host.reminders,
+                        paired = strap.link != LinkState.UNPAIRED,
+                    )
                 }
                 composable(Routes.ABOUT) {
                     val notice = rememberNotice()
@@ -573,13 +679,16 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                 composable(Routes.DATA) { host.Data { nav.popBackStack() } }
                 composable(Routes.IMPORT) { host.Import { nav.popBackStack() } }
                 composable(Routes.BREATHE) { BreatheScreen { nav.popBackStack() } }
+                composable("breathe/{mode}", arguments = listOf(stringArg("mode"))) { entry ->
+                    BreatheScreen(BreatheMode.valueOf(entry.arg("mode"))) { nav.popBackStack() }
+                }
                 composable(Routes.ZONES) { ZonesScreen { nav.popBackStack() } }
                 composable(Routes.DIAGNOSTICS) { DiagnosticsScreen { nav.popBackStack() } }
                 composable(Routes.UPDATES) { host.Updates { nav.popBackStack() } }
                 composable(Tab.TRENDS.route) {
                     TrendsScreen(
                         onBack = null,
-                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind)) },
+                        onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.today)) },
                         onOpenDay = { date ->
                             val target = minOf(date, state.today)
                             day.shift(state.date.daysUntil(target).toLong())
@@ -587,19 +696,22 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                         },
                         onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenRecords = { nav.navigate(Routes.RECORDS) },
+                        onOpenMonth = { nav.navigate(Routes.MONTH) },
+                        onOpenStreaks = { nav.navigate(Routes.STREAKS) },
                     )
                 }
                 composable(
-                    "trends/metric/{kind}",
-                    arguments = listOf(stringArg("kind")),
+                    "trends/metric/{kind}/{date}",
+                    arguments = listOf(stringArg("kind"), stringArg("date")),
                 ) { entry ->
-                    MetricTrendScreen(MetricKind.valueOf(entry.arg("kind")), onBack = { nav.popBackStack() })
+                    MetricTrendScreen(MetricKind.valueOf(entry.arg("kind")), entry.date("date"), onBack = { nav.popBackStack() })
                 }
                 composable(Routes.RECAP) { WeeklyRecapScreen { nav.popBackStack() } }
                 composable(Routes.RECORDS) { RecordsScreen { nav.popBackStack() } }
-                composable(Routes.ALARMS) { AlarmsScreen { nav.popBackStack() } }
+                composable(Routes.ALARMS) { AlarmsScreen(onBack = { nav.popBackStack() }, onOpenPlanner = { nav.navigate(Routes.PLANNER) }) }
+                composable(Routes.PLANNER) { SleepPlannerScreen { nav.popBackStack() } }
                 composable("stress/{date}", arguments = listOf(stringArg("date"))) { entry ->
-                    StressScreen(entry.date("date")) { nav.popBackStack() }
+                    StressScreen(entry.date("date"), onBreathe = { nav.navigate(Routes.breathe(it)) }) { nav.popBackStack() }
                 }
                 composable("journal/{date}", arguments = listOf(stringArg("date"))) { entry ->
                     JournalScreen(
@@ -609,15 +721,11 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     )
                 }
                 composable(Routes.JOURNAL_INSIGHTS) { JournalInsightsScreen { nav.popBackStack() } }
-                composable("workouts/{date}", arguments = listOf(stringArg("date"))) { entry ->
-                    val date = entry.date("date")
+                composable(Routes.WORKOUTS) {
                     WorkoutsScreen(
-                        date,
                         onBack = { nav.popBackStack() },
-                        onOpenActivity = { id -> nav.navigate(Routes.workout(id, date)) },
-                        onStartWorkout = {
-                            nav.navigate(if (liveWorkout != null) Routes.LIVE_WORKOUT else Routes.START_WORKOUT)
-                        },
+                        onOpenActivity = { id, date -> nav.navigate(Routes.workout(id, date)) },
+                        onStartWorkout = openWorkout,
                     )
                 }
                 composable(
@@ -660,6 +768,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                 onWorkout = openWorkout,
             )
         }
+        MorningJournal(visible = tab == Tab.HOME && request == null) { nav.navigate(Routes.journal(it)) }
         AnimatedVisibility(
             visible = messenger.text != null,
             enter = fadeIn(tween(180)) + slideInVertically(springSnappy()) { it / 2 },
@@ -669,7 +778,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                 .navigationBarsPadding()
                 .padding(bottom = if (tab != null) FloatingBarHeight else 0.dp),
         ) {
-            MessageBar(lastMessage)
+            MessageBar(lastMessage, action = messenger.action, onAction = messenger::act)
         }
         host.UpdatePrompt(inApp) { nav.navigate(Routes.UPDATES) { launchSingleTop = true } }
     }
@@ -708,7 +817,7 @@ private fun FloatingBar(current: Tab, live: Boolean, onSelect: (Tab) -> Unit, on
                 .weight(1f)
                 .height(66.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xF0252F36), Color(0xF51A2228))))
+                .background(Palette.NavFill)
                 .border(1.dp, Palette.NavRim, RoundedCornerShape(24.dp))
                 .padding(5.dp),
         ) {
@@ -782,12 +891,12 @@ private fun CircletButton(live: Boolean, onClick: () -> Unit) {
         Modifier
             .size(66.dp)
             .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF253139), Color(0xFF172026))))
+            .background(Palette.NavFill)
             .border(1.dp, accent.copy(alpha = if (live) glow else 0.42f), CircleShape)
             .pressable(
                 pressedScale = 0.90f,
                 role = Role.Button,
-                onClickLabel = if (live) "Open the live workout" else "Start a workout",
+                onClickLabel = if (live) "Open the live activity" else "Start an activity",
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,

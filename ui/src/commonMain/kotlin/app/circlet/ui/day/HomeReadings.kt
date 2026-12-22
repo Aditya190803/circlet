@@ -65,7 +65,7 @@ internal fun HomeScoreContext(state: DayUiState, day: DaySummary, onOpen: (DaySc
             } else strongest?.let { "Largest score contribution · $it" }
             ListRow(
                 "Recovery",
-                subtitle = listOfNotNull(changeToday(recovery, yesterday?.recovery?.score?.value?.toDouble()), note)
+                subtitle = listOfNotNull(changeSince(recovery, yesterday?.recovery?.score?.value?.toDouble(), state.isToday), note)
                     .joinToString("\n").ifEmpty { null },
                 onClick = { onOpen(DayScreen.RECOVERY) },
             )
@@ -83,7 +83,7 @@ internal fun HomeScoreContext(state: DayUiState, day: DaySummary, onOpen: (DaySc
             )
             ListRow(
                 "Strain",
-                subtitle = (listOfNotNull(changeToday(strain, yesterday?.strain?.score?.value)) + note)
+                subtitle = (listOfNotNull(changeSince(strain, yesterday?.strain?.score?.value, state.isToday)) + note)
                     .joinToString("\n").ifEmpty { null },
                 onClick = { onOpen(DayScreen.STRAIN) },
             )
@@ -91,9 +91,10 @@ internal fun HomeScoreContext(state: DayUiState, day: DaySummary, onOpen: (DaySc
     }
 }
 
-private fun changeToday(score: Double?, yesterday: Double?): String? {
+private fun changeSince(score: Double?, yesterday: Double?, today: Boolean): String? {
     if (score == null || yesterday == null) return null
     val difference = score - yesterday
-    return if (abs(difference) < 0.05) "Same as yesterday"
-    else "${if (difference > 0) "+" else "−"}${abs(difference).decimal()} vs yesterday"
+    val before = if (today) "yesterday" else "the day before"
+    return if (abs(difference) < 0.05) "Same as $before"
+    else "${if (difference > 0) "+" else "−"}${abs(difference).decimal()} vs $before"
 }

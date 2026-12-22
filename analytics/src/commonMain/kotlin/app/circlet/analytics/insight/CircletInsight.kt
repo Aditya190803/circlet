@@ -5,14 +5,17 @@ import app.circlet.core.Healthspan
 import app.circlet.core.Profile
 import app.circlet.analytics.support.median
 import app.circlet.core.DaySummary
+import app.circlet.core.HALF_HOURS_PER_DAY
 import app.circlet.core.InsightEngine
 import app.circlet.core.JournalEntry
 import app.circlet.core.JournalTag
 import app.circlet.core.MetricKind
 import app.circlet.core.PersonalRecord
+import app.circlet.core.StepReading
 import app.circlet.core.TagCorrelation
 import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
 import app.circlet.core.sleepDebtForRange
+import app.circlet.core.stressByHalfHour
 import app.circlet.core.TrendPoint
 import app.circlet.core.WeeklyRecap
 import kotlin.math.roundToInt
@@ -20,6 +23,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -72,6 +76,21 @@ class CircletInsight : InsightEngine {
         val wakeDate = if (nowMin >= wakeMinute) localNow.date.plus(1, DateTimeUnit.DAY) else localNow.date
         return app.circlet.analytics.insight.recommendedBedtime(need, efficiency, zone, wakeDate, wakeMinute)
     }
+
+    override fun halfHours(
+        metric: MetricKind,
+        day: DaySummary,
+        history: List<DaySummary>,
+        profile: Profile,
+        phoneSteps: List<StepReading>,
+        zone: TimeZone,
+    ): List<Double?> = when (metric) {
+        MetricKind.STEPS -> stepsByHalfHour(day, phoneSteps, zone)
+        MetricKind.CALORIES -> caloriesByHalfHour(day, profile)
+        MetricKind.STRAIN -> strainByHalfHour(day, history, profile)
+        MetricKind.STRESS -> stressByHalfHour(day.stress.timeline, day.date.atStartOfDayIn(zone))
+        else -> null
+    } ?: List(HALF_HOURS_PER_DAY) { null }
 
     override fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan =
         HealthspanEngine.compute(days, profile, today)

@@ -1,5 +1,7 @@
 package app.circlet.strap.workout
 
+import kotlin.time.Instant
+import app.circlet.core.loggedActivity
 import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
@@ -228,6 +230,20 @@ internal class StrapWorkouts(
         store.insert(merged)
         found.forEach { store.delete(it.id) }
         return Outcome.Ok(merged)
+    }
+
+    override suspend fun log(sport: Sport, start: Instant, end: Instant): Outcome<Activity> {
+        val window = rejectedActivityWindow(start, end, time.now())
+        if (window != null) return invalid(window)
+        val activity = loggedActivity(randomActivityId(), sport, start, end)
+        store.insert(activity)
+        return Outcome.Ok(activity)
+    }
+
+    override suspend fun restore(activity: Activity): Outcome<Unit> {
+        if (activity.id.isBlank()) return invalid("Activity id is empty")
+        store.update(activity)
+        return Outcome.Ok(Unit)
     }
 
     private fun onHeart(bpm: Int?) {

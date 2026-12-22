@@ -30,6 +30,12 @@ class CardioStagerResult(
 )
 
 private const val EPOCH_SEC = 30
+/** Hours into the night at which neither deep sleep nor REM is favoured. */
+private const val STAGE_PRIOR_MID_H = 3.0
+
+/** -1 at the start of the night, 0 in the middle, +1 from six hours on. */
+internal fun nightPhase(elapsedSec: Int): Double =
+    ((elapsedSec / 3600.0 - STAGE_PRIOR_MID_H) / STAGE_PRIOR_MID_H).coerceIn(-1.0, 1.0)
 
 /** Minimum fraction of epochs that must carry a valid HR before any label is emitted. */
 const val minHrCoverage = 0.5
@@ -44,8 +50,12 @@ private const val W_DEEP_HR_SD = 0.43
 private const val W_DEEP_SDNN = 0.41
 private const val W_DEEP_LFHF = 0.33
 
-private const val REM_SCORE_CUT = 0.5
-private const val DEEP_SCORE_CUT = 0.3
+// Deep sleep gathers early in the night and REM late, so each cut moves with the time asleep.
+// The cuts and the shift give the stage shares WHOOP reported for the same sleeper
+// (78 nights: deep 22 %, REM 20 % of sleep).
+private const val REM_SCORE_CUT = 0.35
+private const val DEEP_SCORE_CUT = 0.0
+private const val NIGHT_PHASE_SHIFT = 0.4
 
 /** Shipped cutoffs. Production callers should not override them. */
 const val kDefaultRemScoreCut = REM_SCORE_CUT
@@ -211,6 +221,7 @@ fun cardioStager(
     userProfile: SleepUserProfile? = null,
     remScoreCut: Double = REM_SCORE_CUT,
     deepScoreCut: Double = DEEP_SCORE_CUT,
+    startOffsetSec: Int = 0,
 ): CardioStagerResult {
     val profile = userProfile ?: cardioUserProfile
     for (i in 1 until rrTsMs.size) {
@@ -295,6 +306,7 @@ fun cardioStager(
         userProfile = profile,
         remScoreCut = remScoreCut,
         deepScoreCut = deepScoreCut,
+        startOffsetSec = startOffsetSec,
     )
 }
 
@@ -322,6 +334,7 @@ fun classifyCardioEpochs(
     userProfile: SleepUserProfile? = null,
     remScoreCut: Double = REM_SCORE_CUT,
     deepScoreCut: Double = DEEP_SCORE_CUT,
+    startOffsetSec: Int = 0,
 ): CardioStagerResult {
     val profile = userProfile ?: cardioUserProfile
     val nEpoch = f.length
@@ -459,13 +472,14 @@ fun classifyCardioEpochs(
                 lfhfZ to -W_DEEP_LFHF,
             ),
         )
+        val phase = nightPhase(startOffsetSec + e * epochSec)
         val atonia = !bigMove(e)
         val hrTowardWake = !hr[e].isNaN() && hr[e] >= hrP25Local[e]
-        if (remScore != null && remScore > remScoreCut && atonia && hrTowardWake) {
+        if (remScore != null && remScore > remScoreCut - NIGHT_PHASE_SHIFT * phase && atonia && hrTowardWake) {
             stages[e] = OsStage.REM
         } else {
             stages[e] = OsStage.NREM
-            deepFlag[e] = deepScore != null && deepScore > deepScoreCut
+            deepFlag[e] = deepScore != null && deepScore > deepScoreCut + NIGHT_PHASE_SHIFT * phase
         }
     }
 

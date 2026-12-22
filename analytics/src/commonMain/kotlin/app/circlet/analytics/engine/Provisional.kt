@@ -2,6 +2,7 @@ package app.circlet.analytics.engine
 
 import app.circlet.analytics.strain.DayLoad
 import app.circlet.analytics.strain.dayLoad
+import app.circlet.analytics.support.median
 import app.circlet.core.AbsentReason
 import app.circlet.core.Confidence
 import app.circlet.core.DayHeart
@@ -46,7 +47,8 @@ private const val NORM_RESTING_BPM = 60.0
 private const val NORM_RESTING_SD = 8.0
 
 /**
- * Recovery from population norms while the personal HRV baseline is still forming.
+ * Recovery from population norms on the first nights, before there are own nights to compare with.
+ * The norms count lightly: how high someone's HRV usually is says little about how recovered they are today.
  * The calibration status stays CALIBRATING, so the app can say the score is provisional.
  */
 internal fun provisionalRecovery(recovery: Recovery, heart: DayHeart, performance: SleepPerformance): Recovery {
@@ -56,11 +58,20 @@ internal fun provisionalRecovery(recovery: Recovery, heart: DayHeart, performanc
     val sleepPercent = performance.percent.value
     if (resting == null && rmssd == null) return recovery
     var score = 55.0
-    if (rmssd != null && rmssd > 0) score += 18.0 * ((ln(rmssd) - NORM_LN_RMSSD) / NORM_LN_RMSSD_SD).coerceIn(-2.0, 2.0)
-    if (resting != null) score -= 10.0 * ((resting - NORM_RESTING_BPM) / NORM_RESTING_SD).coerceIn(-2.0, 2.0)
+    if (rmssd != null && rmssd > 0) score += 9.0 * ((ln(rmssd) - NORM_LN_RMSSD) / NORM_LN_RMSSD_SD).coerceIn(-2.0, 2.0)
+    if (resting != null) score -= 5.0 * ((resting - NORM_RESTING_BPM) / NORM_RESTING_SD).coerceIn(-2.0, 2.0)
     if (sleepPercent != null) score += (sleepPercent - 85) * 0.2
     return recovery.copy(score = Metric.of(score.roundToInt().coerceIn(1, 99), Confidence.LOW))
 }
+
+private const val VO2_RESTING_NIGHTS = 30
+
+/**
+ * Resting heart rate for VO2 max: the median of the last 30 recorded nights, today's included.
+ * Fitness changes over weeks, so one short or restless night must not move the estimate.
+ */
+internal fun settledResting(priorResting: List<Double>, today: Double?): Double? =
+    median(priorResting.takeLast(VO2_RESTING_NIGHTS - 1) + listOfNotNull(today))
 
 /**
  * VO2max from the heart-rate ratio (Uth, Sorensen, Overgaard and Pedersen 2004):

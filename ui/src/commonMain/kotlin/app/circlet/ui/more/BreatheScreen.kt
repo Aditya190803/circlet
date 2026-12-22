@@ -1,5 +1,7 @@
 package app.circlet.ui.more
 
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +26,8 @@ import app.circlet.ui.design.Palette
 import app.circlet.ui.design.PrimaryButton
 import app.circlet.ui.design.Segmented
 import app.circlet.ui.design.Space
-import app.circlet.ui.design.Toggle
+import app.circlet.ui.design.MenuGroup
+import app.circlet.ui.design.ToggleRow
 import app.circlet.ui.design.body
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
@@ -34,10 +37,11 @@ import app.circlet.ui.state.containerViewModel
 
 /** Paced breathing with a circle that grows on the inhale and shrinks on the exhale. */
 @Composable
-fun BreatheScreen(onBack: () -> Unit) {
+fun BreatheScreen(mode: BreatheMode = BreatheMode.BALANCE, onBack: () -> Unit) {
     val vm = containerViewModel { container, _ -> BreatheViewModel(container.strap, container.time) }
     val ui by vm.ui.collectAsStateWithLifecycle()
 
+    LaunchedEffect(vm, mode) { vm.setMode(mode) }
     KeepScreenOn(ui.running)
 
     Column(Modifier.fillMaxSize()) {
@@ -48,9 +52,14 @@ fun BreatheScreen(onBack: () -> Unit) {
                 PrimaryButton("Stop", danger = true, onClick = vm::stop)
             } else {
                 if (ui.finished) Summary(ui)
+                Card("Purpose") {
+                    Segmented(listOf("Balance", "Relax", "Energise"), ui.mode.ordinal) { vm.setMode(BreatheMode.entries[it]) }
+                    Spacer(Modifier.height(Space.sm))
+                    Text(ui.mode.about(), style = body(13.sp))
+                }
                 Card("Pace") {
                     Segmented(
-                        options = BREATHE_PACES.map { "%.1f".format(it).removeSuffix(".0") },
+                        options = ui.mode.paces.map { "%.1f".format(it).removeSuffix(".0") },
                         selected = ui.paceIndex,
                         onSelect = vm::setPace,
                     )
@@ -64,10 +73,8 @@ fun BreatheScreen(onBack: () -> Unit) {
                         onSelect = vm::setLength,
                     )
                 }
-                Card("Strap") {
-                    Toggle(ui.buzz, "Buzz the strap when the breath changes", onChange = vm::setBuzz)
-                    Spacer(Modifier.height(Space.sm))
-                    Text("Buzz on each change between in and out.", style = body(12.sp, Palette.Faint))
+                MenuGroup(null) {
+                    ToggleRow("Buzz the strap", ui.buzz, "On each change between in and out", onChange = vm::setBuzz)
                 }
                 PrimaryButton("Start", onClick = vm::start)
             }
@@ -75,9 +82,15 @@ fun BreatheScreen(onBack: () -> Unit) {
     }
 }
 
+private fun BreatheMode.about() = when (this) {
+    BreatheMode.BALANCE -> "Even breaths in and out, to settle and focus."
+    BreatheMode.RELAX -> "A longer breath out than in, to bring your heart rate down."
+    BreatheMode.ENERGISE -> "Quicker breaths with a longer breath in, to feel more awake. Stop if you feel dizzy."
+}
+
 @Composable
 private fun Session(ui: BreatheUi) {
-    val phase = phaseAt(ui.elapsedMs, ui.breathsPerMin)
+    val phase = phaseAt(ui.elapsedMs, ui.breathsPerMin, ui.mode.inhaleShare)
     Card {
         Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {

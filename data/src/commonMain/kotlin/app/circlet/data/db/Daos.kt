@@ -47,6 +47,9 @@ interface StrapEventDao {
 
     @Query("SELECT * FROM strap_events ORDER BY atMillis")
     suspend fun all(): List<StrapEventEntity>
+
+    @Query("SELECT * FROM strap_events WHERE kind = 'double_tap' AND flag = 1 AND atMillis >= :from AND atMillis < :until ORDER BY atMillis")
+    fun observeMoments(from: Long, until: Long): Flow<List<StrapEventEntity>>
 }
 
 @Dao
@@ -68,6 +71,10 @@ interface DayDao {
 
     @Query("SELECT * FROM day_summaries WHERE date < :before ORDER BY date DESC LIMIT :limit")
     suspend fun latestBefore(before: String, limit: Int): List<DaySummaryEntity>
+
+    /** When each day was last computed, without its payload. */
+    @Query("SELECT date, computedAtMillis FROM day_summaries WHERE date >= :fromDate AND date <= :toDate")
+    suspend fun stamps(fromDate: String, toDate: String): List<DayStamp>
 
     @Query("SELECT date FROM day_summaries")
     suspend fun dates(): List<String>
@@ -100,6 +107,9 @@ interface ActivityDao {
     @Query("DELETE FROM activities WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("SELECT * FROM activities WHERE suppressed = 0 ORDER BY startMillis DESC")
+    fun observeVisible(): Flow<List<ActivityEntity>>
+
     @Query("SELECT * FROM activities")
     suspend fun all(): List<ActivityEntity>
 }
@@ -126,6 +136,9 @@ interface JournalDao {
 
     @Query("SELECT * FROM journal_entries WHERE date = :date")
     fun observeEntry(date: String): Flow<JournalEntryEntity?>
+
+    @Query("SELECT date FROM journal_entries")
+    fun observeDates(): Flow<List<String>>
 
     @Query("SELECT * FROM journal_entries")
     suspend fun entries(): List<JournalEntryEntity>
@@ -159,6 +172,9 @@ interface AlarmDao {
 interface KvDao {
     @Query("SELECT * FROM kv WHERE key LIKE :prefix || '%' ORDER BY key")
     suspend fun withPrefix(prefix: String): List<KvEntity>
+
+    @Query("SELECT * FROM kv WHERE key LIKE :prefix || '%' ORDER BY key")
+    fun observePrefix(prefix: String): Flow<List<KvEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(row: KvEntity)

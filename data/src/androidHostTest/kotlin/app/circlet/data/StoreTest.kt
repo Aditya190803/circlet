@@ -142,6 +142,23 @@ class StoreTest {
     }
 
     @Test(timeout = 60_000)
+    fun openingAfterAnUpgradeRescoresStoredDaysWithoutAnyoneReadingThem() = runBlocking {
+        val fileName = "circlet-upgrade-start.db"
+        val date = LocalDate(2026, 6, 14)
+        var opened = open(fileName = fileName)
+        try {
+            val stale = DayCodec.encode(emptyDay(date, AbsentReason.NOT_ENOUGH_DATA))
+            opened.data.database.days().upsert(app.circlet.data.db.DaySummaryEntity(date.toString(), 0, 0, stale))
+            opened.close()
+            opened = open(fileName = fileName, startPipeline = true)
+            while (opened.data.database.days().get(date.toString())!!.algorithmVersion != 1) kotlinx.coroutines.delay(20)
+        } finally {
+            opened.close()
+            context.deleteDatabase(fileName)
+        }
+    }
+
+    @Test(timeout = 60_000)
     fun gen5SamplesAndPacketKindsRoundTripWithoutMixingTemperatureUnits() = runBlocking {
         val opened = open()
         try {
@@ -715,6 +732,54 @@ class StoreTest {
         heartRateRecovery = null,
     )
 
+    @Test
+    fun newPreferencesRecordsMomentsAndLoggedActivitiesSurviveStorage() = runBlocking {
+        val opened = open()
+        try {
+            val data = opened.data
+            val chosen = data.settings.settings.value.copy(
+                cycleTracking = true,
+                askYesterday = false,
+                detectMinutes = 20,
+                hiddenScores = setOf(app.circlet.core.HomeScore.RECOVERY),
+                distance = app.circlet.core.DistanceUnit.MILE,
+                theme = app.circlet.core.ThemeStyle.LIGHT,
+                reminders = setOf(app.circlet.core.Reminder.MOVE),
+                stepGoal = 9_500,
+                dashboard = listOf(MetricKind.STEPS, MetricKind.HRV),
+                plannerWakeMinute = 390,
+                plannerGoal = app.circlet.core.SleepGoal.PERFORM,
+                doubleTap = DoubleTapAction.MARK_MOMENT,
+            )
+            data.settings.update(chosen)
+            assertEquals(chosen, app.circlet.data.repo.readSettings(data.database))
+
+            val shelf = app.circlet.core.RecordShelf.CYCLE
+            data.records.put(shelf, "2026-06-01", "1")
+            data.records.put(app.circlet.core.RecordShelf.STRENGTH, "a", "x")
+            assertEquals(mapOf("2026-06-01" to "1"), data.records.observe(shelf).first())
+            data.records.put(shelf, "2026-06-01", null)
+            assertTrue(data.records.observe(shelf).first().isEmpty())
+
+            val now = time.now()
+            val today = now.toLocalDateTime(zone).date
+            data.ports.events.record(app.circlet.core.StrapEvent.DoubleTap(now))
+            data.settings.update(chosen.copy(doubleTap = DoubleTapAction.STOP_ALARM))
+            data.ports.events.record(app.circlet.core.StrapEvent.DoubleTap(now + 1.minutes))
+            assertEquals(listOf(now), data.metrics.observeMoments(today).first())
+
+            val logged = (data.workouts.log(Sport.YOGA, now - 60.minutes, now - 30.minutes) as Outcome.Ok).value
+            assertEquals(listOf(logged.id), data.metrics.observeActivities().first().map { it.id })
+            data.workouts.delete(logged.id)
+            assertTrue(data.metrics.observeActivities().first().isEmpty())
+            data.workouts.restore(logged)
+            assertEquals(Sport.YOGA, data.metrics.observeActivities().first().single().sport)
+            assertTrue(data.workouts.log(Sport.YOGA, now, now + 30.minutes) is Outcome.Err)
+        } finally {
+            opened.close()
+        }
+    }
+
     private suspend fun open(
         debounceMs: Long = 50,
         startPipeline: Boolean = false,
@@ -797,6 +862,15 @@ private class FakeDayEngine : DayEngine {
 }
 
 private class FakeInsights : InsightEngine {
+    override fun halfHours(
+        metric: MetricKind,
+        day: DaySummary,
+        history: List<DaySummary>,
+        profile: Profile,
+        phoneSteps: List<app.circlet.core.StepReading>,
+        zone: TimeZone,
+    ): List<Double?> = error("not used here")
+
     override fun healthspan(days: List<DaySummary>, profile: Profile, today: LocalDate): Healthspan = error("not used here")
 
     override fun trend(days: List<DaySummary>, metric: MetricKind): List<TrendPoint> = emptyList()

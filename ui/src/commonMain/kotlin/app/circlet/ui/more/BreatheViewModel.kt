@@ -13,9 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-val BREATHE_PACES = listOf(4.5, 5.5, 6.0, 7.0)
 val BREATHE_MINUTES = listOf(2, 5, 10)
-private const val DEFAULT_PACE = 2
 private const val DEFAULT_LENGTH = 1
 private const val TICK_MS = 33L
 
@@ -24,7 +22,8 @@ private const val TICK_MS = 33L
  * both are null while the strap has sent none.
  */
 data class BreatheUi(
-    val paceIndex: Int = DEFAULT_PACE,
+    val mode: BreatheMode = BreatheMode.BALANCE,
+    val paceIndex: Int = mode.pace,
     val lengthIndex: Int = DEFAULT_LENGTH,
     val buzz: Boolean = false,
     val running: Boolean = false,
@@ -33,7 +32,7 @@ data class BreatheUi(
     val bpm: Int? = null,
     val startBpm: Int? = null,
 ) {
-    val breathsPerMin: Double get() = BREATHE_PACES[paceIndex]
+    val breathsPerMin: Double get() = mode.paces[paceIndex]
     val totalMs: Long get() = BREATHE_MINUTES[lengthIndex] * 60_000L
     val remainingMs: Long get() = (totalMs - elapsedMs).coerceAtLeast(0)
 }
@@ -43,6 +42,8 @@ class BreatheViewModel(private val strap: StrapController, private val time: Tim
     private val state = MutableStateFlow(BreatheUi())
     val ui: StateFlow<BreatheUi> = state.asStateFlow()
     private var session: Job? = null
+
+    fun setMode(mode: BreatheMode) = state.update { if (it.running || it.mode == mode) it else it.copy(mode = mode, paceIndex = mode.pace) }
 
     fun setPace(index: Int) = state.update { if (it.running) it else it.copy(paceIndex = index) }
 
@@ -75,7 +76,7 @@ class BreatheViewModel(private val strap: StrapController, private val time: Tim
             }
             val live = strap.state.value.liveHeartRateBpm?.takeIf { it > 0 }
             state.update { it.copy(elapsedMs = elapsed, bpm = live, startBpm = it.startBpm ?: live) }
-            val phase = phaseAt(elapsed, current.breathsPerMin)
+            val phase = phaseAt(elapsed, current.breathsPerMin, current.mode.inhaleShare)
             if (current.buzz && (phase.index != lastIndex || phase.inhaling != lastInhaling)) {
                 viewModelScope.launch { strap.buzz(Haptic.TEST) }
             }

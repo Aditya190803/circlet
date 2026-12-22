@@ -56,9 +56,25 @@ class PersonalStressTest {
         val base = stressBaseline(history, date, profile)!!
         val relaxed = personalStressScore(StressReading(0, 55.0 + 13.5, 45.0), base)
         val aroused = personalStressScore(StressReading(0, 55.0 + 54.0, 15.0), base)
-        assertEquals(0.8, relaxed / 100 * 3, 0.05)
+        assertEquals(0.7, relaxed / 100 * 3, 0.05)
         assertTrue(relaxed < 34.0)
         assertTrue(aroused >= 67.0)
+    }
+
+    @Test fun walkingAboutIsNotStressButTheSameReadingSittingStillIs() {
+        val base = stressBaseline(history, date, profile)!!
+        fun onThree(motionG: Double) = personalStressScore(StressReading(0, 95.0, 24.0, motionG), base) / 100 * 3
+        assertTrue("still ${onThree(0.04)}", onThree(0.04) > 1.4)
+        assertTrue("walking ${onThree(0.27)}", onThree(0.27) < 1.0)
+        assertEquals(onThree(0.0), onThree(0.09), 1e-9)
+    }
+
+    @Test fun motionIsAveragedOverNeighbouringSecondsOnly() {
+        fun at(second: Long, x: Float) = Sample(second, 70, emptyList(), app.circlet.core.GravityVector(x, 0f, 1f), null, null)
+        val shaking = (0L until 60L).map { at(it, if (it % 2 == 0L) 0f else 0.2f) }
+        assertEquals(0.2, motionByWindow(shaking).getValue(300_000L), 1e-6)
+        assertTrue(motionByWindow(shaking.filter { it.epochSecond % 2 == 0L }).isEmpty())
+        assertTrue(motionByWindow(shaking.take(10)).isEmpty())
     }
 
     @Test fun readingsAreFiveMinuteWindowsWithCleanRmssd() {

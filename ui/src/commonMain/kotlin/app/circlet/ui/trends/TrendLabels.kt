@@ -1,5 +1,6 @@
 package app.circlet.ui.trends
 
+import app.circlet.ui.design.stressOnThree
 import app.circlet.core.MetricKind
 import androidx.compose.ui.graphics.Color
 import app.circlet.core.RecordKind
@@ -14,7 +15,7 @@ fun MetricKind.label(): String = when (this) {
     MetricKind.SLEEP_DURATION -> "Sleep duration"
     MetricKind.SLEEP_EFFICIENCY -> "Sleep efficiency"
     MetricKind.SLEEP_NEED -> "Sleep need"
-    MetricKind.SLEEP_DEBT -> "Sleep debt (7 days)"
+    MetricKind.SLEEP_DEBT -> "Sleep debt"
     MetricKind.SLEEP_CONSISTENCY -> "Sleep consistency"
     MetricKind.RECOVERY -> "Recovery"
     MetricKind.STRAIN -> "Strain"
@@ -52,6 +53,7 @@ fun MetricKind.isDuration(): Boolean = when (this) {
 fun MetricKind.format(value: Double): String = when (this) {
     MetricKind.STRAIN, MetricKind.VO2_MAX, MetricKind.RESPIRATORY_RATE, MetricKind.HRV, MetricKind.SKIN_TEMPERATURE -> value.decimal(1)
     MetricKind.SLEEP_DURATION, MetricKind.SLEEP_NEED, MetricKind.SLEEP_DEBT -> hoursMinutes(value.roundToInt())
+    MetricKind.STRESS -> stressOnThree(value)
     else -> value.roundToInt().grouped()
 }
 
@@ -64,6 +66,13 @@ fun MetricKind.sparkColor(): Color = when (this) {
     MetricKind.STRESS -> Palette.Dim
     MetricKind.RESTING_HEART_RATE, MetricKind.HRV, MetricKind.RESPIRATORY_RATE, MetricKind.VO2_MAX,
     MetricKind.SKIN_TEMPERATURE -> Palette.Teal
+}
+
+/** The colour of this metric's bars at [value], the same on every chart that draws it. */
+fun MetricKind.barColor(value: Double?): Color = when (this) {
+    MetricKind.RECOVERY -> Palette.recovery(value?.roundToInt())
+    MetricKind.STRESS -> Palette.stress(value ?: 0.0)
+    else -> sparkColor()
 }
 
 fun RecordKind.label(): String = when (this) {

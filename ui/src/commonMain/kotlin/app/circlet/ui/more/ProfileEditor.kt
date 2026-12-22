@@ -1,30 +1,22 @@
 package app.circlet.ui.more
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import app.circlet.core.MassUnit
 import app.circlet.core.Profile
 import app.circlet.core.Sex
 import app.circlet.core.ageOn
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.Field
-import app.circlet.ui.design.Segmented
-import app.circlet.ui.design.label
 import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
-private const val POUNDS_PER_KILOGRAM = 2.20462
+internal const val POUNDS_PER_KILOGRAM = 2.20462
 
 /** What the user has typed into the profile form, kept as text until it parses. */
 class ProfileDraft(age: String, height: String, weight: String, maxHeartRate: String, sex: Sex, leanMass: String = "") {
@@ -139,13 +131,9 @@ fun ProfileFields(draft: ProfileDraft, unit: MassUnit, showOptional: Boolean, on
         }
     }
     Divider()
-    Column(Modifier.padding(vertical = 12.dp)) {
-        Text("Sex", style = label())
-        Spacer(Modifier.height(10.dp))
-        val options = listOf(Sex.FEMALE, Sex.MALE, Sex.UNSPECIFIED)
-        Segmented(listOf("Female", "Male", "Not said"), options.indexOf(draft.sex)) {
-            draft.sex = options[it]
-            onEdit()
-        }
+    val options = listOf(Sex.FEMALE, Sex.MALE, Sex.UNSPECIFIED)
+    Choice("Sex", listOf("Female", "Male", "Not said"), options.indexOf(draft.sex)) {
+        draft.sex = options[it]
+        onEdit()
     }
 }

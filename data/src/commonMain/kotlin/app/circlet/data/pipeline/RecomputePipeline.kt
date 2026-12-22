@@ -1,5 +1,6 @@
 package app.circlet.data.pipeline
 
+import app.circlet.core.HealthKind
 import app.circlet.data.db.inTransaction
 import app.circlet.core.ActivitySource
 import app.circlet.core.DayInput
@@ -15,8 +16,10 @@ import app.circlet.data.db.KvEntity
 import app.circlet.data.health.HealthRecordClient
 import app.circlet.data.health.healthWrites
 import app.circlet.data.health.writeMeasured
+import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
 import app.circlet.data.repo.Store
 import app.circlet.data.repo.assemble
+import app.circlet.data.repo.readSettings
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -48,6 +51,8 @@ internal class RecomputePipeline(
     fun start() {
         store.scope.launch {
             store.ready.await()
+            // After an update every day is rescored at once, so no screen mixes old and new scores.
+            markStale()
             nudge()
             for (signal in signals) {
                 quiet.await(signals)
@@ -84,6 +89,12 @@ internal class RecomputePipeline(
     }
 
     internal suspend fun retryHealthExports() = gate.withLock { exportPending() }
+
+    /** Marks every day scored by another version of the maths. Imported days keep their own scores. */
+    suspend fun markStale() = store.io {
+        store.database.days().staleDates(store.dayEngine.algorithmVersion, IMPORTED_ALGORITHM_VERSION)
+            .forEach { store.database.dirty().mark(it) }
+    }
 
     suspend fun recomputeDirty() {
         gate.withLock {
@@ -130,7 +141,7 @@ internal class RecomputePipeline(
                 val current = store.database.dirty().generation(iso)
                 if (current != captured.generation) return@io false
                 store.database.inTransaction {
-                    val blended = blendActivities(date, captured.storedActivities, computed.activities)
+                    val blended = blendActivities(date, captured.storedActivities, computed.activities.detectedFrom(readSettings(store.database).detectMinutes))
                     store.database.activities().deleteUnlockedAutos(iso)
                     if (blended.isNotEmpty()) store.database.activities().insert(blended)
                     val visible = blended.mapNotNull { row ->
@@ -220,7 +231,7 @@ internal class RecomputePipeline(
                 manualActivities = manual,
                 sleepEdit = store.database.sleepEdits().get(iso)?.toEdit(),
                 now = store.time.now(),
-                phoneSteps = store.platform.readPhoneSteps(date),
+                phoneSteps = store.readSteps(date),
             ),
         )
     }
@@ -242,6 +253,7 @@ internal class RecomputePipeline(
             if (!status.available) return
             val writes = healthWrites(summary, store.time.zone(), store.time.now())
                 .map { it.copy(version = pending.toLong()) }
+                .filterNot { it.kind == HealthKind.STEPS && store.stepsFromOtherApp(date) }
             writeMeasured(health, writes.filter { it.kind in status.granted })
             if (writes.all { it.kind in status.granted }) {
                 store.lock.withLock {

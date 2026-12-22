@@ -26,6 +26,18 @@ class DayCaloriesTest {
     }
 
     @Test
+    fun aWalkBurnsWhatWhoopReportsForIt() {
+        // WHOOP export: walks averaging 115-125 bpm have a median of 5.5 kcal a minute.
+        val body = CalorieProfile(80.0, 180.0, 30.0, "male")
+        val seconds = List(600) { it }
+        val walk = Calories.estimateBoutCalories(seconds, seconds.map { 120.0 }, body, 190.0, 66.0)
+        assertEquals(5.5, walk.kcal / 10, 0.3)
+        // Below the point where the curve passes the resting rate, a bout still burns that rate.
+        val seated = Calories.estimateBoutCalories(seconds, seconds.map { 70.0 }, body, 190.0, 66.0)
+        assertTrue("seated ${seated.kcal}", seated.kcal / 10 in 1.0..1.6)
+    }
+
+    @Test
     fun elapsedMinutesStopsAtTheEndsOfTheDay() {
         val noon = date.atTime(12, 0).toInstant(TimeZone.UTC)
         assertEquals(720, elapsedMinutes(TimeZone.UTC, date, noon))

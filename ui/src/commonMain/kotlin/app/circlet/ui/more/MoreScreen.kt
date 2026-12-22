@@ -1,22 +1,53 @@
 package app.circlet.ui.more
 
+import app.circlet.core.Activity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.circlet.core.CloudSyncState
 import app.circlet.core.DoubleTapAction
 import app.circlet.core.LinkState
-import app.circlet.core.OnboardingChecks
+import app.circlet.core.MassUnit
+import app.circlet.core.Profile
+import app.circlet.core.ScheduledAlarm
 import app.circlet.core.StrapState
+import app.circlet.core.ThemeStyle
 import app.circlet.core.UserSettings
+import app.circlet.core.ageOn
 import app.circlet.ui.day.ScreenColumn
+import app.circlet.ui.design.Card
 import app.circlet.ui.design.Glyph
-import app.circlet.ui.design.MenuItem
-import app.circlet.ui.design.MenuSection
+import app.circlet.ui.design.Icon
+import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.LocalTimeFormat
+import app.circlet.ui.design.MenuGroup
+import app.circlet.ui.design.MenuRows
+import app.circlet.ui.design.Palette
+import app.circlet.ui.design.PrimaryButton
+import app.circlet.ui.design.SecondaryButton
+import app.circlet.ui.design.agoWords
+import app.circlet.ui.design.body
+import app.circlet.ui.design.label
+import app.circlet.ui.design.number
+import app.circlet.ui.design.syncProgressLabel
+import app.circlet.ui.design.title
 import app.circlet.ui.state.StrapAction
 import app.circlet.ui.strap.Access
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 
 /** Everything the More tab can ask for. */
 class MoreActions(
@@ -45,55 +76,168 @@ class MoreActions(
     val gallery: (() -> Unit)? = null,
     val device: () -> Unit = {},
     val updates: () -> Unit = {},
+    val planner: () -> Unit = {},
+    val coach: () -> Unit = {},
+    val cycle: (() -> Unit)? = null,
+    val zones: () -> Unit = {},
+    val plan: () -> Unit = {},
+    val detection: () -> Unit = {},
 )
 
+/** What the More tab shows beside its rows, so most answers need no tap. */
+data class MoreFacts(
+    val profile: Profile? = null,
+    val nextAlarm: ScheduledAlarm? = null,
+    val cloud: CloudSyncState = CloudSyncState(supported = false),
+)
+
+/** The strap and the profile first, then everything else in short groups with its current value on the right. */
 @Composable
 fun MoreScreen(
     strap: StrapState,
     settings: UserSettings,
-    checks: OnboardingChecks,
     access: Access,
     busy: StrapAction?,
     actions: MoreActions,
+    facts: MoreFacts = MoreFacts(),
     updateLine: String? = null,
 ) {
+    val format = LocalTimeFormat.current
+    val now = Clock.System.now()
+    val paired = strap.link != LinkState.UNPAIRED
     Column(Modifier.fillMaxSize()) {
         ScreenColumn {
-            MenuSection("Your strap")
-            MenuItem("Device settings", Glyph.Strap, deviceSummary(strap, access), onClick = actions.device)
-            MenuSection("Your day")
-            MenuItem("Journal", Glyph.Journal, "Log how the day went and see what moves your scores", onClick = actions.journal)
-            MenuItem("Alarms", Glyph.Alarm, "Wake-up alarms the strap can buzz for", onClick = actions.alarms)
-            MenuItem("Stress", Glyph.Stress, "Stress through the selected day", onClick = actions.stress)
-            MenuItem("Workouts", Glyph.Run, "Activities for the selected day", onClick = actions.workouts)
-            MenuItem("Breathe", Glyph.Breathing, "Paced breathing with your heart rate", onClick = actions.breathe)
-            MenuSection("Account & settings")
-            MenuItem("Profile", Glyph.Person, "Age, height, weight, max heart rate and lean mass", onClick = actions.profile)
-            MenuItem("Units", Glyph.Ruler, "Weight and clock", onClick = actions.units)
-            MenuItem("Notifications", Glyph.Bell, "Call buzz, off-wrist and low-battery alerts, quiet hours", onClick = actions.notifications)
-            MenuSection("Data")
-            MenuItem("Cloud and data", Glyph.Export, "Firebase sync, Health Connect, export and restore", onClick = actions.data)
-            MenuItem("Import WHOOP history", Glyph.Import, "Bring in your earlier days and baseline", onClick = actions.importHistory)
-            MenuSection("Support")
-            MenuItem("Sync diagnostics", Glyph.Settings, "How recent syncs ended, with a log you can save", onClick = actions.diagnostics)
-            if (updateLine != null) MenuItem("App updates", Glyph.Sync, updateLine, onClick = actions.updates)
-            MenuItem("About and licences", Glyph.Info, "How scores are made, and the open-source notices", onClick = actions.about)
-            actions.gallery?.let { open ->
-                MenuItem("Screen gallery", Glyph.Grid, "Debug builds only. Every component and screen state.", onClick = open)
+            Spacer(Modifier.height(4.dp))
+            StrapSummary(strap, access, busy, actions)
+            MenuGroup(null) {
+                ListRow("Profile", Glyph.Person, facts.profile?.let { profileLine(it, settings.mass, now.toLocalDateTime(format.zone).date) } ?: "Add your age, height and weight", onClick = actions.profile)
+            }
+            MenuGroup("Tools") {
+                MenuRows(
+                    { ListRow("Journal", Glyph.Journal, onClick = actions.journal) },
+                    { ListRow("My plan", Glyph.Target, onClick = actions.plan) },
+                    { ListRow("Alarms", Glyph.Alarm, value = facts.nextAlarm?.let { format.time(it.at) } ?: "None set", onClick = actions.alarms) },
+                    { ListRow("Sleep planner", Glyph.Moon, value = settings.plannerWakeMinute?.let { "Up at ${clockLabel(it, format.twentyFourHour)}" }, onClick = actions.planner) },
+                    { ListRow("Breathe", Glyph.Breathing, onClick = actions.breathe) },
+                )
+            }
+            MenuGroup("Explore") {
+                MenuRows(
+                    { ListRow("Activities", Glyph.Run, onClick = actions.workouts) },
+                    { ListRow("Stress", Glyph.Stress, onClick = actions.stress) },
+                    actions.cycle?.let { open -> { ListRow("Cycle", Glyph.Calendar, onClick = open) } },
+                    { ListRow("Ask about your data", Glyph.Bulb, onClick = actions.coach) },
+                )
+            }
+            MenuGroup("Settings") {
+                MenuRows(
+                    { ListRow("Notifications", Glyph.Bell, onClick = actions.notifications) },
+                    { ListRow("Heart rate zones", Glyph.Heart, onClick = actions.zones) },
+                    { ListRow("Activity detection", Glyph.Run, value = if (settings.detectMinutes == 0) "Off" else "${settings.detectMinutes} min+", onClick = actions.detection) },
+                    { ListRow("Display and units", Glyph.Ruler, value = settings.theme.shortName(), onClick = actions.units) },
+                )
+            }
+            MenuGroup("Your data") {
+                MenuRows(
+                    {
+                        val problem = facts.cloud.signedIn && facts.cloud.message != null
+                        ListRow(
+                            "Backup and data", Glyph.Export, value = cloudLine(facts.cloud, now),
+                            valueColor = if (problem) Palette.Warn else Palette.Dim, onClick = actions.data,
+                        )
+                    },
+                    { ListRow("Import WHOOP history", Glyph.Import, onClick = actions.importHistory) },
+                )
+            }
+            MenuGroup("Support") {
+                MenuRows(
+                    updateLine?.let { line -> { ListRow("App updates", Glyph.Sync, line, onClick = actions.updates) } },
+                    if (paired) ({ ListRow("Sync diagnostics", Glyph.Document, onClick = actions.diagnostics) }) else null,
+                    { ListRow("About and licences", Glyph.Info, onClick = actions.about) },
+                    actions.gallery?.let { open -> { ListRow("Screen gallery", Glyph.Grid, "Debug builds only", onClick = open) } },
+                )
             }
         }
     }
 }
 
-/** The line under Device settings: the strap's state, or what needs doing. */
-internal fun deviceSummary(strap: StrapState, access: Access): String {
-    if (strap.link == LinkState.UNPAIRED) return "No strap paired. Tap to pair one."
-    val battery = strap.batteryPercent?.roundToInt()?.let { "$it%" }
+/** The strap at a glance. The card opens its settings; the button does the one thing most often wanted. */
+@Composable
+private fun StrapSummary(strap: StrapState, access: Access, busy: StrapAction?, actions: MoreActions) {
+    if (strap.link == LinkState.UNPAIRED) {
+        Card(onClick = actions.device) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Glyph.Strap, Palette.White, 26.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("No strap paired", style = title(17.sp))
+                    Text("Pair one to start recording.", style = body(13.sp, Palette.Faint))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton("Pair a strap", onClick = actions.pair)
+        }
+        return
+    }
+    val syncing = strap.sync.draining || busy == StrapAction.SYNC
+    Card(onClick = actions.device) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Glyph.Strap, if (strap.link == LinkState.CONNECTED) Palette.Teal else Palette.Faint, 26.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(strap.name ?: "Strap", style = title(17.sp))
+                Text(strapLine(strap, Clock.System.now()), style = body(13.sp, Palette.Faint))
+            }
+            strap.batteryPercent?.let {
+                Text("${it.roundToInt()}", style = number(22.sp))
+                Text("%", style = label(12.sp, Palette.Dim), modifier = Modifier.padding(start = 2.dp, end = 8.dp))
+            }
+            Icon(Glyph.ChevronRight, Palette.Faint, 16.dp)
+        }
+        if (!access.ready) {
+            Spacer(Modifier.height(12.dp))
+            Text("Background sync needs a permission. Tap to fix it.", style = body(13.sp, Palette.Warn))
+        }
+        Spacer(Modifier.height(14.dp))
+        SecondaryButton(
+            when {
+                strap.sync.draining -> syncProgressLabel(strap.sync)
+                syncing -> "Syncing"
+                else -> "Sync now"
+            },
+            enabled = !syncing && busy == null && strap.link != LinkState.CONNECTING,
+            glyph = Glyph.Sync,
+            onClick = actions.sync,
+        )
+    }
+}
+
+internal val Access.ready: Boolean get() = nearby && notifications && battery
+
+internal fun strapLine(strap: StrapState, now: Instant): String {
     val state = when (strap.link) {
-        LinkState.CONNECTED -> "Connected"
+        LinkState.CONNECTED -> if (strap.onWrist == false) "Off wrist" else "Connected"
         LinkState.CONNECTING, LinkState.RECONNECTING -> "Searching"
         else -> "Offline"
     }
-    val warning = if (access.nearby && access.notifications && access.battery) null else "background sync needs attention"
-    return listOfNotNull(strap.name ?: "Strap", state, battery, warning).joinToString(" · ")
+    return listOfNotNull(state, "charging".takeIf { strap.charging == true }, strap.lastSync?.let { "synced ${agoWords(it, now)}" }).joinToString(" · ")
+}
+
+internal fun profileLine(profile: Profile, unit: MassUnit, today: LocalDate): String? = listOfNotNull(
+    profile.ageOn(today)?.let { "$it years" },
+    profile.heightCm?.let { "${it.roundToInt()} cm" },
+    profile.weightKg?.let { if (unit == MassUnit.POUND) "${(it * POUNDS_PER_KILOGRAM).roundToInt()} lb" else "${it.roundToInt()} kg" },
+).joinToString(" · ").ifEmpty { null }
+
+internal fun cloudLine(cloud: CloudSyncState, now: Instant): String? = when {
+    !cloud.supported -> null
+    !cloud.signedIn -> "Not backed up"
+    cloud.message != null -> "Needs attention"
+    else -> cloud.lastUpload?.let { "Backed up ${agoWords(it, now)}" } ?: "Signed in"
+}
+
+private fun ThemeStyle.shortName() = when (this) {
+    ThemeStyle.MATCH_SYSTEM -> "Match phone"
+    ThemeStyle.LIGHT -> "Light"
+    ThemeStyle.DARK -> "Dark"
 }

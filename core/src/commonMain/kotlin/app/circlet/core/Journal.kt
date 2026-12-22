@@ -58,6 +58,9 @@ interface JournalRepository {
 
     fun observeEntry(date: LocalDate): Flow<JournalEntry?>
 
+    /** Every date with an entry, an entry with nothing ticked included. */
+    fun observeLoggedDates(): Flow<Set<LocalDate>>
+
     suspend fun saveTag(tag: JournalTag): Outcome<JournalTag>
 
     suspend fun deleteTag(id: String): Outcome<Unit>

@@ -161,6 +161,10 @@ enum class Glyph(
         fillPath = "M13.7,4.7 A1.7,1.7 0 1 0 10.3,4.7 A1.7,1.7 0 1 0 13.7,4.7 Z",
     ),
     Ball("$RING M3.3,12 H20.7 M12,3.3 V20.7 M6.2,6.2 C8.8,8.8 8.8,15.2 6.2,17.8 M17.8,6.2 C15.2,8.8 15.2,15.2 17.8,17.8"),
+    ChevronUp("M6,14.5 L12,8.5 L18,14.5"),
+    Minus("M5.5,12 H18.5"),
+    Star("M12,3.8 L14.5,9 L20.2,9.7 L16,13.6 L17.1,19.3 L12,16.5 L6.9,19.3 L8,13.6 L3.8,9.7 L9.5,9 Z", activeFill = "M12,3.2 L14.7,8.7 L20.8,9.4 L16.3,13.6 L17.5,19.7 L12,16.7 L6.5,19.7 L7.7,13.6 L3.2,9.4 L9.3,8.7 Z"),
+    Share("M8.3,10.8 L15.7,6.8 M8.3,13.2 L15.7,17.2 M6.2,14.2 A2.2,2.2 0 1 0 6.2,9.8 A2.2,2.2 0 0 0 6.2,14.2 Z M17.8,8 A2.2,2.2 0 1 0 17.8,3.6 A2.2,2.2 0 0 0 17.8,8 Z M17.8,20.4 A2.2,2.2 0 1 0 17.8,16 A2.2,2.2 0 0 0 17.8,20.4 Z"),
     Mountain("M2.8,19.2 L9.2,7.2 L13,13.8 L15.6,10.4 L21.2,19.2 Z M7.5,10.8 L9.2,12.2 L10.8,10.8"),
 }
 
@@ -211,6 +215,7 @@ fun IconButton(
     tint: Color = Palette.White,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    filled: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
@@ -220,5 +225,5 @@ fun IconButton(
             .pressable(enabled = enabled, pressedScale = 0.88f, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
-    ) { Icon(glyph, if (enabled) tint else Palette.Ghost) }
+    ) { Icon(glyph, if (enabled) tint else Palette.Ghost, filled = filled) }
 }

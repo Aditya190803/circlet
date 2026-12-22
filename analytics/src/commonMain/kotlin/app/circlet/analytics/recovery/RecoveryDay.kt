@@ -12,6 +12,7 @@ import app.circlet.analytics.sleep.coreValue
 import app.circlet.analytics.sleep.reasonFromNote
 import app.circlet.core.AbsentReason
 import app.circlet.core.CalibrationStatus
+import app.circlet.core.Confidence
 import app.circlet.core.DayHeart
 import app.circlet.core.DaySummary
 import app.circlet.core.Metric
@@ -44,10 +45,19 @@ fun computeRecovery(
     val metric = readinessComposite(baseline.inputsFor(tonight), pooledLabels = emptySet())
     val compositeZ = metric.value?.compositeZ
     val calibration = if (compositeZ != null) CalibrationStatus.READY else CalibrationStatus.CALIBRATING
-    val score = compositeZ?.let { z ->
-        val rounded = roundHalfAwayFromZero(recoveryScore(z)).toInt()
-        coreValue(rounded, metric.confidence)
-    } ?: Metric.absent(reasonFromNote(metric.note))
+    // Before the baseline is ready, a few of this user's own nights still say more than population norms.
+    val earlyZ = if (compositeZ != null) null else {
+        readinessComposite(baseline.inputsFor(tonight), minBaseline = recoveryEarlyNights, pooledLabels = emptySet()).value?.compositeZ
+    }
+    val score = when {
+        compositeZ != null -> coreValue(recoveryPoints(compositeZ), metric.confidence)
+        earlyZ != null -> {
+            // The spread of a handful of nights is a guess, so the score moves less until there are more.
+            val trust = maxOf(baseline.hrv.size, baseline.sleep.size).toDouble() / readinessCompositeMinBaseline
+            Metric.of(recoveryPoints(earlyZ.coerceIn(-2.0, 2.0) * trust.coerceAtMost(1.0)), Confidence.LOW)
+        }
+        else -> Metric.absent(reasonFromNote(metric.note))
+    }
     val points = scorePoints(compositeZ, metric.drivers)
     val drivers = listOf(
         driver(
@@ -98,6 +108,11 @@ internal const val recoveryTypicalScore = 57.0
 
 /** Score points per unit of composite z. */
 internal const val recoveryPointsPerZ = 21.0
+
+/** Own nights needed before a low-confidence score is read against them. */
+internal const val recoveryEarlyNights = 4
+
+private fun recoveryPoints(z: Double): Int = roundHalfAwayFromZero(recoveryScore(z)).toInt()
 
 /** Linear in composite [z], held inside 1..99 as WHOOP's scores are. */
 internal fun recoveryScore(z: Double): Double = (recoveryTypicalScore + recoveryPointsPerZ * z).coerceIn(1.0, 99.0)

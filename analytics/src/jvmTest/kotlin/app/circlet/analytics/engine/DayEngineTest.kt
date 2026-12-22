@@ -73,7 +73,7 @@ class DayEngineTest {
         assertEquals(8.hours, summary.sleepNeed.breakdown?.baseline?.value)
         assertEquals(app.circlet.core.Confidence.LOW, summary.sleepNeed.duration.confidence)
         assertEquals(1, summary.sleepDebt.trackedNights)
-        assertEquals(maxOf(Duration.ZERO, 8.hours - sleep.timeAsleep), summary.sleepDebt.shortfall.value)
+        assertEquals(summary.sleepNeed.breakdown?.debt, summary.sleepDebt.shortfall.value)
         assertTrue(summary.sleepPerformance.percent.value!! in 60..100)
         assertEquals(app.circlet.core.Confidence.LOW, summary.sleepPerformance.percent.confidence)
         assertEquals(AbsentReason.NOT_ENOUGH_DATA, summary.sleepConsistency.index.absentReason)
@@ -331,7 +331,7 @@ class DayEngineTest {
             importedNight(date.minus(ago, DateTimeUnit.DAY), 50 + ago, 40.0 + ago, 48 + (ago % 5), 14.0 + ago * 0.1, 70 + ago)
         }
         val now = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
-        assertEquals(15, engine.algorithmVersion)
+        assertEquals(18, engine.algorithmVersion)
         val summary = engine.computeDay(input(date, daySamples(date, 0, includeRun = false), now, history))
         assertEquals(CalibrationStatus.READY, summary.recovery.calibration)
         assertNotNull(summary.recovery.score.value)

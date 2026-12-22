@@ -32,9 +32,16 @@ class ScrubTest {
     }
 
     @Test
-    fun anEmptyStressHourHoldsTheNearestHourWithAScore() {
-        assertEquals(9, scrubHour(setOf(2, 9), 0.9f))
-        assertEquals(2, scrubHour(setOf(2, 9), 0f))
-        assertNull(scrubHour(emptySet(), 0.5f))
+    fun anEmptyHalfHourHoldsTheNearestOneWithAReading() {
+        assertEquals(19, scrubSlot(setOf(4, 19), 0.9f, 48))
+        assertEquals(4, scrubSlot(setOf(4, 19), 0f, 48))
+        assertNull(scrubSlot(emptySet(), 0.5f, 48))
+    }
+
+    @Test
+    fun aHalfHourReadsAsAClockRange() {
+        assertEquals("9:30 AM to 10:00 AM", halfHourLabel(19, twentyFourHour = false))
+        assertEquals("11:30 PM to 12:00 AM", halfHourLabel(47, twentyFourHour = false))
+        assertEquals("23:30 to 00:00", halfHourLabel(47, twentyFourHour = true))
     }
 }

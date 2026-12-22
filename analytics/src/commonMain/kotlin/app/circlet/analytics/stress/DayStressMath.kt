@@ -52,7 +52,7 @@ fun dayStress(
     }
     val (nn, times) = beats
     val baseline = profile?.let { stressBaseline(history, date, it) }
-    if (baseline != null) return personalDay(nn, times, baseline)
+    if (baseline != null) return personalDay(nn, times, baseline, motionByWindow(clipped.sortedBy { it.epochSecond }))
     val windows = stressWindows(nn, times) ?: return DayStress(
         Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
         emptyList(),
@@ -66,8 +66,8 @@ fun dayStress(
     return DayStress(Metric.of(score, confidenceTier(conf)), timeline, stressBandMinutes(timeline))
 }
 
-private fun personalDay(nn: List<Double>, times: List<Double>, baseline: StressBaseline): DayStress {
-    val readings = stressReadings(nn, times)
+private fun personalDay(nn: List<Double>, times: List<Double>, baseline: StressBaseline, motion: Map<Long, Double>): DayStress {
+    val readings = stressReadings(nn, times, motion)
     if (readings.isEmpty()) return DayStress(Metric.absent(AbsentReason.SIGNAL_TOO_NOISY), emptyList())
     val resting = readings.filterNot(baseline::isExercise)
     if (resting.isEmpty()) return DayStress(Metric.absent(AbsentReason.NOT_ENOUGH_DATA), emptyList())

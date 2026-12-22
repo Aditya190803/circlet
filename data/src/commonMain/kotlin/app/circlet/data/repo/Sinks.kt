@@ -88,14 +88,17 @@ internal class SampleSinkImpl(
     }
 }
 
+/** The event kind of a double tap. Its flag is set when the tap marked a moment. */
+internal const val DOUBLE_TAP = "double_tap"
+
 /** [record] returns only after the event row is committed. */
-internal class StrapEventSinkImpl(private val store: Store) : StrapEventSink {
+internal class StrapEventSinkImpl(private val store: Store, private val memory: Memory) : StrapEventSink {
     override suspend fun record(event: StrapEvent) {
         val row = when (event) {
             is StrapEvent.Battery -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "battery", number = event.percent, flag = null)
             is StrapEvent.Charging -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "charging", number = null, flag = event.charging)
             is StrapEvent.Wrist -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "wrist", number = null, flag = event.onWrist)
-            is StrapEvent.DoubleTap -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = "double_tap", number = null, flag = null)
+            is StrapEvent.DoubleTap -> StrapEventEntity(atMillis = event.at.toEpochMilliseconds(), kind = DOUBLE_TAP, number = null, flag = memory.settings.value.doubleTap == DoubleTapAction.MARK_MOMENT)
             is StrapEvent.HighFrequencySyncPrompt -> StrapEventEntity(
                 atMillis = event.at.toEpochMilliseconds(),
                 kind = "high_frequency_sync",

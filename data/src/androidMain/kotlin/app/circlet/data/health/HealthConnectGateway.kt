@@ -1,5 +1,13 @@
 package app.circlet.data.health
 
+import kotlinx.coroutines.CancellationException
+import kotlin.time.toKotlinInstant
+import kotlin.time.Instant
+import kotlin.time.Clock
+import app.circlet.core.StepSpan
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.records.WeightRecord
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
@@ -26,8 +34,49 @@ internal class HealthConnectGateway(private val context: Context) : HealthGatewa
     override suspend fun status(enabled: Boolean): HealthConnectStatus {
         val available = sdkAvailable()
         val granted = if (available) grantedKinds() else emptySet()
-        return HealthConnectStatus(available = available, enabled = enabled, granted = granted)
+        return HealthConnectStatus(available, enabled, granted, canRead = available && canRead(StepsRecord::class))
     }
+
+    private suspend fun canRead(type: KClass<out Record>): Boolean = try {
+        HealthPermission.getReadPermission(type) in client().permissionController.getGrantedPermissions()
+    } catch (error: Throwable) {
+        false
+    }
+
+    /** Every row of [T] other apps wrote in the window. Empty when reading is refused, as it is in the background on some phones. */
+    private suspend inline fun <reified T : Record> read(from: Instant, until: Instant): List<T> {
+        if (!sdkAvailable() || !canRead(T::class)) return emptyList()
+        val rows = ArrayList<T>()
+        var page: String? = null
+        try {
+            do {
+                val answer = client().readRecords(
+                    ReadRecordsRequest(T::class, TimeRangeFilter.between(from.toJavaInstant(), until.toJavaInstant()), pageToken = page),
+                )
+                rows += answer.records.filter { it.metadata.dataOrigin.packageName != context.packageName }
+                page = answer.pageToken
+            } while (page != null)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return emptyList()
+        }
+        return rows
+    }
+
+    override suspend fun stepsByApp(from: Instant, until: Instant): Map<String, List<StepSpan>> =
+        read<StepsRecord>(from, until).groupBy({ it.metadata.dataOrigin.packageName }) {
+            StepSpan(it.startTime.toKotlinInstant(), it.endTime.toKotlinInstant(), it.count)
+        }
+
+    override suspend fun latestWeightKg(from: Instant): Double? =
+        read<WeightRecord>(from, Clock.System.now()).maxByOrNull { it.time }?.weight?.inKilograms
+
+    override suspend fun workouts(from: Instant, until: Instant): List<HealthWorkout> =
+        read<ExerciseSessionRecord>(from, until).map {
+            val sport = Sport.entries.find { sport -> sport.toExerciseType() == it.exerciseType && sport.toExerciseType() != ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT } ?: Sport.OTHER
+            HealthWorkout(it.metadata.id, sport, it.startTime.toKotlinInstant(), it.endTime.toKotlinInstant())
+        }
 
     override fun writePermissions(): Set<String> = try {
         KIND_BY_TYPE.keys.map { HealthPermission.getWritePermission(it) }.toSet()

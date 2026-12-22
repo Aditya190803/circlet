@@ -20,7 +20,8 @@ class SleepDebtLedgerTest {
 
         val balance = sleepDebtForRange(days, end.minus(6, DateTimeUnit.DAY), end)
 
-        assertEquals(60.minutes, balance.shortfall.value)
+        // 420 of 480 owes 30, 450 adds 15 to what is left of that, and 510 pays 15 back.
+        assertEquals((30 * 0.65 + 15) * 0.65 - 15, balance.shortfall.value!!.inWholeSeconds / 60.0, 0.05)
         assertEquals(3, balance.trackedNights)
         assertEquals(Confidence.LOW, balance.shortfall.confidence)
     }
@@ -31,9 +32,32 @@ class SleepDebtLedgerTest {
         val late = night(end, 420).copy(naps = listOf(session(30, SleepKind.NAP)))
 
         assertEquals(30.minutes, late.sleepDebtChange().value)
-        assertEquals(30.minutes, sleepDebtForRange(listOf(early, late), early.date, end).shortfall.value)
+        assertEquals(15.minutes, sleepDebtForRange(listOf(early, late), early.date, end).shortfall.value)
         assertEquals(Duration.ZERO, sleepDebtForRange(listOf(early), early.date, end).shortfall.value)
         assertNull(sleepDebtForRange(emptyList(), early.date, end).shortfall.value)
+    }
+
+    @Test
+    fun debtCarriesPartOfYesterdayAndHalfOfLastNightsShortfall() {
+        // WHOOP export: 100 min owed, 476 min need without debt, 405 min asleep -> about 100 min.
+        assertEquals(100L, carriedSleepDebt(100.minutes, 476.minutes, 405.minutes).inWholeMinutes)
+        assertEquals(65L, carriedSleepDebt(100.minutes, 480.minutes, null).inWholeMinutes)
+    }
+
+    @Test
+    fun debtIsCappedAndNeverNegative() {
+        assertEquals(SLEEP_DEBT_CAP, carriedSleepDebt(127.minutes, 500.minutes, 200.minutes))
+        assertEquals(Duration.ZERO, carriedSleepDebt(Duration.ZERO, 400.minutes, 600.minutes))
+        val short = (0..6).map { night(end.minus(it, DateTimeUnit.DAY), 120) }
+        assertEquals(SLEEP_DEBT_CAP, sleepDebtForRange(short, end.minus(6, DateTimeUnit.DAY), end).shortfall.value)
+    }
+
+    @Test
+    fun aScoredNightKeepsItsOwnFigure() {
+        val breakdown = SleepNeedBreakdown(Metric.of(480.minutes, Confidence.HIGH), 80.minutes, Duration.ZERO, Duration.ZERO)
+        val scored = night(end, 420).copy(sleepNeed = SleepNeed(Metric.of(560.minutes, Confidence.HIGH), null, breakdown))
+        val days = listOf(night(end.minus(1, DateTimeUnit.DAY), 300), scored)
+        assertEquals(80.minutes, sleepDebtForRange(days, end.minus(6, DateTimeUnit.DAY), end).shortfall.value)
     }
 
     private fun night(date: LocalDate, minutes: Long): DaySummary =

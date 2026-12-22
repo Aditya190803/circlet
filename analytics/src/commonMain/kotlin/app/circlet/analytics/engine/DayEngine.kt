@@ -52,8 +52,11 @@ import kotlinx.datetime.toLocalDateTime
  * Version 13 records the sleep target breakdown and calculates the rolling sleep debt.
  * Version 14 carries half the sleep debt balance into the need and scores personal stress.
  * Version 15 scores recovery, sleep debt and sleep performance on fits to a WHOOP export.
+ * Version 16 reads VO2 max against the 30-day median resting heart rate, not one night's.
+ * Version 17 discounts movement in stress and stops counting a raised heart rate twice.
+ * Version 18 fits calories, sleep stages, consistency and sleep debt to a WHOOP export, and names walks and runs.
  */
-const val CIRCLET_ALGORITHM_VERSION: Int = 15
+const val CIRCLET_ALGORITHM_VERSION: Int = 18
 
 /** The [InsightEngine] the app passes to storage. The maths live in [CircletInsight]. */
 fun circletInsightEngine(): InsightEngine = CircletInsight()
@@ -162,7 +165,7 @@ class CircletDayEngine : DayEngine {
             sleepPerformance = sleep.performance,
             sleepConsistency = sleep.consistency,
             targetStrain = targetStrain(recovery.score.value),
-            vo2Max = ratioVo2Max(vo2, resting, maxHr),
+            vo2Max = ratioVo2Max(vo2, settledResting(priorResting, resting), maxHr),
             wellness = emptyList(),
             skinTemperature = tail.skin,
             references = references(input.profile, input.date, history),
@@ -260,6 +263,7 @@ private fun activitiesOf(
         quietSettled = quietSettled,
         priorResting = priorResting,
         saved = saved,
+        phoneSteps = input.phoneSteps,
     )
     val manuals = input.manualActivities.map { manual ->
         val scored = recordedActivity(

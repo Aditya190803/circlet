@@ -1,5 +1,6 @@
 package app.circlet.data.repo
 
+import app.circlet.data.health.HealthReader
 import app.circlet.data.db.inTransaction
 import app.circlet.core.BackupSettings
 import app.circlet.core.CoreError
@@ -33,6 +34,13 @@ internal class DataPortabilityImpl(
     private val platform: PlatformPortability,
     private val pipeline: RecomputePipeline,
 ) : DataPortability {
+    val reader = HealthReader(store, memory, health, pipeline)
+
+    override suspend fun readHealthConnect(): Outcome<Unit> = catchStorage {
+        refreshHealth()
+        reader.read()
+    }
+
     override val healthConnect: StateFlow<HealthConnectStatus> = memory.health
     override val backup: StateFlow<BackupSettings> = memory.backup
 

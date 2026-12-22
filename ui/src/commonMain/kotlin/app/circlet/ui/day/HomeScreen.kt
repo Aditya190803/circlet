@@ -1,5 +1,25 @@
 package app.circlet.ui.day
 
+import app.circlet.core.HomeScore
+import app.circlet.core.Recovery
+import app.circlet.core.Steps
+import app.circlet.core.Strain
+import app.circlet.ui.plan.WeekZonesCard
+import kotlinx.coroutines.flow.map
+import app.circlet.ui.design.fullDay
+import kotlinx.datetime.daysUntil
+import app.circlet.ui.trends.spans
+import app.circlet.ui.design.grouped
+import app.circlet.ui.design.ShareSheet
+import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.IconButton
+import app.circlet.ui.design.Figure
+import app.circlet.ui.design.DaySheet
+import app.circlet.core.UserSettings
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import app.circlet.ui.design.minuteLabel
+import kotlinx.datetime.toLocalDateTime
 import app.circlet.ui.design.stressOnThree
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -39,6 +59,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,7 +67,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -122,14 +142,32 @@ fun HomeScreen(
     onOpenJournal: () -> Unit = {},
     onOpenInsights: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
+    onOpenPlanner: () -> Unit = {},
+    onOpenCoach: () -> Unit = {},
+    settings: UserSettings? = null,
+    onSettings: (UserSettings) -> Unit = {},
+    moments: @Composable () -> Unit = {},
+    travel: @Composable () -> Unit = {},
+    plan: @Composable () -> Unit = {},
 ) {
+    var picking by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var arranging by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    // A hidden score shows for the day it was tapped on, until Home is left.
+    var revealed by remember(state.date) { mutableStateOf(emptySet<HomeScore>()) }
+    val covered = settings?.hiddenScores.orEmpty() - revealed
+    val openScore: (DayScreen) -> Unit = { screen ->
+        val score = HomeScore.valueOf(screen.name)
+        if (score in covered) revealed = revealed + score else onOpen(screen)
+    }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val collapsed by remember { derivedStateOf { scroll.value > with(density) { 190.dp.toPx() } } }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap, refreshing = refreshing, onSync = onRefresh)
+        TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap, refreshing = refreshing, onSync = onRefresh, onPickDay = { picking = true })
+        if (!state.isToday) BackToToday { onShift(state.date.daysUntil(state.today).toLong()) }
         val pull = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -152,13 +190,15 @@ fun HomeScreen(
                     "CIRCLET", style = wordmark(),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
-                Dials(summary, loading, onOpen)
-                MonitorTiles(state, summary, onOpenMonitor, onOpenStress)
+                Dials(summary, loading, covered, openScore)
+                if (covered.isNotEmpty()) Text("Tap a covered score to see it", style = label(11.sp, Palette.Faint), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                MonitorTiles(state, summary, loading, onOpenMonitor, onOpenStress)
                 if (live != null) LiveWorkoutCard(live, onOpenLive)
                 when (val day = state.day) {
                     is Loadable.Failed -> ErrorState(day.message, onRetry)
                     else -> state.notice?.takeUnless { it is Notice.CatchingUp }?.let { DayNotice(it) { onNotice(it) } }
                 }
+                if (state.isToday) travel()
                 SectionTitle(
                     "My Day",
                     trailing = {
@@ -172,18 +212,23 @@ fun HomeScreen(
                         ) { Icon(Glyph.Plus, Palette.BgBottom, 19.dp) }
                     },
                 )
-                if (summary != null) DailyOutlook(state, summary, onOpen)
+                if (summary != null && covered.isEmpty()) DailyOutlook(state, summary, onOpen, onOpenCoach)
                 ActivitiesCard(
-                    summary, loading, onOpen, onOpenActivity, onOpenAllActivities,
+                    summary, loading, state.isToday, onOpen, onOpenActivity, onOpenAllActivities,
                     onStartWorkout = onStartWorkout.takeIf { state.isToday && live == null },
                 )
-                if (state.isToday) TonightCard(summary, onOpenAlarms)
+                if (state.isToday) TonightCard(summary, onOpenPlanner, onOpenAlarms)
+                moments()
+                if (state.isToday) plan()
                 JournalCard(onOpenJournal, onOpenInsights)
-                SectionTitle("My Dashboard")
-                Dashboard(state, summary, loading, onOpenMetric)
-                StressCard(summary, onOpenStress)
+                SectionTitle(
+                    "My Dashboard",
+                    trailing = { IconButton(Glyph.Settings, "Choose what the dashboard shows", Palette.Dim) { arranging = true } },
+                )
+                Dashboard(state, summary, loading, onOpenMetric, settings)
+                WeekZonesCard(state)
                 HeartCard(state, summary, loading)
-                StrainRecoveryCard(state)
+                if (HomeScore.STRAIN !in covered && HomeScore.RECOVERY !in covered) StrainRecoveryCard(state)
             }
         }
     }
@@ -192,7 +237,7 @@ fun HomeScreen(
         enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 2 },
         exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 2 },
     ) {
-        MiniDials(state.day.valueOrNull, onOpen)
+        MiniDials(state.day.valueOrNull, covered, openScore)
     }
     }
     if (adding) {
@@ -204,6 +249,54 @@ fun HomeScreen(
             SecondaryButton("Add to my journal", glyph = Glyph.Journal) { adding = false; onOpenJournal() }
             Spacer(Modifier.height(10.dp))
             SecondaryButton("Set an alarm", glyph = Glyph.Alarm) { adding = false; onOpenAlarms() }
+            if (state.day.valueOrNull != null) {
+                Spacer(Modifier.height(10.dp))
+                SecondaryButton("Share this day", glyph = Glyph.Share) { adding = false; sharing = true }
+            }
+        }
+    }
+    if (picking) {
+        DaySheet("Go to a day", state.date, state.today, onDismiss = { picking = false }) {
+            onShift(state.date.daysUntil(it).toLong())
+            picking = false
+        }
+    }
+    val shared = state.day.valueOrNull
+    if (sharing && shared != null) ShareDay(shared, state.date.fullDay()) { sharing = false }
+    if (arranging && settings != null) {
+        DashboardSheet(settings.dashboard, onDismiss = { arranging = false }) { onSettings(settings.copy(dashboard = it)) }
+    }
+}
+
+@Composable
+private fun BackToToday(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .pressable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Back to today", style = label(13.sp, Palette.Teal))
+        Icon(Glyph.ChevronRight, Palette.Teal, 12.dp, Modifier.padding(start = 4.dp))
+    }
+}
+
+/** The three scores and what fed them, as a picture. */
+@Composable
+private fun ShareDay(day: DaySummary, name: String, onDismiss: () -> Unit) {
+    ShareSheet("My day", name, "circlet-${day.date}.png", onDismiss) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Figure(day.sleepPerformance.percent.value?.let { "$it%" }, "Sleep", Palette.Sleep)
+            Figure(day.recovery.score.value?.let { "$it%" }, "Recovery", Palette.recovery(day.recovery.score.value))
+            Figure(day.strain.score.value?.decimal(), "Strain", Palette.Strain, alignEnd = true)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Figure(day.sleep.value?.timeAsleep?.hoursMinutes(), "Asleep")
+            Figure(day.heart.hrv.rmssdMs.value?.decimal(0), "HRV")
+            Figure(day.steps.count.value?.grouped(), "Steps", alignEnd = true)
         }
     }
 }
@@ -224,25 +317,25 @@ fun SectionTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
 }
 
 @Composable
-private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) -> Unit) {
+private fun Dials(summary: DaySummary?, loading: Boolean, covered: Set<HomeScore>, onOpen: (DayScreen) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 14.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        val sleep = summary?.sleepPerformance?.percent
+        val sleep = summary?.sleepPerformance?.percent?.takeUnless { HomeScore.SLEEP in covered }
         MetricDial(
             "Sleep", Glyph.Moon, Palette.Sleep, sleep?.value?.toString(), "%", sleep?.value?.div(100f),
             loading, delayMs = 0,
         ) { onOpen(DayScreen.SLEEP) }
-        val recovery = summary?.recovery?.score
+        val recovery = summary?.recovery?.score?.takeUnless { HomeScore.RECOVERY in covered }
         MetricDial(
             "Recovery", Glyph.Pulse, Palette.recovery(recovery?.value), recovery?.value?.toString(), "%", recovery?.value?.div(100f),
             loading, delayMs = 80,
         ) { onOpen(DayScreen.RECOVERY) }
-        val strain = summary?.strain?.score
-        val target = summary?.targetStrain?.score?.value
+        val strain = summary?.strain?.score?.takeUnless { HomeScore.STRAIN in covered }
+        val target = summary?.targetStrain?.score?.value?.takeUnless { HomeScore.STRAIN in covered }
         MetricDial(
             "Strain", Glyph.Bolt, Palette.Strain, strain?.value?.decimal(), "", strain?.value?.div(21.0)?.toFloat(),
             loading,
@@ -255,7 +348,7 @@ private fun Dials(summary: DaySummary?, loading: Boolean, onOpen: (DayScreen) ->
 
 /** WHOOP's scrolled header: the three scores as small rings with their names, in place of the top bar. */
 @Composable
-private fun MiniDials(summary: DaySummary?, onOpen: (DayScreen) -> Unit) {
+private fun MiniDials(summary: DaySummary?, covered: Set<HomeScore>, onOpen: (DayScreen) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -265,9 +358,9 @@ private fun MiniDials(summary: DaySummary?, onOpen: (DayScreen) -> Unit) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val sleep = summary?.sleepPerformance?.percent?.value
-        val recovery = summary?.recovery?.score?.value
-        val strain = summary?.strain?.score?.value
+        val sleep = summary?.sleepPerformance?.percent?.value.takeUnless { HomeScore.SLEEP in covered }
+        val recovery = summary?.recovery?.score?.value.takeUnless { HomeScore.RECOVERY in covered }
+        val strain = summary?.strain?.score?.value.takeUnless { HomeScore.STRAIN in covered }
         MiniDial("Sleep", Palette.Sleep, sleep?.div(100f)) { onOpen(DayScreen.SLEEP) }
         MiniDial("Recovery", Palette.recovery(recovery), recovery?.div(100f)) { onOpen(DayScreen.RECOVERY) }
         MiniDial("Strain", Palette.Strain, strain?.div(21.0)?.toFloat()) { onOpen(DayScreen.STRAIN) }
@@ -299,7 +392,7 @@ private fun MiniDial(title: String, color: Color, fraction: Float?, onClick: () 
 
 /** The two small cards under the dials: whether last night's vitals sat in range, and the latest stress reading. */
 @Composable
-private fun MonitorTiles(state: DayUiState, summary: DaySummary?, onOpenMonitor: () -> Unit, onOpenStress: () -> Unit) {
+private fun MonitorTiles(state: DayUiState, summary: DaySummary?, loading: Boolean, onOpenMonitor: () -> Unit, onOpenStress: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val vitals = summary?.let(::vitals)
         val measured = vitals?.count { it.value != null } ?: 0
@@ -309,12 +402,13 @@ private fun MonitorTiles(state: DayUiState, summary: DaySummary?, onOpenMonitor:
             badge = { Icon(if (measured > 0 && inRange == measured) Glyph.Check else Glyph.Info, Palette.Teal, 13.dp) },
             badgeTint = Palette.Teal,
             headline = when {
+                loading -> "Loading"
                 measured == 0 -> "No data"
                 inRange == measured -> "Within range"
                 else -> "Outside range"
             },
             headlineColor = if (measured > 0 && inRange < measured) Palette.Warn else if (measured == 0) Palette.Faint else Palette.Teal,
-            detail = if (measured == 0) "Wear it overnight" else "$inRange/$measured Metrics",
+            detail = if (loading) "" else if (measured == 0) "Wear it overnight" else "$inRange of $measured metrics",
         )
         val stress = summary?.stress?.timeline?.lastOrNull()
         val color = stress?.let { Palette.stress(it.score) } ?: Palette.Faint
@@ -323,9 +417,9 @@ private fun MonitorTiles(state: DayUiState, summary: DaySummary?, onOpenMonitor:
             "Stress monitor", Modifier.weight(1f), onOpenStress,
             badge = { Text(stress?.score?.let(::stressOnThree) ?: "–", style = number(10.sp, color)) },
             badgeTint = color,
-            headline = stress?.let { stressWord(it.score) } ?: "No data",
+            headline = stress?.let { stressWord(it.score) } ?: if (loading) "Loading" else "No data",
             headlineColor = color,
-            detail = stress?.let { format.time(it.at) } ?: if (state.isToday) "Updates as you wear it" else "Nothing recorded",
+            detail = stress?.let { format.time(it.at) } ?: if (loading) "" else if (state.isToday) "Updates as you wear it" else "Nothing recorded",
         )
     }
 }
@@ -350,7 +444,7 @@ private fun MonitorTile(
     Column(
         modifier
             .clip(Shapes.card)
-            .background(Brush.verticalGradient(listOf(Color(0xFF303539), Color(0xFF2B3034))))
+            .background(Palette.CardFill)
             .border(1.dp, Palette.CardRim, Shapes.card)
             .pressable(pressedScale = 0.965f, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 18.dp),
@@ -377,9 +471,23 @@ private fun MonitorTile(
     }
 }
 
+/** The one thing worth knowing before opening the outlook: what the recovery asks of the day. */
+internal fun outlookLine(day: DaySummary): String? {
+    val score = day.recovery.score.value ?: return null
+    val target = day.targetStrain.score.value
+    val strain = day.strain.score.value ?: 0.0
+    return when {
+        target == null -> "Recovery is $score%."
+        strain >= target -> "Recovery is $score%. You have reached today's strain target of ${target.decimal()}."
+        score >= 67 -> "Recovery is $score%. A good day to push: aim for ${target.decimal()} strain."
+        score >= 34 -> "Recovery is $score%. Keep it moderate: aim for ${target.decimal()} strain."
+        else -> "Recovery is $score%. Take it easy and stay near ${target.decimal()} strain."
+    }
+}
+
 /** The gradient pill under My Day. It opens to say what today's numbers mean together. */
 @Composable
-private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScreen) -> Unit) {
+private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScreen) -> Unit, onOpenCoach: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (open) 90f else 0f,
@@ -390,7 +498,7 @@ private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScr
         Modifier
             .fillMaxWidth()
             .clip(RoundedOutlook)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF887D6F), Color(0xFF6B6F6E), Color(0xFF4A5B68))))
+            .background(Palette.Outlook)
             .border(1.dp, Palette.CardRim, RoundedOutlook),
     ) {
         Row(
@@ -403,7 +511,10 @@ private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScr
         ) {
             Icon(Glyph.Sun, Palette.White, 21.dp)
             Spacer(Modifier.width(12.dp))
-            Text("Your Daily Outlook", style = title(14.5.sp), modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Text(if (state.isToday) "Your daily outlook" else "Outlook for the day", style = title(14.5.sp))
+                (if (state.isToday) outlookLine(summary) else summary.recovery.score.value?.let { "Recovery was $it%" + summary.strain.score.value?.let { strain -> ", strain ${strain.decimal()}." }.orEmpty() })?.let { Text(it, style = label(12.5.sp, Palette.White), modifier = Modifier.padding(top = 3.dp)) }
+            }
             Icon(Glyph.ChevronRight, Palette.White, 14.dp, Modifier.rotate(chevronRotation))
         }
         AnimatedVisibility(
@@ -416,7 +527,10 @@ private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScr
                     .fillMaxWidth()
                     .background(Palette.Card)
                     .padding(horizontal = 4.dp),
-            ) { HomeScoreContext(state, summary, onOpen) }
+            ) {
+                HomeScoreContext(state, summary, onOpen)
+                if (state.isToday) ListRow("Ask about your data", Glyph.Bulb, "Why your recovery moved, how hard to train, and more", onClick = onOpenCoach)
+            }
         }
     }
 }
@@ -479,6 +593,7 @@ fun DayNotice(notice: Notice, onAction: () -> Unit) {
 private fun ActivitiesCard(
     summary: DaySummary?,
     loading: Boolean,
+    isToday: Boolean,
     onOpen: (DayScreen) -> Unit,
     onOpenActivity: (String) -> Unit,
     onOpenAllActivities: () -> Unit,
@@ -486,7 +601,7 @@ private fun ActivitiesCard(
 ) {
     val format = LocalTimeFormat.current
     Card(
-        "Today's activities",
+        if (isToday) "Today's activities" else "Activities",
         trailing = {
             Box(
                 Modifier
@@ -529,9 +644,9 @@ private fun ActivitiesCard(
 
 /** Tonight's recommended bedtime and sleep need, with the way into the alarm. */
 @Composable
-private fun TonightCard(summary: DaySummary?, onOpenAlarms: () -> Unit) {
+private fun TonightCard(summary: DaySummary?, onOpenPlanner: () -> Unit, onOpenAlarms: () -> Unit) {
     val need = summary?.sleepNeed ?: return
-    Card("Tonight's sleep", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenAlarms) {
+    Card("Tonight's sleep", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenPlanner) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TonightFigure(Glyph.Sunset, need.recommendedBedtime?.let { LocalTimeFormat.current.time(it) }, "Recommended\nbedtime", Modifier.weight(1f))
             Box(
@@ -543,7 +658,10 @@ private fun TonightCard(summary: DaySummary?, onOpenAlarms: () -> Unit) {
             TonightFigure(Glyph.Moon, need.duration.value?.hoursMinutes(), "Sleep\nneeded", Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
-        SecondaryButton("Edit alarm", glyph = Glyph.Edit) { onOpenAlarms() }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton("Plan", glyph = Glyph.Moon, modifier = Modifier.weight(1f)) { onOpenPlanner() }
+            SecondaryButton("Alarms", glyph = Glyph.Alarm, modifier = Modifier.weight(1f)) { onOpenAlarms() }
+        }
     }
 }
 
@@ -562,7 +680,7 @@ private fun TonightFigure(glyph: Glyph, value: String?, caption: String, modifie
 @Composable
 private fun JournalCard(onOpenJournal: () -> Unit, onOpenInsights: () -> Unit) {
     Card("My journal", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenJournal) {
-        Text("Log yesterday's behaviours and see which ones move your recovery.", style = body(13.sp))
+        Text("Log what shaped your day and see which habits move your recovery.", style = body(13.sp))
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondaryButton("Journal", glyph = Glyph.Journal, modifier = Modifier.weight(1f)) { onOpenJournal() }
@@ -571,25 +689,10 @@ private fun JournalCard(onOpenJournal: () -> Unit, onOpenInsights: () -> Unit) {
     }
 }
 
-@Composable
-private fun StressCard(summary: DaySummary?, onOpenStress: () -> Unit) {
-    val timeline = summary?.stress?.timeline.orEmpty()
-    val last = timeline.lastOrNull()
-    Card("Stress monitor", trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }, onClick = onOpenStress) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                last?.let { "Last updated ${LocalTimeFormat.current.time(it.at)}" } ?: "No stress readings yet",
-                style = label(11.5.sp), modifier = Modifier.weight(1f),
-            )
-            if (last != null) {
-                Text(stressWord(last.score).uppercase(), style = caps(11.sp, Palette.stress(last.score)))
-                Spacer(Modifier.width(8.dp))
-                Text(last.score.toInt().toString(), style = number(15.sp))
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        StressLine(timeline)
-    }
+/** The synced day with live minutes filling its gaps. The newest live minute is still being measured, so it waits. */
+internal fun withLiveMinutes(synced: List<Int?>, live: Map<Int, Int>): List<Int?> {
+    val measuring = live.keys.maxOrNull() ?: return synced
+    return List(maxOf(synced.size, 1440)) { minute -> synced.getOrNull(minute) ?: live[minute].takeIf { minute != measuring } }
 }
 
 @Composable
@@ -597,15 +700,36 @@ private fun HeartCard(state: DayUiState, summary: DaySummary?, loading: Boolean)
     val strap = state.strap
     val connected = strap.link == LinkState.CONNECTED
     val live = strap.liveHeartRateBpm?.takeIf { it > 0 }
-    val shown = if (state.isToday) live else summary?.heart?.averageBpm?.value
+    val format = LocalTimeFormat.current
+    // Live readings since the last sync, by minute of the day, so the line reaches now before the history lands.
+    val liveMinutes = remember(state.date) { mutableStateMapOf<Int, Int>() }
+    LaunchedEffect(live, state.isToday) {
+        if (live == null || !state.isToday) return@LaunchedEffect
+        val clock = kotlin.time.Clock.System.now().toLocalDateTime(format.zone)
+        liveMinutes[clock.hour * 60 + clock.minute] = live
+    }
+    val synced = summary?.heartRateByMinute.orEmpty()
+    // Read again only when a minute starts, not on every beat, so the chart is not redrawn each second.
+    val minutes = remember(synced, liveMinutes.size) { withLiveMinutes(synced, liveMinutes) }
+    val lastSynced = synced.indexOfLast { it != null }.takeIf { it >= 0 }
+    val shown = if (state.isToday) live ?: lastSynced?.let { synced[it] } else summary?.heart?.averageBpm?.value
     Card(
         if (state.isToday) "Heart rate" else "Average heart rate",
         trailing = {
             if (state.isToday) {
-                LiveDot(if (connected) Palette.Teal else Palette.Faint, connected && live != null)
+                // LIVE only while a reading is actually arriving; the strap holds the stream during a sync.
+                val streaming = connected && live != null
+                val status = when {
+                    streaming -> "LIVE"
+                    !connected -> "OFFLINE"
+                    strap.onWrist == false -> "OFF WRIST"
+                    strap.sync.draining -> "SYNCING"
+                    else -> "CONNECTING"
+                }
+                LiveDot(if (streaming) Palette.Teal else Palette.Faint, streaming)
                 Text(
-                    if (connected) "LIVE" else "OFFLINE",
-                    style = caps(10.sp, if (connected) Palette.Teal else Palette.Faint),
+                    status,
+                    style = caps(10.sp, if (streaming) Palette.Teal else Palette.Faint),
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
@@ -614,18 +738,28 @@ private fun HeartCard(state: DayUiState, summary: DaySummary?, loading: Boolean)
         Row(verticalAlignment = Alignment.Bottom) {
             when {
                 loading -> Skeleton(Modifier.size(width = 56.dp, height = 24.dp))
-                shown != null -> Text(shown.toString(), style = number(34.sp))
+                shown != null -> Text(shown.toString(), style = number(34.sp, if (state.isToday && live == null) Palette.Dim else Palette.White))
                 else -> AbsentDash(Modifier.padding(vertical = 14.dp))
             }
             Text(" BPM", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp))
+            if (state.isToday && live == null && lastSynced != null) {
+                Text(
+                    "  last synced ${minuteLabel(lastSynced, format.twentyFourHour)}",
+                    style = label(11.sp, Palette.Faint),
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
-        HeartRateChart(
-            summary?.heartRateByMinute.orEmpty(),
-            Palette.Strain,
-            if (state.isToday) "Your day's heart rate draws here as the strap syncs" else "No heart rate was recorded on this day",
-            loading = loading,
-        )
+        key(state.date) {
+            HeartRateChart(
+                minutes,
+                Palette.Strain,
+                if (state.isToday) "Your day's heart rate draws here as the strap syncs" else "No heart rate was recorded on this day",
+                loading = loading,
+                spans = summary?.spans(LocalTimeFormat.current.zone).orEmpty(),
+            )
+        }
     }
 }
 

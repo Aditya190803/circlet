@@ -1,5 +1,13 @@
 package app.circlet.ui.day
 
+import app.circlet.core.Activity
+import app.circlet.core.Steps
+import app.circlet.core.Strain
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.plus
+import androidx.compose.runtime.getValue
+import app.circlet.core.Recovery
+import app.circlet.ui.design.format
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -28,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.datetime.daysUntil
 import app.circlet.core.AbsentReason
 import app.circlet.core.DaySummary
 import app.circlet.core.MetricKind
@@ -93,14 +102,15 @@ private fun DetailFrame(
     state: DayUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onShift: (Long) -> Unit,
     loadingCaption: String,
     action: (@Composable (DaySummary) -> Unit)? = null,
     content: @Composable ColumnScope.(DaySummary) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().swipeDays(state.isToday, onShift)) {
         val ready = (state.day as? Loadable.Ready)?.value
-        DetailHeader(
-            dateTitle(state.date, state.today), null, onBack,
+        DayHeader(
+            title, state.date, state.today, onBack, onShift,
             action = if (ready != null && action != null) ({ action(ready) }) else null,
         )
         ScreenColumn {
@@ -140,10 +150,10 @@ private fun <T : Any> DayUiState.typical(pick: (DaySummary) -> T?, format: (Doub
 }
 
 @Composable
-fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
+fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onShift: (Long) -> Unit = {}, onOpenPlanner: () -> Unit = {}) {
     val editor = remember(state.date) { SleepEditor() }
     DetailFrame(
-        "Sleep", state, onBack, onRetry, "Sleep performance",
+        "Sleep", state, onBack, onRetry, onShift, "Sleep performance",
         action = { day ->
             if (day.sleep.value != null) IconButton(Glyph.Edit, "Edit sleep", Palette.Dim) { editor.editing = true }
         },
@@ -169,7 +179,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             Contributor(Glyph.Clock, "Sleep efficiency", sleep?.efficiency?.value?.let { "$it%" }, level(sleep?.efficiency?.value?.toDouble(), 90.0, 80.0), last = true)
             LevelLegend()
         }
-        SectionTitle("Last Night's Sleep")
+        SectionTitle(if (state.isToday) "Last night's sleep" else "The night before ${dateTitle(state.date, state.today)}")
         Text(
             if (state.isToday) "Today vs. prior 30 days" else "${dateTitle(state.date, state.today)} vs. prior 30 days",
             style = label(11.5.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp),
@@ -185,6 +195,8 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 RestoreSleepButton(state.date)
             }
         }
+        SleepTimingCard(state, day)
+        SleepStressCard(state, day)
         Card("Sleep duration and target") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Figure(
@@ -202,6 +214,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
             }
         }
         SleepTargetCard(day.sleepNeed, state.isToday)
+        if (state.isToday) SecondaryButton("Plan tonight", glyph = Glyph.Moon, onClick = onOpenPlanner)
         if (sleep != null) {
             Card("Sleep statistics") {
                 Row(Modifier.fillMaxWidth()) {
@@ -240,6 +253,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 week.map { it.sleepPerformance.percent.value?.toFloat() }, week.dayLabels(), 100f,
                 week.map { Palette.Sleep }, week.map { it.sleepPerformance.percent.value?.let { v -> "$v%" } ?: "" },
                 dates = week.map { it.date },
+                onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
         }
         Card("Hours of sleep") {
@@ -248,6 +262,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 week.map { it.sleep.value?.timeAsleep?.inWholeMinutes?.toFloat() }, week.dayLabels(), 600f,
                 week.map { Palette.Sleep }, week.map { it.sleep.value?.timeAsleep?.hoursMinutes() ?: "" },
                 dates = week.map { it.date },
+                onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
         }
         SleepEditSheets(editor, day, state.date, state.earlier.lastOrNull { it.date == state.date.minus(1, DateTimeUnit.DAY) })
@@ -275,8 +290,8 @@ private fun NightCard(sleep: SleepSession) {
 }
 
 @Composable
-fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
-    DetailFrame("Recovery", state, onBack, onRetry, "Recovery") { day ->
+fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onShift: (Long) -> Unit = {}) {
+    DetailFrame("Recovery", state, onBack, onRetry, onShift, "Recovery") { day ->
         val recovery = day.recovery
         val score = recovery.score.value
         val calibrating = state.recoveryCalibrating
@@ -356,6 +371,7 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 week.map { it.recovery.score.value?.toFloat() }, week.dayLabels(), 100f,
                 week.map { Palette.recovery(it.recovery.score.value) }, week.map { it.recovery.score.value?.let { v -> "$v%" } ?: "" },
                 dates = week.map { it.date },
+                onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
         }
         Card("Heart rate variability") {
@@ -365,6 +381,7 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit) {
                 (week.mapNotNull { it.heart.hrv.rmssdMs.value }.maxOrNull() ?: 100.0).toFloat() * 1.15f,
                 week.map { Palette.Neutral }, week.map { it.heart.hrv.rmssdMs.value?.decimal(0) ?: "" },
                 dates = week.map { it.date },
+                onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
         }
     }
@@ -484,9 +501,11 @@ fun StrainScreen(
     state: DayUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onShift: (Long) -> Unit = {},
     onOpenActivity: (String) -> Unit = {},
+    throughDay: @Composable () -> Unit = {},
 ) {
-    DetailFrame("Strain", state, onBack, onRetry, "Day strain") { day ->
+    DetailFrame("Strain", state, onBack, onRetry, onShift, "Day strain") { day ->
         val format = LocalTimeFormat.current
         val strain = day.strain.score.value
         val target = day.targetStrain.score
@@ -515,6 +534,7 @@ fun StrainScreen(
             WellMetric(Glyph.Flame, "Calories", day.calories.value?.toDouble(), base { it.calories.value?.toDouble() }, null, last = true) { it.toInt().grouped() }
             TrendLegend(if (state.isToday) "Today" else dateTitle(state.date, state.today))
         }
+        throughDay()
         Card(if (state.isToday) "Today's target" else "Target") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Figure(strain?.decimal(), "Day strain", absent = day.strain.score.absentReason, modifier = Modifier.weight(1f))
@@ -574,6 +594,7 @@ fun StrainScreen(
                 week.map { it.strain.score.value?.toFloat() }, week.dayLabels(), 21f,
                 week.map { Palette.Strain }, week.map { it.strain.score.value?.decimal() ?: "" },
                 dates = week.map { it.date },
+                onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
         }
         Card("Steps") {
@@ -583,6 +604,7 @@ fun StrainScreen(
                 (week.mapNotNull { it.steps.count.value }.maxOrNull() ?: 10_000).toFloat() * 1.15f,
                 week.map { Palette.Strain }, week.map { it.steps.count.value?.grouped() ?: "" },
                 dates = week.map { it.date },
+                onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
         }
     }
@@ -648,7 +670,7 @@ private fun Contributor(glyph: Glyph, name: String, value: String?, level: Level
 
 private fun Level.color() = when (this) {
     Level.POOR -> Palette.Warn
-    Level.SUFFICIENT -> Color(0xFFA6A6A6)
+    Level.SUFFICIENT -> Palette.Faint
     Level.OPTIMAL -> Palette.Teal
 }
 
@@ -659,7 +681,7 @@ private fun LevelLegend() {
             .fillMaxWidth()
             .padding(top = 8.dp)
             .clip(Shapes.chip)
-            .background(Color(0xFF090B0D))
+            .background(Palette.Sunken)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -704,7 +726,7 @@ private fun TrendLegend(day: String) {
             .fillMaxWidth()
             .padding(top = 6.dp)
             .clip(Shapes.chip)
-            .background(Color(0xFF090B0D))
+            .background(Palette.Sunken)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -773,6 +773,7 @@ object AdvancedSleepStager {
                     accel.subList(i, j),
                     rrMs = rrMs,
                     rrTsMs = rrTsMs,
+                    startOffsetSec = i,
                 )
                 val nEpoch = result.base.stages.size
                 for (e in 0 until nEpoch) {

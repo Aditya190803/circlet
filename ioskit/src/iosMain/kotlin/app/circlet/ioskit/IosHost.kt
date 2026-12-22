@@ -35,6 +35,8 @@ internal object IosHost : CircletHost {
 
     override val routeRecording: RouteRecording? = null
 
+    override val reminders: Boolean = false
+
     override val gallery: (@Composable (onBack: () -> Unit) -> Unit)? = null
 
     @Composable

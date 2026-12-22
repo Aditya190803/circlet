@@ -12,6 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import app.circlet.ui.design.Sheet
+import app.circlet.ui.design.Divider
+import app.circlet.ui.design.Glyph
+import app.circlet.ui.design.ToggleRow
+import app.circlet.ui.design.MenuGroup
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,20 +36,15 @@ import app.circlet.core.HealthKind
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
-import app.circlet.ui.design.Card
 import app.circlet.ui.design.ListRow
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.PrimaryButton
 import app.circlet.ui.design.QuietButton
-import app.circlet.ui.design.SecondaryButton
 import app.circlet.ui.design.Segmented
-import app.circlet.ui.design.Space
 import app.circlet.ui.design.TimeFormat
-import app.circlet.ui.design.Toggle
 import app.circlet.ui.design.body
 import app.circlet.ui.design.dateTitle
-import app.circlet.ui.design.label
 import app.circlet.ui.state.containerViewModel
 import java.io.IOException
 import kotlin.time.Clock
@@ -74,6 +76,12 @@ fun DataScreen(onBack: () -> Unit) {
     // The platform sheet lists each kind of value; whatever is allowed there is what gets written.
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
         vm.setHealthConnect(true)
+    }
+
+    val readsHealth by vm.readsHealthConnect.collectAsState(false)
+    val askRead = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        if (HEALTH_READ_PERMISSIONS.any { it in granted }) vm.setReadHealthConnect(true)
+        else messenger.show("Health Connect did not allow reading.")
     }
 
     val countSteps by vm.countPhoneSteps.collectAsState(false)
@@ -110,138 +118,90 @@ fun DataScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        DetailHeader("Data", onBack = onBack)
+        DetailHeader("Backup and data", onBack = onBack)
         ScreenColumn {
             if (cloudState.supported) CloudAccountPanel(vm.cloud)
-            Card("Steps") {
-                Text(
-                    "Steps come from this phone's step counter, only while the phone is with you. " +
-                        "Without it the step count stays empty.",
-                    style = body(14.sp, Palette.Dim),
-                )
-                Spacer(Modifier.height(Space.sm))
-                Toggle(
-                    checked = countSteps,
-                    description = "Count steps with this phone",
-                ) { on -> if (on) askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION) else vm.setCountPhoneSteps(false) }
-            }
-
-            Card("Health Connect") {
-                Text(
-                    when {
-                        !health.available -> "Health Connect is not installed on this phone."
-                        health.enabled -> "Circlet writes measured values to Health Connect."
-                        else -> "Off. Circlet does not write to Health Connect."
-                    },
-                    style = body(14.sp, Palette.Dim),
-                )
-                Spacer(Modifier.height(Space.sm))
-                Toggle(
-                    checked = health.enabled,
-                    description = "Write measured values to Health Connect",
-                    enabled = health.available,
-                ) { on -> if (on) askHealth.launch(HEALTH_WRITE_PERMISSIONS) else vm.setHealthConnect(false) }
-                Spacer(Modifier.height(Space.sm))
-                Text("Written", style = label(12.sp, Palette.Dim))
-                Text(
-                    if (health.granted.isEmpty()) {
-                        "Nothing yet"
-                    } else {
-                        health.granted.sortedBy { it.ordinal }.joinToString(", ") { it.words() }
-                    },
-                    style = label(13.sp, Palette.White),
-                )
-                Spacer(Modifier.height(Space.sm))
-                Text(
-                    "Only measured values are exported, never scores.",
-                    style = body(12.sp, Palette.Faint),
-                )
-            }
-
-            Card("Export") {
-                Text(
-                    "Makes one file with everything in Circlet. The file is made on this phone and " +
-                        "leaves it only when you save a copy.",
-                    style = body(14.sp, Palette.Dim),
-                )
-                Spacer(Modifier.height(Space.sm))
-                val made = export
-                if (made != null) {
-                    ListRow(
-                        title = made.displayName,
-                        subtitle = "${"%,d".format(maxOf(1L, made.byteCount / 1024))} KB",
-                    )
-                    Spacer(Modifier.height(Space.sm))
-                    SecondaryButton("Save a copy") { saveCopy.launch(made.displayName) }
-                    Spacer(Modifier.height(Space.sm))
+            MenuGroup("Steps and other apps") {
+                ToggleRow("Count steps", countSteps, "With this phone's step counter, while it is on you") { on ->
+                    if (on) askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION) else vm.setCountPhoneSteps(false)
                 }
-                SecondaryButton("Create export", enabled = !exporting) { vm.export() }
-                Spacer(Modifier.height(Space.sm))
-                Text(
-                    "Days, workouts and the last 30 days of heart rate as spreadsheet files in one zip.",
-                    style = body(14.sp, Palette.Dim),
-                )
-                Spacer(Modifier.height(Space.sm))
-                SecondaryButton("Export CSV") { saveCsv.launch("circlet-csv.zip") }
-            }
-
-            Card("Backup") {
-                Toggle(
-                    checked = backup.enabled,
-                    description = "Scheduled backup to a folder",
-                ) { vm.setBackupEnabled(it) }
-                Spacer(Modifier.height(Space.sm))
-                ListRow(
-                    title = "Folder",
-                    value = if (backup.folderUri == null) "Not chosen" else "Chosen",
-                    onClick = { pickFolder.launch(null) },
-                )
-                Spacer(Modifier.height(Space.sm))
-                Text("How often", style = label(12.sp, Palette.Dim))
-                Spacer(Modifier.height(Space.sm))
-                Segmented(
-                    options = BACKUP_INTERVAL_LABELS,
-                    selected = BACKUP_INTERVALS.indexOf(backup.interval),
-                    onSelect = { vm.setBackupInterval(BACKUP_INTERVALS[it]) },
-                )
-                Spacer(Modifier.height(Space.sm))
-                ListRow(
-                    title = "Last backup",
-                    value = lastBackupText(backup.lastBackup, timeFormat),
-                )
-            }
-
-            Card("Restore") {
-                val pending = pendingRestore
-                if (pending == null) {
-                    Text(
-                        "Restore a file made by Circlet's export or backup.",
-                        style = body(14.sp, Palette.Dim),
-                    )
-                    Spacer(Modifier.height(Space.sm))
-                    SecondaryButton("Choose a file") { pickRestore.launch(arrayOf("*/*")) }
-                } else {
-                    Text(
-                        "Restoring replaces your current history with the data in this file. " +
-                            "The replacement will also sync to your Firebase account.",
-                        style = body(14.sp, Palette.Dim),
-                    )
-                    Spacer(Modifier.height(Space.sm))
-                    PrimaryButton("Replace data on this phone", danger = true) {
-                        vm.restore(pending)
-                        pendingRestore = null
+                Divider()
+                if (health.available) {
+                    ToggleRow("Read Health Connect", readsHealth && health.canRead, "Steps, weight and workouts from your other apps, never counted twice") { on ->
+                        if (on) askRead.launch(HEALTH_READ_PERMISSIONS) else vm.setReadHealthConnect(false)
                     }
-                    Spacer(Modifier.height(Space.xs))
-                    QuietButton("Cancel") { pendingRestore = null }
+                    Divider()
+                    val written = health.granted.sortedBy { it.ordinal }.joinToString(", ") { it.words() }
+                    ToggleRow(
+                        "Write Health Connect", health.enabled,
+                        if (health.enabled && written.isNotEmpty()) "Sharing $written" else "Shares measured values with your other apps, never scores",
+                    ) { on -> if (on) askHealth.launch(HEALTH_WRITE_PERMISSIONS) else vm.setHealthConnect(false) }
+                } else {
+                    ListRow("Health Connect", value = "Not on this phone")
                 }
             }
 
-            Card("Privacy") {
-                Text(
-                    "Your history is kept on this phone. When you connect Firebase, a compressed copy is backed up over HTTPS to your personal account. Export files are created only when you ask for them.",
-                    style = body(13.sp, Palette.Faint),
-                )
+            MenuGroup("Backup to a folder") {
+                ToggleRow("Scheduled backup", backup.enabled, "Saves a full copy to a folder you choose") { vm.setBackupEnabled(it) }
+                if (backup.enabled) {
+                    Divider()
+                    ListRow(
+                        "Folder", value = if (backup.folderUri == null) "Choose one" else "Chosen",
+                        valueColor = if (backup.folderUri == null) Palette.Warn else Palette.Dim,
+                        onClick = { pickFolder.launch(null) },
+                    )
+                    Divider()
+                    Spacer(Modifier.height(12.dp))
+                    Segmented(
+                        options = BACKUP_INTERVAL_LABELS,
+                        selected = BACKUP_INTERVALS.indexOf(backup.interval),
+                        onSelect = { vm.setBackupInterval(BACKUP_INTERVALS[it]) },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Divider()
+                    ListRow("Last backup", value = lastBackupText(backup.lastBackup, timeFormat))
+                }
             }
+
+            MenuGroup("Files") {
+                val made = export
+                if (made == null) {
+                    ListRow(
+                        if (exporting) "Preparing the copy" else "Full copy", Glyph.Export, "Everything in Circlet, in one file you can restore",
+                        enabled = !exporting, onClick = { vm.export() },
+                    )
+                } else {
+                    ListRow(
+                        "Save the full copy", Glyph.Export, "Ready · ${"%,d".format(maxOf(1L, made.byteCount / 1024))} KB",
+                        onClick = { saveCopy.launch(made.displayName) },
+                    )
+                }
+                Divider()
+                ListRow("Spreadsheet", Glyph.Document, "Days, workouts and 30 days of heart rate as CSV", onClick = { saveCsv.launch("circlet-csv.zip") })
+                Divider()
+                ListRow("Restore from a file", Glyph.Import, "Replaces the history on this phone", onClick = { pickRestore.launch(arrayOf("*/*")) })
+            }
+            Text(
+                "Your history lives on this phone. It leaves only through a backup you turn on or a file you save.",
+                style = body(13.sp, Palette.Faint),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+        }
+    }
+
+    pendingRestore?.let { file ->
+        Sheet("Replace your history?", onDismiss = { pendingRestore = null }) {
+            Text(
+                "Everything in Circlet on this phone is replaced with the data in this file" +
+                    (if (cloudState.signedIn) ", and your cloud backup follows it." else ".") + " This cannot be undone.",
+                style = body(14.sp),
+            )
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton("Replace data on this phone", danger = true) {
+                vm.restore(file)
+                pendingRestore = null
+            }
+            QuietButton("Keep what I have") { pendingRestore = null }
         }
     }
 }
@@ -257,7 +217,15 @@ private val HEALTH_WRITE_PERMISSIONS = setOf(
     "android.permission.health.WRITE_STEPS",
 )
 
-private fun HealthKind.words(): String = name.replace('_', ' ')
+/** What Circlet can bring in. Reading in the background keeps steps current while the app is closed. */
+private val HEALTH_READ_PERMISSIONS = setOf(
+    "android.permission.health.READ_STEPS",
+    "android.permission.health.READ_WEIGHT",
+    "android.permission.health.READ_EXERCISE",
+    "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
+)
+
+private fun HealthKind.words(): String = name.replace('_', ' ').lowercase()
 
 private fun lastBackupText(instant: Instant?, format: TimeFormat): String {
     if (instant == null) return "Never"

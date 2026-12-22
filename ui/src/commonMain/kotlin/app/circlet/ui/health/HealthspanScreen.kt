@@ -2,7 +2,6 @@ package app.circlet.ui.health
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -117,7 +116,7 @@ private fun CalibratingNote(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(Shapes.chip)
-            .background(Color(0xFF243A4A))
+            .background(Palette.Note)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -170,7 +169,7 @@ private fun PaceGauge(pace: Double, modifier: Modifier = Modifier) {
                 val x = size.width * i / ticks
                 val near = abs(x - marker) < size.width / ticks * 2.5f
                 drawLine(
-                    if (near) Palette.White else Color(0x66FFFFFF), Offset(x, 0f), Offset(x, bar),
+                    if (near) Palette.White else Palette.Mark, Offset(x, 0f), Offset(x, bar),
                     if (near) 2.dp.toPx() else 1.dp.toPx(),
                 )
             }
@@ -336,7 +335,7 @@ private fun FactorBar(contributor: HealthspanContributor, modifier: Modifier = M
             drawLine(color, Offset(x, y), Offset(x + width, y), 4.dp.toPx(), StrokeCap.Round)
         }
         six?.let { pointer(it * size.width, y - 4.dp.toPx(), 7.dp.toPx(), down = true, color = Palette.White) }
-        thirty?.let { pointer(it * size.width, y + 1.dp.toPx(), 4.dp.toPx(), down = false, color = Color(0xFFB0B4B6)) }
+        thirty?.let { pointer(it * size.width, y + 1.dp.toPx(), 4.dp.toPx(), down = false, color = Palette.Dim) }
     }
 }
 
@@ -344,7 +343,7 @@ private fun segmentColor(at: Float, target: Float, lowerIsBetter: Boolean): Colo
     val better = if (lowerIsBetter) at < target else at > target
     val edge = if (better) (if (lowerIsBetter) target else 1f - target) else (if (lowerIsBetter) 1f - target else target)
     val depth = if (edge <= 0f) 1f else (abs(at - target) / edge).coerceIn(0f, 1f)
-    val muted = Color(0xFF4A4F52)
+    val muted = Palette.Muted
     return lerp(muted, if (better) Palette.Teal else Palette.Warn, 0.35f + 0.65f * depth)
 }
 
@@ -425,7 +424,7 @@ private fun WeeklyChart(
         fun x(i: Int) = left + 6.dp.toPx() + (size.width - left - 12.dp.toPx()) * i / (dates.size - 1).coerceAtLeast(1)
         for (k in 0..steps) {
             val value = low + (high - low) * k / steps
-            drawLine(Color(0x1AFFFFFF), Offset(left, y(value)), Offset(size.width, y(value)), 1f)
+            drawLine(Palette.Veil, Offset(left, y(value)), Offset(size.width, y(value)), 1f)
             drawText(measurer, format(value), Offset(0f, y(value) - 7.dp.toPx()), axis)
         }
         dates.forEachIndexed { i, date ->

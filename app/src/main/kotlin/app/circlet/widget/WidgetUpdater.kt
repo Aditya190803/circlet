@@ -1,5 +1,9 @@
 package app.circlet.widget
 
+import app.circlet.ui.design.grouped
+import app.circlet.ui.OpenRequest
+import app.circlet.remind.Reminders
+import app.circlet.core.MetricKind
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -41,6 +45,9 @@ object WidgetUpdater {
     private var today: TodayReading? = null
 
     @Volatile
+    private var steps: StepsReading? = null
+
+    @Volatile
     private var battery: BatteryReading? = null
 
     fun start(context: Context) {
@@ -70,13 +77,20 @@ object WidgetUpdater {
             }
         }.distinctUntilChanged()
         @OptIn(ExperimentalCoroutinesApi::class)
-        val reading = date.flatMapLatest { container.metrics.observeDay(it) }.map(TodayReading::of)
+        val reading = combine(date.flatMapLatest { container.metrics.observeDay(it) }, container.settings.settings) { day, settings -> TodayReading.of(day, settings.hiddenScores) }
         val strap = container.strap.state.map(BatteryReading::of)
-        combine(reading, strap) { day, power -> day to power }
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val walked = date.flatMapLatest { today ->
+            combine(
+                container.metrics.observeDay(today), container.metrics.observeHalfHours(today, MetricKind.STEPS), container.settings.settings,
+            ) { day, slots, settings -> StepsReading(day.steps.count.value, settings.stepGoal, slots) }
+        }
+        combine(reading, strap, walked) { day, power, stepped -> Triple(day, power, stepped) }
             .distinctUntilChanged()
             .conflate()
-            .collect { (day, power) ->
+            .collect { (day, power, stepped) ->
                 today = day
+                steps = stepped
                 battery = power
                 renderLast(app)
                 delay(MIN_GAP_MS)
@@ -94,6 +108,8 @@ object WidgetUpdater {
         }
         manager.updateAppWidget(ComponentName(context, TodayWidgetProvider::class.java), todayViews)
 
+        renderSteps(context, manager)
+
         val power = battery ?: BatteryReading(percent = null, charging = null, link = LinkState.UNPAIRED)
         val batteryViews = RemoteViews(context.packageName, R.layout.widget_battery).apply {
             setTextViewText(R.id.widget_battery_percent, power.percentText)
@@ -101,6 +117,22 @@ object WidgetUpdater {
             setOnClickPendingIntent(R.id.widget_root, launchIntent(context))
         }
         manager.updateAppWidget(ComponentName(context, BatteryWidgetProvider::class.java), batteryViews)
+    }
+
+    private fun renderSteps(context: Context, manager: AppWidgetManager) {
+        val component = ComponentName(context, StepsWidgetProvider::class.java)
+        if (manager.getAppWidgetIds(component).isEmpty()) return
+        val reading = steps ?: StepsReading(null, null, emptyList())
+        val open = PendingIntent.getActivity(
+            context, 1, Reminders.openIntent(context, OpenRequest.STEPS), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val views = RemoteViews(context.packageName, R.layout.widget_steps).apply {
+            setTextViewText(R.id.widget_steps_count, reading.steps?.grouped() ?: context.getString(R.string.widget_absent))
+            setTextViewText(R.id.widget_steps_goal, reading.goal?.let { "of ${it.grouped()}" } ?: context.getString(R.string.widget_steps))
+            setImageViewBitmap(R.id.widget_steps_chart, stepsPicture(reading.slots))
+            setOnClickPendingIntent(R.id.widget_root, open)
+        }
+        manager.updateAppWidget(component, views)
     }
 
     internal fun launchIntent(context: Context): PendingIntent? {

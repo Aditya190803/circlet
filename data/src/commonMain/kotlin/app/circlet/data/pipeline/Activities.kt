@@ -51,6 +51,10 @@ internal fun blendActivities(
     return kept + autos + tombstones
 }
 
+/** Drops detections shorter than the user asked for, or all of them at 0. Activities they logged always stay. */
+internal fun List<Activity>.detectedFrom(minutes: Int): List<Activity> =
+    filter { it.source != ActivitySource.AUTO || (minutes > 0 && (it.end - it.start).inWholeMinutes >= minutes) }
+
 internal fun Activity.toEntity(date: LocalDate, userEdited: Boolean, suppressed: Boolean): ActivityEntity = ActivityEntity(
     id = id,
     localDate = date.toString(),

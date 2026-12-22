@@ -1,5 +1,10 @@
 package app.circlet.ui.stress
 
+import app.circlet.ui.more.BreatheMode
+import app.circlet.ui.design.Divider
+import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.format
+import kotlinx.coroutines.flow.map
 import app.circlet.ui.design.stressOnThree
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +40,7 @@ import kotlinx.datetime.LocalDate
 
 /** Day stress: the score, minutes per band, the timeline, and the last seven days. */
 @Composable
-fun StressScreen(date: LocalDate, onBack: () -> Unit) {
+fun StressScreen(date: LocalDate, onBreathe: (BreatheMode) -> Unit = {}, onBack: () -> Unit) {
     val vm = containerViewModel { container, _ ->
         StressViewModel(container.metrics, container.time, date)
     }
@@ -76,6 +81,12 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
                         )
                     }
 
+                    Card(title = "Breathing sessions") {
+                        ListRow("Increase relaxation", Glyph.Moon, "Slow breaths, longer out than in", onClick = { onBreathe(BreatheMode.RELAX) })
+                        Divider()
+                        ListRow("Increase alertness", Glyph.Bolt, "Quicker breaths, longer in than out", onClick = { onBreathe(BreatheMode.ENERGISE) })
+                    }
+
                     Card(title = "Time in band") {
                         StatRow(
                             name = "Low",
@@ -110,6 +121,7 @@ fun StressScreen(date: LocalDate, onBack: () -> Unit) {
                         StressTimeline(
                             points = s.timeline,
                             dayStart = s.dayStart,
+                            spans = s.spans,
                             emptyText = if (value == null) absentReason(score).words() else "No samples recorded for this day.",
                         )
                     }

@@ -1,5 +1,7 @@
 package app.circlet.data.repo
 
+import kotlin.time.Instant
+import app.circlet.core.loggedActivity
 import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
 import app.circlet.core.ageOn
@@ -180,6 +182,19 @@ internal class WorkoutControllerImpl(
         }
         pipeline.nudge()
         return Outcome.Ok(merged)
+    }
+
+    override suspend fun log(sport: Sport, start: Instant, end: Instant): Outcome<Activity> {
+        val window = rejectedActivityWindow(start, end, store.time.now())
+        if (window != null) return Outcome.Err(CoreError.Invalid(window))
+        val activity = loggedActivity("m-${start.toEpochMilliseconds()}", sport, start, end)
+        restore(activity)
+        return Outcome.Ok(activity)
+    }
+
+    override suspend fun restore(activity: Activity): Outcome<Unit> {
+        WorkoutStoreImpl(store, pipeline).update(activity)
+        return Outcome.Ok(Unit)
     }
 
     private suspend fun persist(workout: LiveWorkout) {

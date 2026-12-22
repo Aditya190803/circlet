@@ -1,5 +1,11 @@
 package app.circlet.data.repo
 
+import kotlinx.datetime.atStartOfDayIn
+import kotlin.time.Instant
+import app.circlet.core.typicalSlots
+import app.circlet.core.TYPICAL_DAYS
+import app.circlet.core.Profile
+import app.circlet.core.Activity
 import app.circlet.data.db.inTransaction
 import app.circlet.data.importer.IMPORTED_ALGORITHM_VERSION
 import app.circlet.core.CoreError
@@ -37,10 +43,14 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
+/** The window the day engine takes its own strain baseline from. */
+private const val STRAIN_HISTORY_DAYS = 60
+
 internal class MetricsRepositoryImpl(
     private val store: Store,
     private val pipeline: RecomputePipeline,
 ) : MetricsRepository {
+    private val figures = DayFigures(store)
 
     override fun observeDay(date: LocalDate): Flow<DaySummary> = store.generation.flatMapLatest {
         flow {
@@ -66,12 +76,58 @@ internal class MetricsRepositoryImpl(
         return combine(dates.map { observeDay(it) }) { days -> days.toList() }
     }
 
+    override fun observeHalfHours(date: LocalDate, metric: MetricKind): Flow<List<Double?>> = observeDay(date).map { day ->
+        val history = if (metric == MetricKind.STRAIN) {
+            loadRange(date.minus(STRAIN_HISTORY_DAYS, DateTimeUnit.DAY), date.minus(1, DateTimeUnit.DAY))
+        } else {
+            emptyList()
+        }
+        val profile = profile()
+        store.io {
+            val steps = if (metric == MetricKind.STEPS) store.readSteps(date) else emptyList()
+            store.insightEngine.halfHours(metric, day, history, profile, steps, store.time.zone())
+        }
+    }
+
+    override suspend fun typicalHalfHours(date: LocalDate, metric: MetricKind): Outcome<List<Double?>> = storage {
+        val first = date.minus(TYPICAL_DAYS, DateTimeUnit.DAY)
+        val history = if (metric == MetricKind.STRAIN) STRAIN_HISTORY_DAYS else 0
+        val stored = loadRange(first.minus(history, DateTimeUnit.DAY), date.minus(1, DateTimeUnit.DAY))
+        val profile = profile()
+        store.io {
+            val split = stored.filter { it.date >= first }.map { day ->
+                val steps = if (metric == MetricKind.STEPS) store.readSteps(day.date) else emptyList()
+                val earlier = if (history == 0) emptyList() else stored.filter { it.date < day.date }
+                store.insightEngine.halfHours(metric, day, earlier, profile, steps, store.time.zone())
+            }
+            Outcome.Ok(typicalSlots(split))
+        }
+    }
+
+    override fun observeTrend(metric: MetricKind, from: LocalDate, to: LocalDate): Flow<List<TrendPoint>> =
+        observeDay(to).map {
+            val first = if (metric == MetricKind.SLEEP_DEBT) from.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY) else from
+            store.insightEngine.trend(figures.range(first, to), metric).filter { it.date >= from }
+        }
+
+    override fun observeActivities(): Flow<List<Activity>> = store.generation.flatMapLatest {
+        store.database.activities().observeVisible().map { rows -> rows.mapNotNull { it.visibleActivity() } }
+    }
+
+    override fun observeMoments(date: LocalDate): Flow<List<Instant>> = store.generation.flatMapLatest {
+        val zone = store.time.zone()
+        store.database.strapEvents().observeMoments(
+            date.atStartOfDayIn(zone).toEpochMilliseconds(),
+            date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds(),
+        ).map { rows -> rows.map { Instant.fromEpochMilliseconds(it.atMillis) } }
+    }
+
+    private suspend fun profile(): Profile =
+        store.io { store.database.profile().get()?.let { ProfileCodec.decode(it.payload) } } ?: defaultProfile()
+
     override suspend fun trend(metric: MetricKind, range: TrendRange): Outcome<List<TrendPoint>> = storage {
         val today = store.time.now().toLocalDateTime(store.time.zone()).date
-        val from = when (range) {
-            TrendRange.WEEK -> today.minus(6, DateTimeUnit.DAY)
-            TrendRange.MONTH -> today.minus(29, DateTimeUnit.DAY)
-        }
+        val from = today.minus(range.days - 1, DateTimeUnit.DAY)
         settle()
         val historyFrom = if (metric == MetricKind.SLEEP_DEBT) from.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY) else from
         Outcome.Ok(store.insightEngine.trend(loadRange(historyFrom, today), metric).filter { it.date >= from })
@@ -95,7 +151,7 @@ internal class MetricsRepositoryImpl(
     override suspend fun healthspan(): Outcome<Healthspan> = storage {
         val today = store.time.now().toLocalDateTime(store.time.zone()).date
         settle()
-        val profile = store.io { store.database.profile().get()?.let { ProfileCodec.decode(it.payload) } } ?: defaultProfile()
+        val profile = profile()
         val days = loadRange(today.minus(HEALTHSPAN_LOOKBACK_DAYS.toLong(), DateTimeUnit.DAY), today.minus(1, DateTimeUnit.DAY))
         Outcome.Ok(store.insightEngine.healthspan(days, profile, today))
     }
@@ -144,7 +200,7 @@ internal class MetricsRepositoryImpl(
             row != null && row.algorithmVersion != IMPORTED_ALGORITHM_VERSION &&
                 row.algorithmVersion != store.dayEngine.algorithmVersion
         }
-        if (stale) markStale()
+        if (stale) pipeline.markStale()
         val dirty = stale || store.io { store.database.dirty().generation(iso) != null }
         if (dirty) pipeline.nudge()
     }
@@ -155,13 +211,8 @@ internal class MetricsRepositoryImpl(
      * recomputing a recent day ahead of its stale predecessors would freeze stale baselines into it.
      */
     internal suspend fun settle() {
-        markStale()
+        pipeline.markStale()
         pipeline.recomputeDirty()
-    }
-
-    private suspend fun markStale() = store.io {
-        store.database.days().staleDates(store.dayEngine.algorithmVersion, IMPORTED_ALGORITHM_VERSION)
-            .forEach { store.database.dirty().mark(it) }
     }
 
     internal suspend fun loadRange(from: LocalDate, to: LocalDate): List<DaySummary> {
@@ -187,7 +238,7 @@ internal class MetricsRepositoryImpl(
     }
 }
 
-private suspend inline fun <T> storage(block: suspend () -> Outcome<T>): Outcome<T> = try {
+internal suspend inline fun <T> storage(block: suspend () -> Outcome<T>): Outcome<T> = try {
     block()
 } catch (error: Exception) {
     Outcome.Err(CoreError.Storage(error.message ?: "storage failed"))

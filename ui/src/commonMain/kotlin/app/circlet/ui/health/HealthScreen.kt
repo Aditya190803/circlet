@@ -1,5 +1,8 @@
 package app.circlet.ui.health
 
+import app.circlet.ui.trends.spans
+import app.circlet.ui.day.swipeDays
+import app.circlet.ui.day.DayHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circlet.core.Healthspan
@@ -66,15 +66,20 @@ fun HealthScreen(
     healthspan: Loadable<Healthspan> = Loadable.Loading,
     onOpenHealthspan: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onShift: (Long) -> Unit = {},
+    onOpenHeart: () -> Unit = {},
+    onOpenCoach: () -> Unit = {},
+    onOpenCycle: (() -> Unit)? = null,
 ) {
     val summary = state.day.valueOrNull
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to Color(0xFF27484F), 0.32f to Color(0xFF1F2C31), 0.8f to Palette.BgBottom)),
+            .background(Palette.HealthSky)
+            .swipeDays(state.isToday, onShift),
     ) {
         Column(Modifier.fillMaxSize()) {
-            Text("HEALTH", style = caps(13.sp), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
+            DayHeader("Health", state.date, state.today, onBack = null, onShift = onShift)
             ScreenColumn {
                 HealthspanCard(healthspan, onOpenHealthspan, onOpenProfile)
                 Card("Health monitor", onClick = onOpenMonitor, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
@@ -92,7 +97,7 @@ fun HealthScreen(
                         Modifier
                             .fillMaxWidth()
                             .clip(Shapes.chip)
-                            .background(Color(0xFF1E2427))
+                            .background(Palette.Inset)
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -108,7 +113,7 @@ fun HealthScreen(
                     val high = summary?.stress?.timeline?.let { bandMinutes(it).high }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(110.dp)) {
-                            Text("TODAY'S HIGH STRESS", style = caps(9.sp, Palette.Dim))
+                            Text(if (state.isToday) "TODAY'S HIGH STRESS" else "HIGH STRESS", style = caps(9.sp, Palette.Dim))
                             Spacer(Modifier.height(6.dp))
                             if (high == null || summary.stress.timeline.isEmpty()) AbsentDash() else Row(verticalAlignment = Alignment.Bottom) {
                                 Text(hoursMinutes(high), style = number(22.sp))
@@ -118,21 +123,27 @@ fun HealthScreen(
                         StressLine(summary?.stress?.timeline.orEmpty(), Modifier.weight(1f))
                     }
                 }
-                Card("Heart rate", onClick = { onOpenMetric(MetricKind.RESTING_HEART_RATE) }, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
+                Card("Heart rate", onClick = onOpenHeart, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val strap = state.strap
                     val now = strap.liveHeartRateBpm?.takeIf { it > 0 && strap.link == LinkState.CONNECTED && state.isToday }
                     Row(Modifier.fillMaxWidth()) {
                         HeartFigure("Now", now?.toString(), Modifier.weight(1f))
                         HeartFigure("Resting", summary?.heart?.resting?.bpm?.value?.toString(), Modifier.weight(1f))
-                        HeartFigure("Max today", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
+                        HeartFigure("Max", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
                     }
                 }
                 Card {
+                    ListRow("Ask about your data", Glyph.Bulb, onClick = onOpenCoach)
+                    Divider()
+                    if (onOpenCycle != null) {
+                        ListRow("Cycle", Glyph.Calendar, onClick = onOpenCycle)
+                        Divider()
+                    }
                     ListRow("Personal records", Glyph.Trophy, onClick = onOpenRecords)
                     Divider()
                     ListRow("Weekly performance", Glyph.Calendar, onClick = onOpenRecap)
                     Divider()
-                    ListRow("Breathwork", Glyph.Breathing, onClick = onOpenBreathe)
+                    ListRow("Breathe", Glyph.Breathing, onClick = onOpenBreathe)
                 }
                 Text(
                     "Health Monitor and Stress Monitor are not medical devices and cannot diagnose or manage medical conditions. Always consult your doctor for health concerns.",
@@ -190,6 +201,39 @@ private fun HeartFigure(name: String, value: String?, modifier: Modifier) {
     }
 }
 
+/** One day of heart rate: the curve, then resting, average and highest, and the way to each longer trend. */
+@Composable
+fun HeartDayScreen(state: DayUiState, onBack: () -> Unit, onShift: (Long) -> Unit, onOpenMetric: (MetricKind) -> Unit) {
+    val summary = state.day.valueOrNull
+    Column(Modifier.fillMaxSize().swipeDays(state.isToday, onShift)) {
+        DayHeader("Heart rate", state.date, state.today, onBack, onShift)
+        ScreenColumn {
+            Card {
+                androidx.compose.runtime.key(state.date) {
+                    app.circlet.ui.design.HeartRateChart(
+                        summary?.heartRateByMinute.orEmpty(), Palette.Strain, "No heart rate was recorded on this day",
+                        loading = state.day is Loadable.Loading,
+                        spans = summary?.spans(app.circlet.ui.design.LocalTimeFormat.current.zone).orEmpty(),
+                    )
+                }
+            }
+            Card("The day") {
+                Row(Modifier.fillMaxWidth()) {
+                    HeartFigure("Resting", summary?.heart?.resting?.bpm?.value?.toString(), Modifier.weight(1f))
+                    HeartFigure("Average", summary?.heart?.averageBpm?.value?.toString(), Modifier.weight(1f))
+                    HeartFigure("Highest", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
+                }
+            }
+            Card("Time in zones") { app.circlet.ui.design.ZoneBars(summary?.strain?.zoneMinutes?.takeIf { summary.strain.score.present }) }
+            Card("Longer view") {
+                ListRow("Resting heart rate", Glyph.Heart, onClick = { onOpenMetric(MetricKind.RESTING_HEART_RATE) })
+                Divider()
+                ListRow("Heart rate variability", Glyph.Pulse, onClick = { onOpenMetric(MetricKind.HRV) })
+            }
+        }
+    }
+}
+
 /** Each overnight vital in its own tile, judged against the user's own normal range. */
 @Composable
 fun HealthMonitorScreen(state: DayUiState, onBack: () -> Unit, onOpenMetric: (MetricKind) -> Unit) {
@@ -207,6 +251,7 @@ fun HealthMonitorScreen(state: DayUiState, onBack: () -> Unit, onOpenMetric: (Me
             app.circlet.ui.design.HeartRateChart(
                 summary?.heartRateByMinute.orEmpty(), Palette.Strain,
                 "Heart rate draws here as the strap syncs",
+                spans = summary?.spans(app.circlet.ui.design.LocalTimeFormat.current.zone).orEmpty(),
             )
         }
         val list = summary?.let(::vitals).orEmpty()
@@ -263,7 +308,7 @@ private fun VitalTile(tile: Tile, modifier: Modifier, onClick: () -> Unit) {
         Row(
             Modifier
                 .clip(Shapes.bar)
-                .background(Color(0xFF1A1F22))
+                .background(Palette.Inset)
                 .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

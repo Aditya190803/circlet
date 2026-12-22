@@ -10,4 +10,11 @@
     <string name="widget_battery_label">Strap battery</string>
     <string name="widget_today_description">Today\'s recovery, sleep and strain</string>
     <string name="widget_battery_description">Strap battery and connection</string>
+    <string name="widget_steps_label">Steps</string>
+    <string name="widget_steps">STEPS</string>
+    <string name="widget_steps_description">Today\'s steps in half hours, against your goal</string>
+    <string name="shortcut_activity">Start activity</string>
+    <string name="shortcut_journal">Journal</string>
+    <string name="shortcut_steps">Steps</string>
+    <string name="shortcut_planner">Sleep planner</string>
 </resources>

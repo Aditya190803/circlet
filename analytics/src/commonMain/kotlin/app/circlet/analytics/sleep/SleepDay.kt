@@ -14,8 +14,7 @@ import app.circlet.core.DaySummary
 import app.circlet.core.SLEEP_DEBT_WINDOW_DAYS
 import app.circlet.core.ageOn
 import app.circlet.core.estimatedSleepBaseline
-import app.circlet.core.sleepDebtBalance
-import app.circlet.core.sleepDebtChange
+import app.circlet.core.carriedSleepDebt
 import app.circlet.core.Metric
 import app.circlet.core.Profile
 import app.circlet.core.Sample
@@ -186,10 +185,6 @@ internal fun finishSleep(
 ): SleepDay {
     val earlier = history.filter { it.date < date }.distinctBy { it.date }.sortedBy { it.date }
     val baseline = baselineOf(earlier, profile, date)
-    val recentChanges = earlier.filter { it.date >= date.minus(SLEEP_DEBT_WINDOW_DAYS - 1, DateTimeUnit.DAY) }
-        .map { it.sleepDebtChange() }
-    val todayChange = sleepDebtChange(segments.main, segments.naps, baseline)
-    val debt = sleepDebtBalance(recentChanges + todayChange)
     val previous = earlier.lastOrNull { it.date == date.minus(1, DateTimeUnit.DAY) }?.sleepNeed
     val previousTarget = previous?.duration?.value
     val previousDebt = previous?.breakdown?.debt
@@ -200,9 +195,16 @@ internal fun finishSleep(
     } else {
         carriedSleepDebt(Duration.ZERO, requireNotNull(baseline.value), asleep)
     }
+    val tracked = (earlier.filter { it.date >= date.minus(SLEEP_DEBT_WINDOW_DAYS - 1, DateTimeUnit.DAY) }.map { it.sleep } + segments.main)
+        .filter { it.present }
+    val debt = if (tracked.isEmpty()) {
+        SleepDebt(Metric.absent(AbsentReason.NOT_ENOUGH_DATA))
+    } else {
+        SleepDebt(Metric.of(carried, maxOf(tracked.maxOf { it.confidence }, baseline.confidence)), tracked.size)
+    }
     val need = needOf(baseline, carried, segments.naps, dayStrain, earlier, zone, date)
     val precedingTarget = previous?.takeIf { it.breakdown != null }?.duration
-    val consistency = consistencyOf(history, date, zone, segments.main, segments.naps, segments.series.worn)
+    val consistency = consistencyOf(earlier, date, zone, segments.main)
     val performance = performanceOf(segments.main, precedingTarget ?: baseline, consistency)
     return SleepDay(segments.main, segments.naps, need, debt, performance, consistency)
 }
@@ -457,87 +459,22 @@ private fun performanceOf(
     return SleepPerformance(Metric.of(roundHalfAwayFromZero(pct).toInt(), confidence))
 }
 
-private fun consistencyOf(
-    history: List<DaySummary>,
-    date: LocalDate,
-    zone: TimeZone,
-    main: Metric<CoreSession>,
-    naps: List<CoreSession>,
-    worn: Boolean,
-): SleepConsistency {
-    val days = (history.map { it.date } + date).distinct().sorted()
-    if (days.size < 2) {
-        return SleepConsistency(Metric.absent(AbsentReason.NOT_ENOUGH_DATA))
-    }
-    val indexOf = days.withIndex().associate { it.value to it.index }
-    val asleep = Array(days.size) { BooleanArray(1440) }
-    val valid = Array(days.size) { BooleanArray(1440) { true } }
-    for (day in history) {
-        val slot = indexOf[day.date] ?: continue
-        if (day.sleep.absentReason == AbsentReason.NOT_WORN) {
-            valid[slot].fill(false)
-            continue
-        }
-        val session = day.sleep.value ?: continue
-        paint(session, days, asleep, valid, zone)
-        for (nap in day.naps) paint(nap, days, asleep, valid, zone)
-    }
-    val today = indexOf[date]
-    if (today != null) {
-        if (!worn) {
-            // Without readings only a night the user entered is known; the rest of the day stays unobserved.
-            valid[today].fill(false)
-            main.value?.takeIf { it.isEntered }?.let { paint(it, days, asleep, valid, zone) }
-            for (nap in naps) if (nap.isEntered) paint(nap, days, asleep, valid, zone)
-        } else {
-            val session = main.value
-            if (session != null) {
-                paint(session, days, asleep, valid, zone)
-                for (nap in naps) paint(nap, days, asleep, valid, zone)
-            }
-        }
-    }
-    val flat = ArrayList<Boolean>(days.size * 1440)
-    val mask = ArrayList<Boolean>(days.size * 1440)
-    for (d in days.indices) {
-        for (m in 0 until 1440) {
-            flat.add(asleep[d][m])
-            mask.add(valid[d][m])
-        }
-    }
-    val sri = phillipsSri(flat, epochsPerDay = 1440, valid = mask, minPairCases = 240)
-    val value = sri.value ?: return SleepConsistency(Metric.absent(reasonFromNote(sri.note)))
-    return SleepConsistency(coreValue((value.sri + 100.0) / 2.0, sri.confidence))
+/**
+ * Agreement of this night's sleep and wake times with the nights just before it. A break in the
+ * record longer than [CONSISTENCY_LOOKBACK_DAYS] leaves nothing recent to compare with.
+ */
+private fun consistencyOf(earlier: List<DaySummary>, date: LocalDate, zone: TimeZone, main: Metric<CoreSession>): SleepConsistency {
+    val night = main.value ?: return SleepConsistency(Metric.absent(main.absentReason ?: AbsentReason.NO_SLEEP))
+    val before = earlier.filter { it.date >= date.minus(CONSISTENCY_LOOKBACK_DAYS, DateTimeUnit.DAY) }
+        .mapNotNull { it.sleep.value }
+        .takeLast(CONSISTENCY_NIGHTS)
+    val value = sleepConsistency(night.clockTimes(zone), before.map { it.clockTimes(zone) })
+        ?: return SleepConsistency(Metric.absent(AbsentReason.NOT_ENOUGH_DATA))
+    val confidence = if (before.size < CONSISTENCY_NIGHTS) Confidence.LOW else Confidence.MEDIUM
+    return SleepConsistency(Metric.of(value, maxOf(confidence, main.confidence)))
 }
 
-private fun paint(
-    session: CoreSession,
-    days: List<LocalDate>,
-    asleep: Array<BooleanArray>,
-    valid: Array<BooleanArray>,
-    zone: TimeZone,
-) {
-    val indexOf = days.withIndex().associate { it.value to it.index }
-    var t = session.start
-    val end = session.end
-    while (t < end) {
-        val local = t.toLocalDateTime(zone)
-        val slot = indexOf[local.date]
-        if (slot != null) {
-            val minute = local.hour * 60 + local.minute
-            // A night with no stages (entered by hand or imported) counts as asleep throughout.
-            val stage = if (session.epochs.isEmpty()) SleepStage.LIGHT else stageAt(session, t)
-            if (stage != null && stage != SleepStage.AWAKE) asleep[slot][minute] = true
-            valid[slot][minute] = true
-        }
-        t += 60.seconds
-    }
-}
-
-private fun stageAt(session: CoreSession, at: Instant): SleepStage? {
-    for (epoch in session.epochs) {
-        val end = epoch.start + epoch.duration
-        if (at >= epoch.start && at < end) return epoch.stage
-    }
-    return null
+private fun CoreSession.clockTimes(zone: TimeZone): SleepClockTimes {
+    fun minuteOfDay(at: Instant) = at.toLocalDateTime(zone).let { it.hour * 60 + it.minute }
+    return SleepClockTimes(minuteOfDay(start), minuteOfDay(end))
 }

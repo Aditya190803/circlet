@@ -1,5 +1,7 @@
 package app.circlet.ui.stress
 
+import app.circlet.ui.trends.spans
+import app.circlet.ui.design.DaySpan
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.circlet.core.DaySummary
@@ -35,6 +37,7 @@ sealed interface StressUiState {
         val dayStart: Instant,
         val bands: BandMinutes?,
         val week: List<DaySummary>,
+        val spans: List<DaySpan>,
     ) : StressUiState
 }
 
@@ -66,6 +69,7 @@ class StressViewModel(
                     dayStart = date.atStartOfDayIn(zone),
                     bands = if (timeline.isEmpty()) null else bandMinutes(timeline),
                     week = week,
+                    spans = day.spans(zone),
                 )
             }
         }

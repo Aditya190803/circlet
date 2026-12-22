@@ -1,6 +1,7 @@
 package app.circlet.widget
 
 import app.circlet.core.DaySummary
+import app.circlet.core.HomeScore
 import app.circlet.core.LinkState
 import app.circlet.core.StrapState
 import java.util.Locale
@@ -15,10 +16,11 @@ internal data class TodayReading(val recovery: Int?, val sleep: Int?, val strain
     val strainText: String get() = strain?.let { String.format(Locale.US, "%.1f", it) } ?: ABSENT
 
     companion object {
-        fun of(day: DaySummary) = TodayReading(
-            recovery = day.recovery.score.value,
-            sleep = day.sleepPerformance.percent.value,
-            strain = day.strain.score.value,
+        /** Scores the user keeps hidden stay off the home screen too. */
+        fun of(day: DaySummary, hidden: Set<HomeScore> = emptySet()) = TodayReading(
+            recovery = day.recovery.score.value.takeUnless { HomeScore.RECOVERY in hidden },
+            sleep = day.sleepPerformance.percent.value.takeUnless { HomeScore.SLEEP in hidden },
+            strain = day.strain.score.value.takeUnless { HomeScore.STRAIN in hidden },
         )
     }
 }

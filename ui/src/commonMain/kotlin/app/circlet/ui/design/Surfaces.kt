@@ -291,8 +291,8 @@ fun TileRow(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (glyph != null) Icon(glyph, Palette.White, 19.dp, Modifier.padding(end = 8.dp), filled = true)
-            if (tile != null) Text(tile, style = number(15.sp, Palette.White)) else AbsentDash()
+            if (glyph != null) Icon(glyph, Palette.OnColor, 19.dp, Modifier.padding(end = 8.dp), filled = true)
+            if (tile != null) Text(tile, style = number(15.sp, Palette.OnColor)) else AbsentDash()
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -419,32 +419,36 @@ fun ErrorState(text: String, onRetry: (() -> Unit)? = null) {
     )
 }
 
-/** A small capitals heading over a group of [MenuItem]s, as on WHOOP's More tab. */
+/** A small capitals heading over one card of rows, for menus and settings. Rows are separated by [Divider]s. */
 @Composable
-fun MenuSection(text: String) {
-    Text(text.uppercase(), style = caps(11.sp), modifier = Modifier.padding(top = 26.dp, bottom = 2.dp))
+fun MenuGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        if (title != null) {
+            Text(title.uppercase(), style = caps(11.sp, Palette.Dim), modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 10.dp))
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(Shapes.card)
+                .background(Palette.CardFill)
+                .border(1.dp, Palette.CardRim, Shapes.card)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            content = content,
+        )
+    }
 }
 
-/** One More-tab entry on its own grey card: glyph, capitals name, an optional line under it. */
+/** Rows of a [MenuGroup] with a [Divider] between each pair; a null row is one that does not apply. */
 @Composable
-fun MenuItem(title: String, glyph: Glyph, subtitle: String? = null, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clip(Shapes.card)
-            .background(Palette.CardFill)
-            .border(1.dp, Palette.CardRim, Shapes.card)
-            .pressable(pressedScale = 0.98f, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(glyph, Palette.Dim, 22.dp)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title.uppercase(), style = caps(11.sp))
-            if (subtitle != null) Text(subtitle, style = label(10.sp, Color(0xFFA9ACAE)), modifier = Modifier.padding(top = 2.dp))
-        }
-        Icon(Glyph.ChevronRight, Palette.Faint, 15.dp, Modifier.padding(start = 8.dp))
+fun MenuRows(vararg rows: (@Composable () -> Unit)?) {
+    rows.filterNotNull().forEachIndexed { index, row ->
+        if (index > 0) Divider()
+        row()
     }
+}
+
+/** A named switch, so what it turns on is readable without a paragraph beside it. */
+@Composable
+fun ToggleRow(title: String, checked: Boolean, subtitle: String? = null, glyph: Glyph? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    ListRow(title, glyph, subtitle, enabled = enabled) { Toggle(checked, title, enabled = enabled, onChange = onChange) }
 }

@@ -8,7 +8,6 @@ import app.circlet.core.sleepDebtForRange
 import app.circlet.core.MetricKind
 import app.circlet.core.MetricsRepository
 import app.circlet.core.Outcome
-import app.circlet.core.PersonalRecord
 import app.circlet.core.TimeSource
 import app.circlet.core.TrendRange
 import app.circlet.core.WeeklyRecap
@@ -36,10 +35,10 @@ import kotlinx.datetime.YearMonth
 import kotlinx.datetime.minus
 import kotlinx.datetime.yearMonth
 
-private const val READ_FAILED = "Circlet could not read your history from its storage."
-private const val STOP_AFTER_MS = 5_000L
+internal const val READ_FAILED = "Circlet could not read your history from its storage."
+internal const val STOP_AFTER_MS = 5_000L
 
-private fun <T> Flow<T>.loadable(failure: String): Flow<Loadable<T>> =
+internal fun <T> Flow<T>.loadable(failure: String): Flow<Loadable<T>> =
     map<T, Loadable<T>> { Loadable.Ready(it) }
         .onStart { emit(Loadable.Loading) }
         .catch { emit(Loadable.Failed(failure)) }
@@ -131,20 +130,23 @@ class TrendsViewModel(private val metrics: MetricsRepository, time: TimeSource) 
 data class MetricTrendUiState(
     val range: TrendRange,
     val content: Loadable<MetricTrend>,
+    /** Whether a later period exists to move to. */
+    val canShowNext: Boolean = false,
 )
 
-/** One metric over a week or a month, with its equal previous period for comparison. */
+/** One metric over a stretch of days, with its equal previous period for comparison. */
 class MetricTrendViewModel(private val metrics: MetricsRepository, time: TimeSource) : ViewModel() {
-    private val today: LocalDate = time.today()
-    private val kind = MutableStateFlow<MetricKind?>(null)
-    private val range = MutableStateFlow(TrendRange.WEEK)
+    private data class Shown(val kind: MetricKind?, val range: TrendRange, val back: Int)
 
-    val state: StateFlow<MetricTrendUiState> = combine(kind, range) { k, r -> k to r }
-        .flatMapLatest { (k, r) ->
-            if (k == null) {
-                flowOf(MetricTrendUiState(r, Loadable.Loading))
+    private val today: LocalDate = time.today()
+    private val shown = MutableStateFlow(Shown(null, TrendRange.WEEK, 0))
+
+    val state: StateFlow<MetricTrendUiState> = shown
+        .flatMapLatest { (kind, range, back) ->
+            if (kind == null) {
+                flowOf(MetricTrendUiState(range, Loadable.Loading))
             } else {
-                trend(k, r).map { MetricTrendUiState(r, it) }
+                trend(kind, range, back).map { MetricTrendUiState(range, it, canShowNext = back > 0) }
             }
         }
         .stateIn(
@@ -154,21 +156,19 @@ class MetricTrendViewModel(private val metrics: MetricsRepository, time: TimeSou
         )
 
     /** Sets the metric the screen shows. The screen calls this when it opens and when the kind changes. */
-    fun open(metric: MetricKind) {
-        kind.value = metric
-    }
+    fun open(metric: MetricKind) = shown.update { it.copy(kind = metric) }
 
-    fun select(newRange: TrendRange) {
-        range.value = newRange
-    }
+    fun select(newRange: TrendRange) = shown.update { it.copy(range = newRange, back = 0) }
 
-    private fun trend(metric: MetricKind, selected: TrendRange): Flow<Loadable<MetricTrend>> {
-        val previous = previousWindow(selected, today)
-        val from = if (metric == MetricKind.SLEEP_DEBT) previous.from.minus(SLEEP_DEBT_WINDOW_DAYS - 1L, DateTimeUnit.DAY) else previous.from
-        return metrics.observeRange(from, today)
-            .map { days ->
-                val byDate = days.filter { it.date >= previous.from }.associate { it.date to trendReading(metric, it, days) }
-                metricTrend(metric, selected, today) { byDate[it] }
+    /** Moves by whole periods. Never past the one that ends today. */
+    fun shift(periods: Int) = shown.update { it.copy(back = (it.back - periods).coerceAtLeast(0)) }
+
+    private fun trend(metric: MetricKind, selected: TrendRange, back: Int): Flow<Loadable<MetricTrend>> {
+        val end = today.minus(back * selected.days, DateTimeUnit.DAY)
+        return metrics.observeTrend(metric, previousWindow(selected, end).from, end)
+            .map { points ->
+                val byDate = points.associate { it.date to it.value.value }
+                metricTrend(metric, selected, end) { byDate[it] }
             }
             .loadable(READ_FAILED)
     }

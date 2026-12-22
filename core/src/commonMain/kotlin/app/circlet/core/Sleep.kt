@@ -78,7 +78,7 @@ data class SleepNeed(
     val breakdown: SleepNeedBreakdown? = null,
 )
 
-/** The parts of tonight's need. [debt] is the share of the debt balance carried into it, not the whole balance. */
+/** The parts of tonight's need. [debt] is the sleep debt carried into it. */
 data class SleepNeedBreakdown(
     val baseline: Metric<Duration>,
     val debt: Duration,
@@ -87,7 +87,7 @@ data class SleepNeedBreakdown(
 )
 
 /**
- * Accumulated shortfall against need. The duration is zero or positive, never negative.
+ * Sleep still owed from recent nights, from zero to [SLEEP_DEBT_CAP].
  */
 data class SleepDebt(
     val shortfall: Metric<Duration>,
@@ -102,7 +102,7 @@ data class SleepPerformance(
 )
 
 /**
- * Sleep regularity index, 0–100. Higher means recent bedtimes agree.
+ * Agreement of sleep and wake times with the last few nights, 0–100. Higher is steadier.
  */
 data class SleepConsistency(
     val index: Metric<Double>,

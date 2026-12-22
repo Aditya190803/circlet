@@ -1,6 +1,7 @@
 package app.circlet.core
 
 import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 
@@ -129,6 +130,21 @@ interface MetricsRepository {
     fun observeDay(date: LocalDate): Flow<DaySummary>
 
     fun observeRange(from: LocalDate, to: LocalDate): Flow<List<DaySummary>>
+
+    /** [date] in half-hour slots, for a metric in [HALF_HOUR_KINDS]. See [InsightEngine.halfHours]. */
+    fun observeHalfHours(date: LocalDate, metric: MetricKind): Flow<List<Double?>>
+
+    /** The average of each half hour over the [TYPICAL_DAYS] days before [date], null in a slot too few of them reached. */
+    suspend fun typicalHalfHours(date: LocalDate, metric: MetricKind): Outcome<List<Double?>>
+
+    /** [metric] on every day from [from] to [to], both included, emitted again when the last day changes. */
+    fun observeTrend(metric: MetricKind, from: LocalDate, to: LocalDate): Flow<List<TrendPoint>>
+
+    /** Every stored activity, newest first. */
+    fun observeActivities(): Flow<List<Activity>>
+
+    /** The moments marked with a double tap on [date], in time order. */
+    fun observeMoments(date: LocalDate): Flow<List<Instant>>
 
     suspend fun trend(metric: MetricKind, range: TrendRange): Outcome<List<TrendPoint>>
 

@@ -1,5 +1,6 @@
 package app.circlet.data.health
 
+import app.circlet.core.StepSpan
 import app.circlet.core.Activity
 import app.circlet.core.ActivitySource
 import app.circlet.core.DaySummary
@@ -190,7 +191,18 @@ internal interface HealthRecordClient {
     suspend fun insert(writes: List<HealthWrite>)
 }
 
+/** A workout another app recorded. [id] is stable for the same record. */
+internal data class HealthWorkout(val id: String, val sport: Sport, val start: Instant, val end: Instant)
+
 internal interface HealthGateway : HealthRecordClient {
+    /** Steps other apps wrote between two instants, by app. Circlet's own rows are left out. */
+    suspend fun stepsByApp(from: Instant, until: Instant): Map<String, List<StepSpan>> = emptyMap()
+
+    /** The newest weight another app wrote since [from], in kilograms. */
+    suspend fun latestWeightKg(from: Instant): Double? = null
+
+    suspend fun workouts(from: Instant, until: Instant): List<HealthWorkout> = emptyList()
+
     fun writePermissions(): Set<String> = emptySet()
     suspend fun revokeGranted() = Unit
 }

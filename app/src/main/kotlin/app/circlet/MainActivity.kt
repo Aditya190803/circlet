@@ -11,12 +11,14 @@ import app.circlet.ui.CircletRoot
 import app.circlet.ui.debug.DebugHooks
 
 class MainActivity : ComponentActivity() {
+    private val host by lazy { AndroidHost(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         DebugHooks.scenario(intent)?.let { AppContainer.demo = it }
         AppBootstrap.attach(this)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        val host = AndroidHost(this)
+        host.take(intent)
         setContent { CircletRoot(host) }
     }
 
@@ -26,6 +28,11 @@ class MainActivity : ComponentActivity() {
         if (!AppBootstrap.onActivityResult(this, requestCode, resultCode)) {
             super.onActivityResult(requestCode, resultCode, data)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        host.take(intent)
     }
 
     override fun onDestroy() {

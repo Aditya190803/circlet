@@ -1,5 +1,6 @@
 package app.circlet.ui.day
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -10,7 +11,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -125,6 +125,43 @@ fun DetailHeader(
     }
 }
 
+/** How far a sideways drag has to go before it changes the day. */
+private val SwipeDistance = 84.dp
+
+/** Swiping the screen sideways moves a day: right for the day before, left for the day after. Charts are read by holding first, so they still scrub. */
+fun Modifier.swipeDays(isToday: Boolean, onShift: (Long) -> Unit): Modifier = pointerInput(isToday) {
+    var travelled = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { travelled = 0f },
+        onHorizontalDrag = { _, amount -> travelled += amount },
+        onDragEnd = {
+            if (travelled > SwipeDistance.toPx()) onShift(-1)
+            else if (travelled < -SwipeDistance.toPx() && !isToday) onShift(1)
+        },
+    )
+}
+
+/** The bar of a screen about one day: what it is, and the day with arrows to the ones beside it. */
+@Composable
+fun DayHeader(
+    title: String,
+    date: LocalDate,
+    today: LocalDate,
+    onBack: (() -> Unit)?,
+    onShift: (Long) -> Unit,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        DetailHeader(title, onBack = onBack, action = action)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(Glyph.ChevronLeft, "Previous day", Palette.Dim) { onShift(-1) }
+            Text(dateTitle(date, today), style = label(13.sp, Palette.White), textAlign = TextAlign.Center, modifier = Modifier.width(120.dp))
+            val more = date < today
+            IconButton(Glyph.ChevronRight, "Next day", if (more) Palette.Dim else Palette.Ghost, enabled = more) { onShift(1) }
+        }
+    }
+}
+
 /** Home's bar: profile avatar, swipeable animated date pill, and sleek strap battery pill. */
 @Composable
 fun TopBar(
@@ -136,6 +173,7 @@ fun TopBar(
     onStrap: () -> Unit,
     refreshing: Boolean = false,
     onSync: () -> Unit = {},
+    onPickDay: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
@@ -157,9 +195,9 @@ fun TopBar(
                     .size(32.dp)
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(Color(0xFF8A4BFF), Color(0xFF5D22DF))))
-                    .border(1.dp, Color(0x38FFFFFF), CircleShape),
+                    .border(1.dp, Palette.Ghost, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Glyph.Person, Palette.White, 17.dp) }
+            ) { Icon(Glyph.Person, Palette.OnColor, 17.dp) }
         }
         Spacer(Modifier.weight(1f))
         var dragAccum by remember { mutableFloatStateOf(0f) }
@@ -167,7 +205,7 @@ fun TopBar(
             Modifier
                 .height(34.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF283136))
+                .background(Palette.Inset)
                 .border(1.dp, Palette.CardRim, RoundedCornerShape(10.dp))
                 .pointerInput(date, today) {
                     detectHorizontalDragGestures(
@@ -193,6 +231,7 @@ fun TopBar(
                     .height(26.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(Palette.Chip)
+                    .pressable(role = Role.Button, onClickLabel = "Pick a day", onClick = onPickDay)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -291,7 +330,7 @@ private fun StrapBatteryPill(strap: StrapState, onClick: () -> Unit) {
             val radius = CornerRadius(3.5.dp.toPx())
             // Outer battery shell
             drawRoundRect(
-                color = if (connected) Color.White.copy(alpha = 0.85f) else Palette.Faint,
+                color = if (connected) Palette.White.copy(alpha = 0.85f) else Palette.Faint,
                 topLeft = Offset(strokeW / 2, strokeW / 2),
                 size = Size(bodyW - strokeW, bodyH - strokeW),
                 cornerRadius = radius,
@@ -300,7 +339,7 @@ private fun StrapBatteryPill(strap: StrapState, onClick: () -> Unit) {
             // Positive terminal nub
             val nubH = bodyH * 0.42f
             drawRoundRect(
-                color = if (connected) Color.White.copy(alpha = 0.75f) else Palette.Faint,
+                color = if (connected) Palette.White.copy(alpha = 0.75f) else Palette.Faint,
                 topLeft = Offset(bodyW + 1.dp.toPx(), (bodyH - nubH) / 2f),
                 size = Size(2.dp.toPx(), nubH),
                 cornerRadius = CornerRadius(1.dp.toPx()),
