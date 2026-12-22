@@ -425,7 +425,7 @@ private fun ZoneRows(activity: Activity, bounds: List<Int>?, selected: Int?, usu
                 }
             }
         }
-        if (usual.isNotEmpty()) Text("The white mark is your usual share.", style = label(11.sp, Palette.Faint), modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+        if (usual.isNotEmpty()) Text("The small mark is your usual share.", style = label(11.sp, Palette.Faint), modifier = Modifier.padding(start = 8.dp, top = 6.dp))
     }
 }
 
