@@ -1,5 +1,6 @@
 package app.circlet.core
 
+import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 
 /**
@@ -11,8 +12,11 @@ fun interface ZoneDefaults {
     fun bounds(profile: Profile, on: LocalDate, restingHistory: List<Double>): List<Int>?
 }
 
+/** Max heart rate in bpm by age, for a profile that does not give one. Tanaka et al. 2001: 208 − 0.7 × age. */
+fun estimatedMaxHeartRate(age: Int): Int = (208 - 0.7 * age).roundToInt()
+
 /** Zones as 50 to 100 percent of max heart rate, for builds without the analytics module. */
 val PercentOfMaxZones: ZoneDefaults = ZoneDefaults { profile, on, _ ->
-    val maxHr = profile.maxHeartRateBpm ?: profile.ageOn(on)?.let { (208 - 0.7 * it).toInt() }
+    val maxHr = profile.maxHeartRateBpm ?: profile.ageOn(on)?.let(::estimatedMaxHeartRate)
     maxHr?.let { max -> (5..10).map { max * it / 10 } }
 }

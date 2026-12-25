@@ -64,7 +64,6 @@ import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.Skeleton
 import app.circlet.ui.design.caps
 import app.circlet.ui.design.decimal
-import app.circlet.ui.design.forKind
 import app.circlet.ui.design.grouped
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
@@ -72,25 +71,6 @@ import app.circlet.ui.design.pressable
 import app.circlet.ui.design.rememberReveal
 import app.circlet.ui.state.DayUiState
 
-/** One overnight vital and whether it sat inside the user's own normal band. [inRange] is null without a band. */
-data class Vital(val kind: MetricKind, val name: String, val short: String, val glyph: Glyph, val value: Double?, val shown: String?, val inRange: Boolean?)
-
-fun vitals(day: DaySummary): List<Vital> {
-    fun vital(kind: MetricKind, name: String, short: String, glyph: Glyph, value: Double?, shown: String?): Vital {
-        val band = day.references.forKind(kind)?.personal
-        return Vital(kind, name, short, glyph, value, shown, if (value == null || band == null) null else value in band.low..band.high)
-    }
-    val resp = day.heart.respiratoryRate.breathsPerMinute.value
-    val rhr = day.heart.resting.bpm.value?.toDouble()
-    val hrv = day.heart.hrv.rmssdMs.value
-    return listOf(
-        vital(MetricKind.RESPIRATORY_RATE, "Respiratory rate", "Resp", Glyph.Lungs, resp, resp?.decimal()),
-        vital(MetricKind.RESTING_HEART_RATE, "Resting heart rate", "RHR", Glyph.Heart, rhr, rhr?.decimal(0)),
-        vital(MetricKind.HRV, "Heart rate variability", "HRV", Glyph.Pulse, hrv, hrv?.decimal(0)),
-    )
-}
-
-/** Today against the average of the days before it, the way WHOOP's dashboard reads. */
 /** What the dashboard shows until the user chooses. */
 val DEFAULT_DASHBOARD = listOf(
     MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.RESPIRATORY_RATE, MetricKind.SLEEP_DURATION,
@@ -119,7 +99,7 @@ private fun MetricKind.higherIsBetter(): Boolean? = when (this) {
 }
 
 private fun MetricKind.shown(value: Double): String = when {
-    this == MetricKind.HRV || this == MetricKind.VO2_MAX -> value.decimal(0)
+    this == MetricKind.VO2_MAX -> value.decimal(0)
     unit() == "%" -> format(value) + "%"
     else -> format(value)
 }
@@ -159,7 +139,7 @@ private fun DashRow(kind: MetricKind, today: Double?, baseline: Double?, goal: I
                     Spacer(Modifier.width(8.dp))
                     TrendMark(today, baseline, kind.higherIsBetter())
                 }
-                val under = if (goal != null) "of ${goal.grouped()}" else baseline?.let { "usual ${kind.shown(it)}" }
+                val under = if (goal != null) "of ${goal.grouped()}" else baseline?.let { "7-day avg ${kind.shown(it)}" }
                 if (under != null) Text(under, style = label(11.5.sp, Palette.Faint), modifier = Modifier.padding(end = 16.dp))
             }
             Icon(Glyph.ChevronRight, Palette.Faint, 14.dp, Modifier.padding(start = 8.dp))

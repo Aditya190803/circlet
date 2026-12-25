@@ -500,6 +500,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                         onOpenCoach = { nav.navigate(Routes.COACH) },
                         settings = preferences,
                         onSettings = home::update,
+                        name = ownProfile.name,
                         moments = { MomentsCard(state.date) },
                         travel = { TravelCard() },
                         plan = { PlanCard { nav.navigate(Routes.PLAN) } },
@@ -538,7 +539,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     )
                 }
                 composable(Routes.HEALTH_MONITOR) {
-                    HealthMonitorScreen(state, onBack = { nav.popBackStack() }, onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) })
+                    HealthMonitorScreen(state, onBack = { nav.popBackStack() }, onShift = day::shift, onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) })
                 }
                 composable(Routes.SLEEP) { SleepScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry, onShift = day::shift, onOpenPlanner = { nav.navigate(Routes.PLANNER) }) }
                 composable(Routes.RECOVERY) { RecoveryScreen(state, onBack = { nav.popBackStack() }, onRetry = day::retry, onShift = day::shift) }
@@ -630,6 +631,8 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     ProfileScreen(
                         profile, settings, error, more::saveProfile, more::update,
                         onZones = { nav.navigate(Routes.ZONES) },
+                        onHealthspan = { nav.navigate(Routes.HEALTHSPAN) },
+                        onUnits = { nav.navigate(Routes.UNITS) },
                         onBack = { nav.popBackStack() },
                     )
                 }

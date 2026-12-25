@@ -37,6 +37,7 @@ import app.circlet.core.FoundStrap
 import app.circlet.core.LinkState
 import app.circlet.core.MassUnit
 import app.circlet.core.OnboardingChecks
+import app.circlet.core.Profile
 import app.circlet.core.StrapError
 import app.circlet.core.StrapState
 import app.circlet.core.SyncProgress
@@ -62,7 +63,6 @@ import app.circlet.ui.design.DivergingBar
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.EmptyState
 import app.circlet.ui.design.ErrorState
-import app.circlet.ui.design.Field
 import app.circlet.ui.design.Figure
 import app.circlet.ui.design.GhostRow
 import app.circlet.ui.design.Glyph
@@ -103,7 +103,6 @@ import app.circlet.ui.design.title
 import app.circlet.ui.design.words
 import app.circlet.ui.more.MoreActions
 import app.circlet.ui.more.MoreScreen
-import app.circlet.ui.more.ProfileDraft
 import app.circlet.ui.onboarding.AccessPage
 import app.circlet.ui.onboarding.PairingPage
 import app.circlet.ui.onboarding.ProfilePage
@@ -188,9 +187,10 @@ private val entries = listOf(
     Entry("Strain", "Error") { StrainScreen(demoDay(FakeScenario.PAIRED).failed(), {}, {}) },
 
     Entry("Onboarding", "Welcome") { WelcomePage {} },
-    Entry("Onboarding", "Profile") { ProfilePage(remember { ProfileDraft("31", "168", "64", "", app.circlet.core.Sex.FEMALE) }, MassUnit.KILOGRAM, null) {} },
-    Entry("Onboarding", "Profile, invalid") {
-        ProfilePage(remember { ProfileDraft("7", "168", "", "", app.circlet.core.Sex.UNSPECIFIED) }, MassUnit.KILOGRAM, "Age must be between 1 and 120.") {}
+    Entry("Onboarding", "Profile") { ProfilePage(FakeCirclet(SystemTimeSource).profile.value, MassUnit.KILOGRAM, SystemTimeSource.today(), null, { _, _ -> }) {} },
+    Entry("Onboarding", "Profile, empty") {
+        val empty = Profile(null, null, app.circlet.core.Sex.UNSPECIFIED, null, null, null, emptyList())
+        ProfilePage(empty, MassUnit.KILOGRAM, SystemTimeSource.today(), null, { _, _ -> }) {}
     },
     Entry("Onboarding", "Permissions, none") { AccessPage(noAccess, {}, {}) },
     Entry("Onboarding", "Permissions, partly") { AccessPage(someAccess, {}, {}) },
@@ -375,7 +375,6 @@ private fun Components() {
         var segment by remember { mutableIntStateOf(0) }
         var chip by remember { mutableStateOf(true) }
         var toggle by remember { mutableStateOf(true) }
-        var text by remember { mutableStateOf("72") }
         var name by remember { mutableStateOf("") }
         Segmented(listOf("Week", "Month", "Year"), segment) { segment = it }
         Spacer(Modifier.height(8.dp))
@@ -389,9 +388,6 @@ private fun Components() {
         ListRow("Toggle", Glyph.Broadcast, "A row with a switch") { Toggle(toggle, "Toggle") { toggle = it } }
         ListRow("Disabled toggle", enabled = false) { Toggle(false, "Disabled toggle", enabled = false) {} }
         Divider()
-        Field("Field", text, "Hint under the name") { text = it }
-        Field("Field in error", "9", "Enter 120 to 230", isError = true) {}
-        Field("Field disabled", "64", enabled = false) {}
         TextEntry(name, "Name", placeholder = "Text entry") { name = it }
     }
     Card("Rows") {

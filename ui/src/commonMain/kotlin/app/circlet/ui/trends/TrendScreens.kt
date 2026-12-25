@@ -38,12 +38,14 @@ import app.circlet.core.HALF_HOUR_KINDS
 import app.circlet.core.MetricKind
 import app.circlet.core.MetricsRepository
 import app.circlet.core.RecordKind
-import app.circlet.core.TimeSource
 import app.circlet.core.TrendRange
 import app.circlet.core.WeeklyRecap
 import app.circlet.ui.LocalMessenger
+import app.circlet.ui.day.commonReasons
 import app.circlet.ui.design.RangeBar
 import app.circlet.ui.design.RangeLegend
+import app.circlet.ui.design.RangeTag
+import app.circlet.ui.design.rangeStatus
 import app.circlet.ui.design.forKind
 import app.circlet.ui.state.today
 import androidx.compose.foundation.layout.fillMaxSize
@@ -178,8 +180,8 @@ fun MetricTrendScreen(kind: MetricKind, date: LocalDate, onBack: () -> Unit) {
     val vm = containerViewModel { c, _ -> MetricTrendViewModel(c.metrics, c.time) }
     LaunchedEffect(kind) { vm.open(kind) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val rangeVm = containerViewModel { c, _ -> TodayRangeViewModel(c.metrics, c.time) }
-    val today by rangeVm.day.collectAsStateWithLifecycle()
+    val rangeVm = containerViewModel { c, _ -> RangeDayViewModel(c.metrics, date, c.time.today()) }
+    val rangeDay by rangeVm.day.collectAsStateWithLifecycle()
     val hasDay = kind in HALF_HOUR_KINDS
     val dayVm = containerViewModel { c, _ -> HalfHourViewModel(c.metrics, c.settings, c.time) }
     LaunchedEffect(dayVm) { if (hasDay) dayVm.open(kind, date) }
@@ -200,37 +202,57 @@ fun MetricTrendScreen(kind: MetricKind, date: LocalDate, onBack: () -> Unit) {
             if (showDay) {
                 HalfHourDay(kind, dayVm)
             } else {
+                if (kind in JUDGED_KINDS) rangeDay?.let { YourRangeCard(kind, it, rangeVm.today) }
                 when (val content = state.content) {
                     Loadable.Loading -> Skeleton(Modifier.fillMaxWidth().height(220.dp))
                     is Loadable.Failed -> ErrorState(content.message)
                     is Loadable.Ready -> TrendBody(kind, content.value, state.canShowNext, vm::shift, openDay)
                 }
-                YourRangeCard(kind, today)
+                if (kind !in JUDGED_KINDS) rangeDay?.let { YourRangeCard(kind, it, rangeVm.today) }
             }
         }
     }
 }
 
-/** Today's summary, read only for the YOUR RANGE card. Null until it arrives or when it cannot be read. */
-private class TodayRangeViewModel(metrics: MetricsRepository, time: TimeSource) : ViewModel() {
-    val day: StateFlow<DaySummary?> = metrics.observeDay(time.today())
+/** The summary of [date], the day the screen was opened from, for the range card. Null until it arrives or when it cannot be read. */
+private class RangeDayViewModel(metrics: MetricsRepository, date: LocalDate, val today: LocalDate) : ViewModel() {
+    val day: StateFlow<DaySummary?> = metrics.observeDay(date)
         .map<DaySummary, DaySummary?> { it }
         .catch { emit(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
-/** Where today's value sits against the user's own normal and the ideal band. Absent when today has no reference for [kind]. */
+/** Kinds judged against the user's usual band. For the others a day outside it is ordinary, so only the bar is drawn. */
+private val JUDGED_KINDS = setOf(MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.RESPIRATORY_RATE, MetricKind.SKIN_TEMPERATURE)
+
+/** Where [day]'s value sits against the user's own usual band and the ideal one. Absent when the day has no reference for [kind]. */
 @Composable
-private fun YourRangeCard(kind: MetricKind, day: DaySummary?) {
-    val ref = day?.references?.forKind(kind) ?: return
+private fun YourRangeCard(kind: MetricKind, day: DaySummary, today: LocalDate) {
+    val ref = day.references.forKind(kind) ?: return
     val value = day.metricValue(kind).value
+    val status = if (kind in JUDGED_KINDS) rangeStatus(value, ref.personal, kind.digits()) else null
     Card(title = "Your range") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(value?.let { kind.withUnit(it) } ?: "No reading", style = number(24.sp, if (value == null) Palette.Faint else Palette.White))
+                Text(dateTitle(day.date, today), style = label(11.sp, Palette.Faint))
+            }
+            if (status != null) RangeTag(status)
+        }
+        Spacer(Modifier.height(10.dp))
         RangeBar(value, ref.personal, ref.ideal)
         RangeLegend(
             personal = ref.personal,
             personalDays = ref.personalDays,
             ideal = ref.ideal,
             format = { kind.format(it) },
+        )
+        commonReasons(kind, status)?.let {
+            Text(it, style = body(13.sp, Palette.White), modifier = Modifier.padding(bottom = 8.dp))
+        }
+        Text(
+            "Typical is what your own last four weeks look like." + (ref.idealLabel?.let { " Ideal is a general guide, not a verdict on this day: ${it.replaceFirstChar(Char::lowercase)}." } ?: ""),
+            style = body(12.sp, Palette.Faint),
         )
     }
 }
@@ -487,7 +509,7 @@ private fun TrendBody(
         },
     ) {
         WeekBars(
-            values = bars.map { it.value?.toFloat() },
+            values = bars.map { bar -> bar.value?.let { kind.barHeight(it).toFloat() } },
             labels = bars.mapIndexed { index, bar ->
                 when {
                     isWeek -> bar.from.narrowDay()
@@ -496,7 +518,7 @@ private fun TrendBody(
                     else -> ""
                 }
             },
-            max = maxOf(bars.mapNotNull { it.value }.maxOrNull() ?: 0.0, 1.0).toFloat(),
+            max = maxOf(bars.mapNotNull { bar -> bar.value?.let(kind::barHeight) }.maxOrNull() ?: 0.0, 1.0).toFloat(),
             colors = bars.map { bar ->
                 kind.barColor(bar.value)
             },
@@ -553,7 +575,8 @@ private fun ChangeLine(kind: MetricKind, trend: MetricTrend) {
         )
         return
     }
-    val percent = change.percent
+    // A deviation sits either side of zero, so a share of it says nothing.
+    val percent = change.percent.takeIf { kind != MetricKind.SKIN_TEMPERATURE }
     val text = if (percent != null) {
         "${signed(percent)}% against the previous $span"
     } else {

@@ -90,6 +90,8 @@ import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.MetricDial
 import app.circlet.ui.design.NoticeCard
 import app.circlet.ui.design.Palette
+import app.circlet.ui.design.RangeStatus
+import app.circlet.ui.design.tint
 import app.circlet.ui.design.SecondaryButton
 import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.Sheet
@@ -149,6 +151,7 @@ fun HomeScreen(
     moments: @Composable () -> Unit = {},
     travel: @Composable () -> Unit = {},
     plan: @Composable () -> Unit = {},
+    name: String? = null,
 ) {
     var picking by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
@@ -166,7 +169,7 @@ fun HomeScreen(
     val collapsed by remember { derivedStateOf { scroll.value > with(density) { 190.dp.toPx() } } }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap, refreshing = refreshing, onSync = onRefresh, onPickDay = { picking = true })
+        TopBar(state.date, state.today, state.strap, onShift, onProfile, onStrap, refreshing = refreshing, onSync = onRefresh, onPickDay = { picking = true }, name = name)
         if (!state.isToday) BackToToday { onShift(state.date.daysUntil(state.today).toLong()) }
         val pull = rememberPullToRefreshState()
         PullToRefreshBox(
@@ -394,21 +397,15 @@ private fun MiniDial(title: String, color: Color, fraction: Float?, onClick: () 
 @Composable
 private fun MonitorTiles(state: DayUiState, summary: DaySummary?, loading: Boolean, onOpenMonitor: () -> Unit, onOpenStress: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val vitals = summary?.let(::vitals)
-        val measured = vitals?.count { it.value != null } ?: 0
-        val inRange = vitals?.count { it.inRange == true } ?: 0
+        val vitals = summarise(summary?.let(::vitals).orEmpty())
+        val tint = vitals.status.tint()
         MonitorTile(
             "Health monitor", Modifier.weight(1f), onOpenMonitor,
-            badge = { Icon(if (measured > 0 && inRange == measured) Glyph.Check else Glyph.Info, Palette.Teal, 13.dp) },
-            badgeTint = Palette.Teal,
-            headline = when {
-                loading -> "Loading"
-                measured == 0 -> "No data"
-                inRange == measured -> "Within range"
-                else -> "Outside range"
-            },
-            headlineColor = if (measured > 0 && inRange < measured) Palette.Warn else if (measured == 0) Palette.Faint else Palette.Teal,
-            detail = if (loading) "" else if (measured == 0) "Wear it overnight" else "$inRange of $measured metrics",
+            badge = { Icon(if (vitals.status == RangeStatus.IN) Glyph.Check else Glyph.Info, tint, 13.dp) },
+            badgeTint = tint,
+            headline = if (loading) "Loading" else vitals.headline,
+            headlineColor = tint,
+            detail = if (loading) "" else vitals.detail,
         )
         val stress = summary?.stress?.timeline?.lastOrNull()
         val color = stress?.let { Palette.stress(it.score) } ?: Palette.Faint
