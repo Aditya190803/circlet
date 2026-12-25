@@ -30,6 +30,7 @@ class MoreFactsTest {
     fun profileLineLeavesOutWhatIsMissing() {
         val full = Profile(null, 30, Sex.MALE, 180.0, 80.0, null, emptyList())
         assertEquals("30 years · 180 cm · 80 kg", profileLine(full, MassUnit.KILOGRAM, today))
+        assertEquals("30 years · 5 ft 11 in · 176 lb", profileLine(full, MassUnit.POUND, today))
         assertEquals("30 years · 176 lb", profileLine(full.copy(heightCm = null), MassUnit.POUND, today))
         assertNull(profileLine(full.copy(ageYears = null, heightCm = null, weightKg = null), MassUnit.KILOGRAM, today))
     }

@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -307,48 +306,6 @@ fun Toggle(checked: Boolean, description: String, enabled: Boolean = true, onCha
                     .background(Palette.OnColor),
             )
         }
-    }
-}
-
-/** A named value the user types, with the entry box at the end of the row. */
-@Composable
-fun Field(
-    name: String,
-    value: String,
-    hint: String? = null,
-    isError: Boolean = false,
-    enabled: Boolean = true,
-    maxLength: Int = 5,
-    onChange: (String) -> Unit,
-) {
-    Row(
-        Modifier
-            .heightIn(min = 60.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(name.uppercase(), style = caps(10.sp))
-            if (hint != null) Text(hint, style = body(12.sp, if (isError) Palette.Warn else Palette.Faint), modifier = Modifier.padding(top = 2.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = { text -> if (text.length <= maxLength) onChange(text.filter { it.isDigit() || it == '.' }) },
-            enabled = enabled,
-            singleLine = true,
-            textStyle = number(20.sp).copy(textAlign = TextAlign.End),
-            cursorBrush = SolidColor(Palette.Teal),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier
-                .width(96.dp)
-                .heightIn(min = Space.touch)
-                .clip(Shapes.chip)
-                .border(1.dp, if (isError) Palette.Warn else Palette.Ghost, Shapes.chip)
-                .padding(horizontal = 12.dp, vertical = 11.dp)
-                .semantics { contentDescription = name },
-        )
     }
 }
 

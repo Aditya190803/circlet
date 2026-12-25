@@ -28,6 +28,8 @@ import app.circlet.core.MetricKind
 import app.circlet.core.MetricReference
 import app.circlet.core.ReferenceRange
 import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.roundToLong
 
 /** The visible span of a [RangeBar], from [low] at the left edge to [high] at the right. */
 data class RangeAxis(val low: Double, val high: Double) {
@@ -49,16 +51,51 @@ fun rangeAxis(value: Double?, vararg bands: ReferenceRange?): RangeAxis {
     return RangeAxis(low - pad, high + pad)
 }
 
+/** Where a reading sits against the user's own band. [LEARNING] is a reading with no band to judge it by yet. */
+enum class RangeStatus { BELOW, IN, ABOVE, LEARNING }
+
 /**
- * Where [value] sits against the user's own [band], as a quiet tag. Both ends are inclusive.
- * Null when either side is missing, so the caller draws no tag.
+ * [value] against the user's own [band], both ends inclusive, or null without a reading.
+ * Both are rounded to the [digits] the screen shows first, so a reading never looks inside a range it is judged outside of.
  */
-fun positionTag(value: Double?, band: ReferenceRange?): String? {
-    if (value == null || band == null) return null
+fun rangeStatus(value: Double?, band: ReferenceRange?, digits: Int): RangeStatus? {
+    if (value == null) return null
+    if (band == null) return RangeStatus.LEARNING
+    val scale = 10.0.pow(digits)
+    fun shown(x: Double) = (x * scale).roundToLong()
     return when {
-        value < band.low -> "Below range"
-        value > band.high -> "Above range"
-        else -> "In range"
+        shown(value) < shown(band.low) -> RangeStatus.BELOW
+        shown(value) > shown(band.high) -> RangeStatus.ABOVE
+        else -> RangeStatus.IN
+    }
+}
+
+fun RangeStatus.words(): String = when (this) {
+    RangeStatus.BELOW -> "Below typical range"
+    RangeStatus.IN -> "Within typical range"
+    RangeStatus.ABOVE -> "Above typical range"
+    RangeStatus.LEARNING -> "Learning your range"
+}
+
+fun RangeStatus?.tint(): Color = when (this) {
+    RangeStatus.IN -> Palette.Teal
+    RangeStatus.BELOW, RangeStatus.ABOVE -> Palette.Warn
+    RangeStatus.LEARNING, null -> Palette.Faint
+}
+
+/** The verdict on one reading: a coloured dot and the words for it. */
+@Composable
+fun RangeTag(status: RangeStatus?, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(Shapes.bar)
+            .background(Palette.Inset)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).clip(Shapes.pill).background(status.tint()))
+        Spacer(Modifier.width(6.dp))
+        Text(status?.words() ?: "No data", style = label(11.sp, Palette.Dim))
     }
 }
 
@@ -143,9 +180,13 @@ fun RangeLegend(
     Row(modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 12.dp, height = 6.dp).clip(CircleShape).background(accent))
         Spacer(Modifier.width(6.dp))
-        Text("Usual ", style = label(10.sp, Palette.Faint))
+        Text("Typical ", style = label(10.sp, Palette.Faint))
         Text(
-            if (personal != null) "${format(personal.low)}–${format(personal.high)}" else "Building · $personalDays days",
+            when {
+                personal != null -> "${format(personal.low)}${if (personal.low < 0) " to " else "–"}${format(personal.high)}"
+                personalDays < 7 -> "Learning · $personalDays of 7 nights"
+                else -> "Your nights are too alike to give a range"
+            },
             style = if (personal != null) number(12.sp, Palette.Dim) else label(10.sp, Palette.Faint),
         )
         if (ideal != null) {

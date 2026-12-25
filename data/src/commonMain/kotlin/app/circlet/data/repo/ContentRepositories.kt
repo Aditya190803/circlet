@@ -14,6 +14,7 @@ import app.circlet.core.SettingsRepository
 import app.circlet.core.StrapAlarm
 import app.circlet.core.TagCorrelation
 import app.circlet.core.UserSettings
+import app.circlet.core.rescores
 import app.circlet.core.validate
 import app.circlet.data.codec.journalTags
 import app.circlet.data.codec.journalTagsJson
@@ -116,7 +117,9 @@ internal class ProfileRepositoryImpl(
                     store.database.profile().upsert(
                         app.circlet.data.db.ProfileEntity(payload = app.circlet.data.codec.ProfileCodec.encode(valid.value)),
                     )
-                    store.database.days().dates().forEach { store.database.dirty().mark(it) }
+                    if (memory.profile.value.rescores(valid.value)) {
+                        store.database.days().dates().forEach { store.database.dirty().mark(it) }
+                    }
                 }
                 memory.profile.value = valid.value
                 memory.refreshChecks()

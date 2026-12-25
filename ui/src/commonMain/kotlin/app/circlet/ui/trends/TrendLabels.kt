@@ -1,5 +1,6 @@
 package app.circlet.ui.trends
 
+import app.circlet.ui.design.signedDeviation
 import app.circlet.ui.design.stressOnThree
 import app.circlet.core.MetricKind
 import androidx.compose.ui.graphics.Color
@@ -8,6 +9,7 @@ import app.circlet.ui.design.Palette
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.grouped
 import app.circlet.ui.design.hoursMinutes
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 fun MetricKind.label(): String = when (this) {
@@ -49,9 +51,19 @@ fun MetricKind.isDuration(): Boolean = when (this) {
     else -> false
 }
 
-/** Strain and VO2 max keep one decimal. Durations read as hours and minutes. Everything else is shown whole. */
+/** Skin temperature deviations up to this far either side are the user's usual, as the day's reference band says. */
+private const val USUAL_DEVIATION = 2.0
+
+/** How many decimals [format] keeps. */
+fun MetricKind.digits(): Int = when (this) {
+    MetricKind.STRAIN, MetricKind.VO2_MAX, MetricKind.RESPIRATORY_RATE, MetricKind.SKIN_TEMPERATURE -> 1
+    else -> 0
+}
+
+/** Durations read as hours and minutes, skin temperature as a signed deviation, and the rest with [digits] decimals. */
 fun MetricKind.format(value: Double): String = when (this) {
-    MetricKind.STRAIN, MetricKind.VO2_MAX, MetricKind.RESPIRATORY_RATE, MetricKind.HRV, MetricKind.SKIN_TEMPERATURE -> value.decimal(1)
+    MetricKind.STRAIN, MetricKind.VO2_MAX, MetricKind.RESPIRATORY_RATE -> value.decimal(digits())
+    MetricKind.SKIN_TEMPERATURE -> value.signedDeviation(digits())
     MetricKind.SLEEP_DURATION, MetricKind.SLEEP_NEED, MetricKind.SLEEP_DEBT -> hoursMinutes(value.roundToInt())
     MetricKind.STRESS -> stressOnThree(value)
     else -> value.roundToInt().grouped()
@@ -68,10 +80,18 @@ fun MetricKind.sparkColor(): Color = when (this) {
     MetricKind.SKIN_TEMPERATURE -> Palette.Teal
 }
 
+/** How tall a bar stands for [value]. A skin temperature bar grows with the distance from the usual, to either side. */
+fun MetricKind.barHeight(value: Double): Double = if (this == MetricKind.SKIN_TEMPERATURE) abs(value) else value
+
 /** The colour of this metric's bars at [value], the same on every chart that draws it. */
 fun MetricKind.barColor(value: Double?): Color = when (this) {
     MetricKind.RECOVERY -> Palette.recovery(value?.roundToInt())
     MetricKind.STRESS -> Palette.stress(value ?: 0.0)
+    MetricKind.SKIN_TEMPERATURE -> when {
+        abs(value ?: 0.0) > USUAL_DEVIATION -> Palette.Warn
+        (value ?: 0.0) < 0 -> Palette.Neutral
+        else -> Palette.Teal
+    }
     else -> sparkColor()
 }
 

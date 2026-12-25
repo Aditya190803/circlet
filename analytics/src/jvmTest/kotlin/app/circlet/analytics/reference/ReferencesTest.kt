@@ -13,6 +13,7 @@ import app.circlet.core.Profile
 import app.circlet.core.Recovery
 import app.circlet.core.RespiratoryRate
 import app.circlet.core.RestingHeartRate
+import app.circlet.core.ReferenceRange
 import app.circlet.core.Sex
 import app.circlet.core.Vo2Max
 import app.circlet.core.emptyDay
@@ -82,14 +83,14 @@ class ReferencesTest {
         (1..days).map { read(it) }
 
     @Test
-    fun personalBandIsCentrePlusMinusRobustSpread() {
+    fun overnightVitalBandIsCentrePlusMinusTwoRobustSpreads() {
         val values = listOf(10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0)
         val prior = history(8) { i -> dayWith(date.minus(i, DateTimeUnit.DAY), hrv = values[i - 1]) }
         val hrv = references(adultMale, date, prior).single { it.kind == MetricKind.HRV }
         assertEquals(8, hrv.personalDays)
         // Median 13.5, MAD 2.0 scaled by 1.4826.
-        assertEquals(13.5 - 2.9652, hrv.personal!!.low, 1e-4)
-        assertEquals(13.5 + 2.9652, hrv.personal!!.high, 1e-4)
+        assertEquals(13.5 - 2 * 2.9652, hrv.personal!!.low, 1e-4)
+        assertEquals(13.5 + 2 * 2.9652, hrv.personal!!.high, 1e-4)
     }
 
     @Test
@@ -118,8 +119,8 @@ class ReferencesTest {
         val hrv = references(adultMale, date, prior).single { it.kind == MetricKind.HRV }
         assertEquals(8, hrv.personalDays)
         // Median 43.5, MAD 2.0 scaled by 1.4826: the 200.0 outliers must not leak in.
-        assertEquals(43.5 - 2.9652, hrv.personal!!.low, 1e-4)
-        assertEquals(43.5 + 2.9652, hrv.personal!!.high, 1e-4)
+        assertEquals(43.5 - 2 * 2.9652, hrv.personal!!.low, 1e-4)
+        assertEquals(43.5 + 2 * 2.9652, hrv.personal!!.high, 1e-4)
     }
 
     @Test
@@ -196,8 +197,8 @@ class ReferencesTest {
         assertNotNull(cited(MetricKind.RESPIRATORY_RATE).idealSource)
         assertNotNull(cited(MetricKind.SLEEP_EFFICIENCY).idealSource)
         val skin = cited(MetricKind.SKIN_TEMPERATURE)
-        assertEquals(-1.0, skin.ideal!!.low, 0.0)
-        assertEquals(1.0, skin.ideal!!.high, 0.0)
+        assertNull(skin.ideal)
+        assertEquals(ReferenceRange(-2.0, 2.0), skin.personal)
         assertNull(skin.higherIsBetter)
     }
 }

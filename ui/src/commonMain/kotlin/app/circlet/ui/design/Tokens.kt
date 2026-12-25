@@ -135,6 +135,7 @@ object Palette {
         Brush.horizontalGradient(listOf(Color(0xFF887D6F), Color(0xFF6B6F6E), Color(0xFF4A5B68))),
         Brush.horizontalGradient(listOf(Color(0xFFF1E4D1), Color(0xFFE8EAE8), Color(0xFFD5E3EE))),
     )
+    val Avatar = Brush.linearGradient(listOf(Color(0xFF8A4BFF), Color(0xFF5D22DF)))
     val HealthSky by tone(
         Brush.verticalGradient(0f to Color(0xFF27484F), 0.32f to Color(0xFF1F2C31), 0.8f to Color(0xFF101518)),
         Brush.verticalGradient(0f to Color(0xFFD3E9EA), 0.32f to Color(0xFFEAF1F2), 0.8f to Color(0xFFF3F5F6)),

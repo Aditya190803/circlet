@@ -1,6 +1,7 @@
 package app.circlet.data
 
 import app.circlet.core.Profile
+import app.circlet.core.rescores
 import app.circlet.core.Sex
 import app.circlet.data.codec.ProfileCodec
 import app.circlet.core.AbsentReason
@@ -77,6 +78,11 @@ class PureTest {
         assertEquals(profile, ProfileCodec.decode(ProfileCodec.encode(profile)))
         val older = ProfileCodec.encode(profile.copy(leanMassPercent = null))
         assertEquals(null, ProfileCodec.decode(older).leanMassPercent)
+        assertEquals(null, ProfileCodec.decode(older).name)
+        val named = profile.copy(name = "Sam Lee")
+        assertEquals(named, ProfileCodec.decode(ProfileCodec.encode(named)))
+        assertEquals(false, profile.rescores(named))
+        assertEquals(true, profile.rescores(named.copy(weightKg = 80.0)))
     }
 
     private val zone = TimeZone.of("Asia/Kolkata")

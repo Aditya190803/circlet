@@ -78,7 +78,10 @@ import app.circlet.ui.design.ZoneBars
 import app.circlet.ui.design.body
 import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.decimal
+import app.circlet.ui.design.RangeTag
 import app.circlet.ui.design.forKind
+import app.circlet.ui.design.rangeStatus
+import app.circlet.ui.trends.digits
 import app.circlet.ui.design.glyph
 import app.circlet.ui.design.grouped
 import app.circlet.ui.design.hoursMinutes
@@ -136,8 +139,9 @@ private fun DetailFrame(
 
 /** A range bar and its legend for one reference. Draws nothing when the day has no reference for the metric. */
 @Composable
-private fun RangeBlock(ref: MetricReference?, value: Double?, accent: Color = Palette.Teal, format: (Double) -> String) {
+private fun RangeBlock(ref: MetricReference?, value: Double?, accent: Color = Palette.Teal, judged: Boolean = false, format: (Double) -> String) {
     if (ref == null) return
+    if (judged && value != null) RangeTag(rangeStatus(value, ref.personal, ref.kind.digits()), Modifier.padding(bottom = 6.dp))
     Spacer(Modifier.height(4.dp))
     RangeBar(value, ref.personal, ref.ideal, accent = accent)
     RangeLegend(ref.personal, ref.personalDays, ref.ideal, format, accent = accent)
@@ -336,13 +340,13 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                 "HRV", day.heart.hrv.rmssdMs, "ms",
                 note = state.typical({ it.heart.hrv.rmssdMs.value }, { it.decimal(0) }) { it },
             ) { it.decimal(0) }
-            RangeBlock(day.references.forKind(MetricKind.HRV), day.heart.hrv.rmssdMs.value) { it.decimal(0) }
+            RangeBlock(day.references.forKind(MetricKind.HRV), day.heart.hrv.rmssdMs.value, judged = true) { it.decimal(0) }
             Divider()
             MetricRow(
                 "Resting heart rate", day.heart.resting.bpm, "bpm",
                 note = state.typical({ it.heart.resting.bpm.value }, { it.decimal(0) }) { it.toDouble() },
             ) { it.toString() }
-            RangeBlock(day.references.forKind(MetricKind.RESTING_HEART_RATE), day.heart.resting.bpm.value?.toDouble()) { it.decimal(0) }
+            RangeBlock(day.references.forKind(MetricKind.RESTING_HEART_RATE), day.heart.resting.bpm.value?.toDouble(), judged = true) { it.decimal(0) }
             Divider()
             MetricRow(
                 "Respiratory rate", day.heart.respiratoryRate.breathsPerMinute, "rpm",
@@ -350,7 +354,8 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
             ) { it.decimal() }
             RangeBlock(
                 day.references.forKind(MetricKind.RESPIRATORY_RATE),
-                day.heart.respiratoryRate.breathsPerMinute.value?.toDouble(),
+                day.heart.respiratoryRate.breathsPerMinute.value,
+                judged = true,
             ) { it.decimal() }
             Divider()
             MetricRow("Sleep performance", day.sleepPerformance.percent, "%") { it.toString() }

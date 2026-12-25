@@ -55,8 +55,9 @@ import kotlinx.datetime.toLocalDateTime
  * Version 16 reads VO2 max against the 30-day median resting heart rate, not one night's.
  * Version 17 discounts movement in stress and stops counting a raised heart rate twice.
  * Version 18 fits calories, sleep stages, consistency and sleep debt to a WHOOP export, and names walks and runs.
+ * Version 19 widens the usual range of the overnight vitals to two robust spreads.
  */
-const val CIRCLET_ALGORITHM_VERSION: Int = 18
+const val CIRCLET_ALGORITHM_VERSION: Int = 19
 
 /** The [InsightEngine] the app passes to storage. The maths live in [CircletInsight]. */
 fun circletInsightEngine(): InsightEngine = CircletInsight()

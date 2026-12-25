@@ -309,18 +309,18 @@ private fun fakeSkinTemp(index: Int, poor: Boolean): SkinTemperature {
 /**
  * Demo reference rows for the ten headline kinds the analytics reference
  * package covers. Personal bands are the prior demo days' mean plus or minus
- * one sample standard deviation, null until seven prior days carry the metric.
+ * one sample standard deviation, or two for the overnight vitals, null until seven prior days carry the metric.
  * Ideal ranges match that package's published tables; the demo profile is a
  * 32-year-old woman, so sleep and VO2max use the adult and women-30–39 rows.
  */
 private fun fakeReferences(prior: List<DaySummary>, day: DaySummary): List<MetricReference> {
-    fun band(values: List<Double>): ReferenceRange? {
+    fun band(values: List<Double>, spreads: Double = 1.0): ReferenceRange? {
         if (values.size < 7) return null
         val mean = values.average()
         val variance = values.sumOf { (it - mean) * (it - mean) } / (values.size - 1)
         val sd = sqrt(variance)
         if (!sd.isFinite()) return null
-        return ReferenceRange(mean - sd, mean + sd)
+        return ReferenceRange(mean - spreads * sd, mean + spreads * sd)
     }
 
     fun priorOf(read: (DaySummary) -> Double?): List<Double> = prior.mapNotNull(read)
@@ -338,7 +338,7 @@ private fun fakeReferences(prior: List<DaySummary>, day: DaySummary): List<Metri
     return listOf(
         MetricReference(
             kind = MetricKind.HRV,
-            personal = band(priorOf { it.heart.hrv.rmssdMs.value }),
+            personal = band(priorOf { it.heart.hrv.rmssdMs.value }, 2.0),
             personalDays = priorOf { it.heart.hrv.rmssdMs.value }.size,
             ideal = ReferenceRange(19.0, 75.0),
             idealLabel = "Typical adult short-term resting range (nightly sleep values often read higher)",
@@ -347,7 +347,7 @@ private fun fakeReferences(prior: List<DaySummary>, day: DaySummary): List<Metri
         ),
         MetricReference(
             kind = MetricKind.RESTING_HEART_RATE,
-            personal = band(priorOf { it.heart.resting.bpm.value?.toDouble() }),
+            personal = band(priorOf { it.heart.resting.bpm.value?.toDouble() }, 2.0),
             personalDays = priorOf { it.heart.resting.bpm.value?.toDouble() }.size,
             ideal = ReferenceRange(60.0, 100.0),
             idealLabel = "Normal adult range (trained athletes often 40–60)",
@@ -356,7 +356,7 @@ private fun fakeReferences(prior: List<DaySummary>, day: DaySummary): List<Metri
         ),
         MetricReference(
             kind = MetricKind.RESPIRATORY_RATE,
-            personal = band(priorOf { it.heart.respiratoryRate.breathsPerMinute.value }),
+            personal = band(priorOf { it.heart.respiratoryRate.breathsPerMinute.value }, 2.0),
             personalDays = priorOf { it.heart.respiratoryRate.breathsPerMinute.value }.size,
             ideal = ReferenceRange(12.0, 20.0),
             idealLabel = "Normal adult resting range",
@@ -419,11 +419,11 @@ private fun fakeReferences(prior: List<DaySummary>, day: DaySummary): List<Metri
         ),
         MetricReference(
             kind = MetricKind.SKIN_TEMPERATURE,
-            personal = band(priorOf { it.skinTemperature?.deviation?.value }),
+            personal = ReferenceRange(-2.0, 2.0),
             personalDays = priorOf { it.skinTemperature?.deviation?.value }.size,
-            ideal = ReferenceRange(-1.0, 1.0),
-            idealLabel = "Within ±1 SD of your own baseline",
-            idealSource = "Circlet nightly-deviation band",
+            ideal = null,
+            idealLabel = null,
+            idealSource = null,
             higherIsBetter = null,
         ),
     )

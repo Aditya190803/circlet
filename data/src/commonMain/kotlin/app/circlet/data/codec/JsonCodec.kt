@@ -165,6 +165,7 @@ internal object ProfileCodec {
         profile.weightKg?.let { put("weightKg", it) }
         profile.maxHeartRateBpm?.let { put("maxHeartRateBpm", it) }
         profile.leanMassPercent?.let { put("leanMassPercent", it) }
+        profile.name?.let { put("name", it) }
         put("zones", JsonArr().apply {
             profile.customZones.forEach { zone ->
                 put(JsonObj().apply {
@@ -189,6 +190,7 @@ internal object ProfileCodec {
                 HeartRateZone(zone.getInt("index"), zone.getInt("from"), zone.getInt("until"))
             },
             leanMassPercent = if (json.has("leanMassPercent") && !json.isNull("leanMassPercent")) json.getDouble("leanMassPercent") else null,
+            name = json.optString("name").ifBlank { null },
         )
     }
 }

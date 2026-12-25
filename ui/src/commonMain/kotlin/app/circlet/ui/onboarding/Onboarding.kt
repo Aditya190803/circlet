@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +44,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.circlet.core.FoundStrap
 import app.circlet.core.LinkState
 import app.circlet.core.MassUnit
+import app.circlet.core.Profile
+import app.circlet.core.ageOn
 import app.circlet.core.StrapState
 import app.circlet.ui.design.BackHandler
 import app.circlet.ui.design.Card
@@ -62,9 +65,9 @@ import app.circlet.ui.design.body
 import app.circlet.ui.design.hoursMinutes
 import app.circlet.ui.design.number
 import app.circlet.ui.design.title
-import app.circlet.ui.more.ProfileDraft
-import app.circlet.ui.more.ProfileFields
-import app.circlet.ui.more.rememberProfileDraft
+import app.circlet.ui.more.EssentialRows
+import app.circlet.ui.more.ProfileItem
+import app.circlet.ui.more.ProfileSheet
 import app.circlet.ui.state.OnboardingViewModel
 import app.circlet.ui.state.PairingPhase
 import app.circlet.ui.state.PairingViewModel
@@ -75,6 +78,7 @@ import app.circlet.ui.strap.PairingFix
 import app.circlet.ui.strap.StrapFinder
 import app.circlet.ui.strap.rememberAccess
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.todayIn
 
 private const val WELCOME = 0
@@ -98,7 +102,6 @@ fun OnboardingFlow(onFinished: () -> Unit) {
     val access = rememberAccess()
     val openBluetoothSettings = app.circlet.ui.rememberOpenBluetoothSettings()
     val today = Clock.System.todayIn(LocalTimeFormat.current.zone)
-    val draft = rememberProfileDraft(profile, settings.mass, today)
 
     var step by rememberSaveable { mutableIntStateOf(WELCOME) }
     BackHandler(step in PROFILE..PAIRING) {
@@ -150,9 +153,7 @@ fun OnboardingFlow(onFinished: () -> Unit) {
         ) { current ->
             when (current) {
                 WELCOME -> WelcomePage { step = PROFILE }
-                PROFILE -> ProfilePage(draft, settings.mass, profileError) {
-                    draft.toProfile(profile, settings.mass, today)?.let { onboarding.saveProfile(it) { step = ACCESS } }
-                }
+                PROFILE -> ProfilePage(profile, settings.mass, today, profileError, onboarding::saveProfile) { step = ACCESS }
                 ACCESS -> AccessPage(access, onNext = { step = PAIRING }, onSkip = finish)
                 PAIRING -> PairingPage(
                     phase, scanning, found,
@@ -236,19 +237,24 @@ fun WelcomePage(onStart: () -> Unit) {
 }
 
 @Composable
-fun ProfilePage(draft: ProfileDraft, unit: MassUnit, error: String?, onNext: () -> Unit) {
-    val complete = draft.parsedAge != null && draft.parsedHeight != null && draft.parsedWeightKg(unit) != null
+fun ProfilePage(
+    profile: Profile,
+    unit: MassUnit,
+    today: LocalDate,
+    error: String?,
+    onSave: (Profile, () -> Unit) -> Unit,
+    onNext: () -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf<ProfileItem?>(null) }
+    val complete = profile.ageOn(today) != null && profile.heightCm != null && profile.weightKg != null
     Page(
         "A little about you",
         "These set your heart rate zones and calorie estimates. They stay on this phone, are backed up if you connect Firebase, and you can change them later.",
         footer = { PrimaryButton("Continue", enabled = complete, onClick = onNext) },
     ) {
-        Card { ProfileFields(draft, unit, showOptional = false) }
-        if (error != null) {
-            Spacer(Modifier.height(12.dp))
-            Text(error, style = body(13.sp, Palette.Warn))
-        }
+        EssentialRows(profile, unit, today) { open = it }
     }
+    open?.let { ProfileSheet(it, profile, unit, today, error, onDismiss = { open = null }, onSave = onSave) }
 }
 
 @Composable

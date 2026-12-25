@@ -110,7 +110,7 @@ fun MoreScreen(
             Spacer(Modifier.height(4.dp))
             StrapSummary(strap, access, busy, actions)
             MenuGroup(null) {
-                ListRow("Profile", Glyph.Person, facts.profile?.let { profileLine(it, settings.mass, now.toLocalDateTime(format.zone).date) } ?: "Add your age, height and weight", onClick = actions.profile)
+                ListRow("Profile", Glyph.Person, facts.profile?.let { profileLine(it, settings.mass, now.toLocalDateTime(format.zone).date) } ?: "Add your date of birth, height and weight", onClick = actions.profile)
             }
             MenuGroup("Tools") {
                 MenuRows(
@@ -225,7 +225,7 @@ internal fun strapLine(strap: StrapState, now: Instant): String {
 
 internal fun profileLine(profile: Profile, unit: MassUnit, today: LocalDate): String? = listOfNotNull(
     profile.ageOn(today)?.let { "$it years" },
-    profile.heightCm?.let { "${it.roundToInt()} cm" },
+    profile.heightCm?.let { heightWords(it.roundToInt().toDouble(), unit) },
     profile.weightKg?.let { if (unit == MassUnit.POUND) "${(it * POUNDS_PER_KILOGRAM).roundToInt()} lb" else "${it.roundToInt()} kg" },
 ).joinToString(" · ").ifEmpty { null }
 

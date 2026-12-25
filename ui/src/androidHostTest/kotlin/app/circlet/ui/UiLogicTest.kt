@@ -4,10 +4,8 @@ import app.circlet.core.AbsentReason
 import app.circlet.core.CalibrationStatus
 import app.circlet.core.Confidence
 import app.circlet.core.LinkState
-import app.circlet.core.MassUnit
 import app.circlet.core.Metric
 import app.circlet.core.Recovery
-import app.circlet.core.Sex
 import app.circlet.core.StrapError
 import app.circlet.core.StrapState
 import app.circlet.core.Strain
@@ -20,7 +18,6 @@ import app.circlet.core.fake.FakeScenario
 import app.circlet.ui.design.words
 import app.circlet.ui.design.stalled
 import app.circlet.ui.design.syncProgressLabel
-import app.circlet.ui.more.ProfileDraft
 import app.circlet.ui.more.parseNotice
 import app.circlet.ui.state.DayUiState
 import app.circlet.ui.state.Loadable
@@ -143,27 +140,5 @@ class UiLogicTest {
         assertEquals("Intro line wrapped.", sections[0].blocks.single().text)
         assertEquals(listOf(false, true), sections[1].blocks.map { it.fenced })
         assertEquals("MIT License\n\nCopyright", sections[1].blocks[1].text)
-    }
-
-    @Test
-    fun theProfileFormKeepsABirthDateWhileTheAgeAgrees() {
-        val today = LocalDate(2026, 10, 10)
-        val base = FakeCirclet(SystemTimeSource).profile.value
-        val same = ProfileDraft("32", "168", "64", "", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today)
-        assertEquals(base.birthDate, same?.birthDate)
-        val changed = ProfileDraft("40", "168", "141", "", Sex.FEMALE).toProfile(base, MassUnit.POUND, today)
-        assertNull(changed?.birthDate)
-        assertEquals(40, changed?.ageYears)
-        assertEquals(63.96, changed?.weightKg ?: 0.0, 0.01)
-        assertNull(ProfileDraft("40", "168", "64", "90", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today))
-    }
-
-    @Test
-    fun leanMassIsOptionalButMustBePlausible() {
-        val today = LocalDate(2026, 10, 10)
-        val base = FakeCirclet(SystemTimeSource).profile.value
-        assertNull(ProfileDraft("32", "168", "64", "", Sex.FEMALE).toProfile(base, MassUnit.KILOGRAM, today)?.leanMassPercent)
-        assertEquals(71.5, ProfileDraft("32", "168", "64", "", Sex.FEMALE, "71.5").toProfile(base, MassUnit.KILOGRAM, today)?.leanMassPercent ?: 0.0, 1e-9)
-        assertNull(ProfileDraft("32", "168", "64", "", Sex.FEMALE, "12").toProfile(base, MassUnit.KILOGRAM, today))
     }
 }

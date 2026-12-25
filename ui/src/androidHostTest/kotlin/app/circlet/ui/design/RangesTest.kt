@@ -45,19 +45,19 @@ class RangesTest {
     }
 
     @Test
-    fun positionTagIsNullWithoutBothSides() {
-        assertNull(positionTag(null, ReferenceRange(1.0, 2.0)))
-        assertNull(positionTag(1.5, null))
+    fun aReadingWithoutABandIsStillBeingLearnedNotOut() {
+        assertNull(rangeStatus(null, ReferenceRange(1.0, 2.0), 0))
+        assertEquals(RangeStatus.LEARNING, rangeStatus(1.5, null, 0))
     }
 
     @Test
-    fun positionTagBelowInAndAbove() {
-        val band = ReferenceRange(40.0, 60.0)
-        assertEquals("Below range", positionTag(39.9, band))
-        assertEquals("In range", positionTag(40.0, band))
-        assertEquals("In range", positionTag(50.0, band))
-        assertEquals("In range", positionTag(60.0, band))
-        assertEquals("Above range", positionTag(60.1, band))
+    fun rangeStatusJudgesTheNumbersAsShown() {
+        val band = ReferenceRange(54.3, 57.6)
+        assertEquals(RangeStatus.IN, rangeStatus(58.0, band, 0))
+        assertEquals(RangeStatus.ABOVE, rangeStatus(58.0, band, 1))
+        assertEquals(RangeStatus.IN, rangeStatus(53.6, band, 0))
+        assertEquals(RangeStatus.BELOW, rangeStatus(53.4, band, 0))
+        assertEquals(RangeStatus.ABOVE, rangeStatus(58.6, band, 0))
     }
 
     @Test

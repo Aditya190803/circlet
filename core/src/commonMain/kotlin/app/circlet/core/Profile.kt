@@ -30,6 +30,7 @@ data class HeartRateZone(
  * [maxHeartRateBpm] is an override in beats per minute. Null means "estimate it".
  * An empty [customZones] means the default reserve zones.
  * [leanMassPercent] is lean mass as a percent of body weight, from a smart scale or a scan; null when not entered.
+ * [name] is what the user wants to be called. It is only shown, never used in a score; null when not entered.
  */
 data class Profile(
     val birthDate: LocalDate?,
@@ -40,6 +41,7 @@ data class Profile(
     val maxHeartRateBpm: Int?,
     val customZones: List<HeartRateZone>,
     val leanMassPercent: Double? = null,
+    val name: String? = null,
 )
 
 /**
@@ -56,6 +58,9 @@ fun Profile.ageOn(on: LocalDate): Int? {
     }
     return age
 }
+
+/** Whether going from this profile to [next] can change a score, so stored days need computing again. */
+fun Profile.rescores(next: Profile): Boolean = copy(name = null) != next.copy(name = null)
 
 /** Human-readable reasons [validate] would reject. Empty means the profile can be stored. */
 fun Profile.problems(): List<String> {

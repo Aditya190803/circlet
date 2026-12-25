@@ -28,11 +28,12 @@ import androidx.compose.ui.unit.sp
 import app.circlet.core.Healthspan
 import app.circlet.core.LinkState
 import app.circlet.core.MetricKind
-import app.circlet.core.celsius
+import app.circlet.core.DaySummary
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.stress.bandMinutes
 import app.circlet.ui.day.StressLine
 import app.circlet.ui.day.Vital
+import app.circlet.ui.day.summarise
 import app.circlet.ui.day.vitals
 import app.circlet.ui.design.AbsentDash
 import app.circlet.ui.design.Card
@@ -41,6 +42,9 @@ import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.ListRow
 import app.circlet.ui.design.Palette
+import app.circlet.ui.design.RangeStatus
+import app.circlet.ui.design.RangeTag
+import app.circlet.ui.design.tint
 import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.body
 import app.circlet.ui.design.caps
@@ -48,7 +52,6 @@ import app.circlet.ui.design.hoursMinutes
 import app.circlet.ui.design.label
 import app.circlet.ui.design.number
 import app.circlet.ui.design.pressable
-import app.circlet.ui.design.format
 import app.circlet.ui.state.DayUiState
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.valueOrNull
@@ -91,8 +94,7 @@ fun HealthScreen(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    val measured = list.count { it.value != null }
-                    val inRange = list.count { it.inRange == true }
+                    val summed = summarise(list)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -101,12 +103,12 @@ fun HealthScreen(
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RangeBadge(if (measured == 0) null else inRange == measured, filled = true)
+                        RangeBadge(summed.status, filled = true)
                         Spacer(Modifier.width(12.dp))
-                        Text(
-                            if (measured == 0) "No data from last night" else "$inRange/$measured metrics within range",
-                            style = label(12.5.sp, Palette.White),
-                        )
+                        Column {
+                            Text(summed.headline, style = label(12.5.sp, Palette.White))
+                            Text(summed.detail, style = label(11.sp, Palette.Dim))
+                        }
                     }
                 }
                 Card("Stress monitor", onClick = onOpenStress, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
@@ -162,29 +164,28 @@ private fun VitalColumn(vital: Vital, modifier: Modifier) {
         Spacer(Modifier.height(8.dp))
         Text(vital.short.uppercase(), style = caps(11.sp))
         Spacer(Modifier.height(10.dp))
-        RangeBadge(if (vital.value == null) null else vital.inRange)
+        RangeBadge(vital.status)
     }
 }
 
-/** A small square: a tick when in range, a mark when outside it, a dash when it cannot be judged. */
+/** A small square: a tick when in range, an arrow to the side it is out on, a dash when it cannot be judged. */
 @Composable
-fun RangeBadge(inRange: Boolean?, filled: Boolean = false) {
-    val tint = when (inRange) {
-        true -> Palette.Teal
-        false -> Palette.Warn
-        null -> Palette.Faint
-    }
+fun RangeBadge(status: RangeStatus?, filled: Boolean = false) {
+    val tint = status.tint()
+    val judged = status != null && status != RangeStatus.LEARNING
     Box(
         Modifier
             .size(20.dp)
             .clip(Shapes.bar)
-            .background(if (filled && inRange != null) tint else tint.copy(alpha = 0.18f)),
+            .background(if (filled && judged) tint else tint.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
-        when (inRange) {
-            true -> Icon(Glyph.Check, if (filled) Palette.BgBottom else tint, 12.dp)
-            false -> Icon(Glyph.Warning, if (filled) Palette.BgBottom else tint, 12.dp)
-            null -> Box(Modifier.size(width = 8.dp, height = 2.dp).background(tint))
+        val ink = if (filled) Palette.BgBottom else tint
+        when {
+            !judged -> Box(Modifier.size(width = 8.dp, height = 2.dp).background(tint))
+            status == RangeStatus.IN -> Icon(Glyph.Check, ink, 12.dp)
+            filled -> Icon(Glyph.Warning, ink, 12.dp)
+            else -> Icon(if (status == RangeStatus.BELOW) Glyph.ChevronDown else Glyph.ChevronUp, ink, 12.dp)
         }
     }
 }
@@ -236,13 +237,20 @@ fun HeartDayScreen(state: DayUiState, onBack: () -> Unit, onShift: (Long) -> Uni
 
 /** Each overnight vital in its own tile, judged against the user's own normal range. */
 @Composable
-fun HealthMonitorScreen(state: DayUiState, onBack: () -> Unit, onOpenMetric: (MetricKind) -> Unit) {
+fun HealthMonitorScreen(state: DayUiState, onBack: () -> Unit, onShift: (Long) -> Unit, onOpenMetric: (MetricKind) -> Unit) {
     val summary = state.day.valueOrNull
+    Column(Modifier.fillMaxSize().swipeDays(state.isToday, onShift)) {
+        DayHeader("Health monitor", state.date, state.today, onBack, onShift)
+        MonitorBody(state, summary, onOpenMetric)
+    }
+}
+
+@Composable
+private fun MonitorBody(state: DayUiState, summary: DaySummary?, onOpenMetric: (MetricKind) -> Unit) {
     ScreenColumn {
-        app.circlet.ui.day.DetailHeader("Health monitor", onBack = onBack)
         Card("Heart rate") {
             val live = state.strap.liveHeartRateBpm?.takeIf { it > 0 && state.strap.link == LinkState.CONNECTED }
-            Row(verticalAlignment = Alignment.Bottom) {
+            if (state.isToday) Row(verticalAlignment = Alignment.Bottom) {
                 Icon(Glyph.Heart, Palette.Strain, 20.dp, Modifier.padding(bottom = 8.dp, end = 8.dp))
                 if (live == null) AbsentDash(Modifier.padding(vertical = 14.dp)) else Text(live.toString(), style = number(34.sp))
                 Text(" BPM", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp))
@@ -250,40 +258,26 @@ fun HealthMonitorScreen(state: DayUiState, onBack: () -> Unit, onOpenMetric: (Me
             Spacer(Modifier.height(8.dp))
             app.circlet.ui.design.HeartRateChart(
                 summary?.heartRateByMinute.orEmpty(), Palette.Strain,
-                "Heart rate draws here as the strap syncs",
+                if (state.isToday) "Heart rate draws here as the strap syncs" else "No heart rate was recorded on this day",
                 spans = summary?.spans(app.circlet.ui.design.LocalTimeFormat.current.zone).orEmpty(),
             )
         }
-        val list = summary?.let(::vitals).orEmpty()
-        val skin = summary?.skinTemperature
-        val celsius = skin?.celsius
-        val tiles = list.map { Tile(it.name, it.glyph, it.shown, unitFor(it.kind), it.inRange, it.kind) } +
-            Tile("Skin temp", Glyph.Thermometer, celsius?.let { "%.1f".format(it) }, "°C", null, MetricKind.SKIN_TEMPERATURE)
-        tiles.chunked(2).forEach { pair ->
+        summary?.let(::vitals).orEmpty().chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { tile -> VitalTile(tile, Modifier.weight(1f)) { onOpenMetric(tile.kind) } }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                pair.forEach { vital -> VitalTile(vital, Modifier.weight(1f)) { onOpenMetric(vital.kind) } }
             }
         }
         Text(
-            "Ranges come from your own recent nights. Circlet measures these while you sleep, so wear your strap to bed to keep them current.",
+            "Your typical range covers about 19 in 20 of your nights from the last four weeks. Circlet measures these while you sleep, so wear your strap to bed to keep them current. " +
+                "SD is how far a night sits from your average, measured in your own normal night-to-night variation.",
             style = body(12.sp, Palette.Faint),
             modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
 
-private class Tile(val name: String, val glyph: Glyph, val value: String?, val unit: String, val inRange: Boolean?, val kind: MetricKind)
-
-private fun unitFor(kind: MetricKind) = when (kind) {
-    MetricKind.RESPIRATORY_RATE -> "rpm"
-    MetricKind.RESTING_HEART_RATE -> "bpm"
-    MetricKind.HRV -> "ms"
-    else -> ""
-}
-
 @Composable
-private fun VitalTile(tile: Tile, modifier: Modifier, onClick: () -> Unit) {
+private fun VitalTile(vital: Vital, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
             .heightIn(min = 150.dp)
@@ -294,40 +288,18 @@ private fun VitalTile(tile: Tile, modifier: Modifier, onClick: () -> Unit) {
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Icon(tile.glyph, Palette.Dim, 20.dp)
+            Icon(vital.glyph, Palette.Dim, 20.dp)
             Spacer(Modifier.width(8.dp))
-            Text(tile.name.uppercase(), style = caps(9.5.sp), modifier = Modifier.padding(top = 3.dp))
+            Text(vital.name.uppercase(), style = caps(9.5.sp), modifier = Modifier.padding(top = 3.dp))
         }
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.height(30.dp))
-        if (tile.value == null) AbsentDash(Modifier.padding(vertical = 12.dp)) else Row(verticalAlignment = Alignment.Bottom) {
-            Text(tile.value, style = number(30.sp))
-            Text(" ${tile.unit}", style = label(12.sp, Palette.Dim), modifier = Modifier.padding(bottom = 5.dp))
+        if (vital.shown == null) AbsentDash(Modifier.padding(vertical = 12.dp)) else Row(verticalAlignment = Alignment.Bottom) {
+            Text(vital.shown, style = number(30.sp))
+            Text(" ${vital.unit}", style = label(12.sp, Palette.Dim), modifier = Modifier.padding(bottom = 5.dp))
         }
+        if (vital.usual != null) Text(vital.usual, style = label(11.sp, Palette.Faint))
         Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier
-                .clip(Shapes.bar)
-                .background(Palette.Inset)
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val tint = when (tile.inRange) {
-                true -> Palette.Teal
-                false -> Palette.Warn
-                null -> Palette.Faint
-            }
-            Box(Modifier.size(7.dp).clip(Shapes.pill).background(tint))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                when {
-                    tile.value == null -> "No data"
-                    tile.inRange == true -> "Within range"
-                    tile.inRange == false -> "Outside range"
-                    else -> "Building your range"
-                },
-                style = label(11.sp, Palette.Dim),
-            )
-        }
+        RangeTag(vital.status)
     }
 }

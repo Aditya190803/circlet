@@ -4,7 +4,9 @@
 // Personal bands reuse the foundations robust baseline (median + MAD, Leys
 // 2013; Iglewicz-Hoaglin modified z): the trailing window's centre plus and
 // minus one robust spread, requiring seven days — the same minimum the
-// readiness baseline and the illness flags use.
+// readiness baseline and the illness flags use. The overnight vitals are called
+// in or out of range, so their band is two spreads: the central 95% used for
+// laboratory reference intervals. One spread would flag a third of ordinary nights.
 //
 // Ideal ranges are published population ranges only, each cited in
 // [MetricReference.idealSource] and below. No invented numbers: a metric with
@@ -31,8 +33,8 @@
 //   the user's category when today's value exists.
 // - Steps: no ideal (the count is an estimate) and no personal band here.
 // - Strain, recovery, stress: no population ideal; personal band only.
-// - Skin temperature deviation: within ±1 SD of the user's own baseline
-//   (Circlet's own nightly-deviation band, not a publication).
+// - Skin temperature deviation: no ideal. The value is already in spreads of the
+//   user's own nights, so the usual band is ±2, where the elevated flag starts.
 
 package app.circlet.analytics.reference
 
@@ -55,6 +57,9 @@ const val REFERENCE_WINDOW_DAYS = 28
 /** Minimum valid days before a personal band is shown. Matches the readiness baseline. */
 const val REFERENCE_MIN_DAYS = 7
 
+/** Robust spreads either side of the centre for the overnight vitals. */
+const val VITAL_BAND_SPREADS = 2.0
+
 /**
  * The reference list for the target date.
  *
@@ -75,10 +80,10 @@ fun references(
     }
     val today = history.find { it.date == date }
     return listOf(
-        hrvReference(profile.ageOn(date), band(prior.mapNotNull { it.heart.hrv.rmssdMs.value }, minDays)),
+        hrvReference(profile.ageOn(date), band(prior.mapNotNull { it.heart.hrv.rmssdMs.value }, minDays, VITAL_BAND_SPREADS)),
         reference(
             MetricKind.RESTING_HEART_RATE,
-            band(prior.mapNotNull { it.heart.resting.bpm.value?.toDouble() }, minDays),
+            band(prior.mapNotNull { it.heart.resting.bpm.value?.toDouble() }, minDays, VITAL_BAND_SPREADS),
             ReferenceRange(40.0, 60.0),
             "Well-trained adult range",
             "American Heart Association",
@@ -86,7 +91,7 @@ fun references(
         ),
         reference(
             MetricKind.RESPIRATORY_RATE,
-            band(prior.mapNotNull { it.heart.respiratoryRate.breathsPerMinute.value }, minDays),
+            band(prior.mapNotNull { it.heart.respiratoryRate.breathsPerMinute.value }, minDays, VITAL_BAND_SPREADS),
             ReferenceRange(12.0, 20.0),
             "Normal adult resting range",
             "Adult clinical reference range",
@@ -138,10 +143,10 @@ fun references(
         ),
         reference(
             MetricKind.SKIN_TEMPERATURE,
-            band(prior.mapNotNull { it.skinTemperature?.deviation?.value }, minDays),
-            ReferenceRange(-1.0, 1.0),
-            "Within ±1 SD of your own baseline",
-            "Circlet nightly-deviation band",
+            Personal(ReferenceRange(-VITAL_BAND_SPREADS, VITAL_BAND_SPREADS), prior.count { it.skinTemperature?.deviation?.value != null }),
+            null,
+            null,
+            null,
             null,
         ),
     )
@@ -149,14 +154,14 @@ fun references(
 
 private data class Personal(val band: ReferenceRange?, val days: Int)
 
-private fun band(values: List<Double>, minDays: Int): Personal {
+private fun band(values: List<Double>, minDays: Int, spreads: Double = 1.0): Personal {
     if (values.size < minDays) return Personal(null, values.size)
     val base = robustBaseline(values, minValid = minDays)
     val center = base.center
     val scale = base.scale
     // A flat history has no spread to centre a band on; that is not a band of zero width.
     if (center == null || scale == null || scale == 0.0) return Personal(null, values.size)
-    return Personal(ReferenceRange(center - scale, center + scale), values.size)
+    return Personal(ReferenceRange((center - spreads * scale).coerceAtLeast(0.0), center + spreads * scale), values.size)
 }
 
 private fun reference(

@@ -53,8 +53,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,6 +71,7 @@ import app.circlet.ui.design.Palette
 import app.circlet.ui.design.Space
 import app.circlet.ui.design.caps
 import app.circlet.ui.design.dateTitle
+import app.circlet.ui.more.Avatar
 import app.circlet.ui.design.label
 import app.circlet.ui.design.narrowDay
 import app.circlet.ui.design.number
@@ -174,6 +173,7 @@ fun TopBar(
     refreshing: Boolean = false,
     onSync: () -> Unit = {},
     onPickDay: () -> Unit = {},
+    name: String? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
@@ -187,17 +187,11 @@ fun TopBar(
             Modifier
                 .size(Space.touch)
                 .clip(CircleShape)
-                .pressable(pressedScale = 0.90f, role = Role.Button, onClickLabel = "Profile", onClick = onProfile),
+                .pressable(pressedScale = 0.90f, role = Role.Button, onClickLabel = "Profile", onClick = onProfile)
+                .semantics { contentDescription = "Profile" },
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF8A4BFF), Color(0xFF5D22DF))))
-                    .border(1.dp, Palette.Ghost, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Glyph.Person, Palette.OnColor, 17.dp) }
+            Avatar(name, 32.dp)
         }
         Spacer(Modifier.weight(1f))
         var dragAccum by remember { mutableFloatStateOf(0f) }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,11 +26,9 @@ import androidx.compose.ui.unit.sp
 import app.circlet.core.ClockStyle
 import app.circlet.core.FoundStrap
 import app.circlet.core.MassUnit
-import app.circlet.core.Profile
 import app.circlet.core.UserSettings
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
-import app.circlet.core.showsCycle
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Divider
 import app.circlet.ui.design.Glyph
@@ -42,9 +39,7 @@ import app.circlet.ui.design.MenuRows
 import app.circlet.ui.design.ToggleRow
 import app.circlet.ui.design.caps
 import app.circlet.ui.design.ErrorState
-import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.Palette
-import app.circlet.ui.design.PrimaryButton
 import app.circlet.ui.design.Segmented
 import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.Skeleton
@@ -53,58 +48,6 @@ import app.circlet.ui.design.body
 import app.circlet.ui.state.PairingPhase
 import app.circlet.ui.strap.PairingFix
 import app.circlet.ui.strap.StrapFinder
-import kotlin.time.Clock
-import kotlinx.datetime.todayIn
-
-@Composable
-fun ProfileScreen(
-    profile: Profile,
-    settings: UserSettings,
-    error: String?,
-    onSave: (Profile, () -> Unit) -> Unit,
-    onSettings: (UserSettings) -> Unit,
-    onZones: () -> Unit,
-    onBack: () -> Unit,
-) {
-    val unit = settings.mass
-    val today = Clock.System.todayIn(LocalTimeFormat.current.zone)
-    val draft = rememberProfileDraft(profile, unit, today)
-    var edited by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
-    val parsed = draft.toProfile(profile, unit, today)
-    Column(Modifier.fillMaxSize().imePadding()) {
-        DetailHeader("Profile", onBack = onBack)
-        ScreenColumn {
-            MenuGroup(null) {
-                ProfileFields(draft, unit, showOptional = true) {
-                    edited = true
-                    saved = false
-                }
-            }
-            if (error != null) Text(error, style = body(13.sp, Palette.Warn), modifier = Modifier.padding(horizontal = 4.dp))
-            if (edited) {
-                PrimaryButton(if (saved) "Saved" else "Save changes", enabled = !saved && parsed != null) {
-                    parsed?.let { onSave(it) { saved = true } }
-                }
-            }
-            MenuGroup("Uses your profile") {
-                MenuRows(
-                    { ListRow("Heart rate zones", Glyph.Heart, onClick = onZones) },
-                    {
-                        ToggleRow("Cycle tracking", settings.showsCycle(draft.sex), "Shows the period log in Health and More", Glyph.Calendar) {
-                            onSettings(settings.copy(cycleTracking = it))
-                        }
-                    },
-                )
-            }
-            Text(
-                "Your details set your zones, calories and strain. They stay on this phone and in your own cloud backup if you use one.",
-                style = body(13.sp, Palette.Faint),
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-        }
-    }
-}
 
 @Composable
 fun UnitsScreen(settings: UserSettings, onChange: (UserSettings) -> Unit, onBack: () -> Unit) {
@@ -119,7 +62,7 @@ fun UnitsScreen(settings: UserSettings, onChange: (UserSettings) -> Unit, onBack
                     { Choice("Theme", listOf("Match phone", "Light", "Dark"), themes.indexOf(settings.theme)) { onChange(settings.copy(theme = themes[it])) } },
                     { Choice("Clock", listOf("Match phone", "12-hour", "24-hour"), clocks.indexOf(settings.clock)) { onChange(settings.copy(clock = clocks[it])) } },
                     { Choice("Distance", listOf("Kilometres", "Miles"), settings.distance.ordinal) { onChange(settings.copy(distance = DistanceUnit.entries[it])) } },
-                    { Choice("Weight", listOf("Kilograms", "Pounds"), masses.indexOf(settings.mass)) { onChange(settings.copy(mass = masses[it])) } },
+                    { Choice("Weight and height", listOf("kg, cm", "lb, ft"), masses.indexOf(settings.mass)) { onChange(settings.copy(mass = masses[it])) } },
                 )
             }
             MenuGroup("Hide scores on Home") {
