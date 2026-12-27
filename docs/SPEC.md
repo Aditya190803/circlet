@@ -64,7 +64,7 @@ UI) without WHOOP's cloud. Everything is computed and stored on the phone. The p
 
 ## 3. Protocol facts (Gen 4)
 
-Verified by OpenStrap on real bands and consistent with the decompiled official app. The
+Verified by OpenStrap on real bands and consistent with the official app. The
 authoritative references are `..\ref\research\PROTOCOL.md` and `..\ref\protocol\lib\src\*`.
 
 - Frame: `AA | u16 LE size | crc8(size, poly 0x07) | inner padded to 4 | u32 LE crc32(inner)`,
@@ -116,14 +116,14 @@ the current source's HELLO timestamp supplies the bootstrap clock reading.
   bytes [91:94] plus u32 build suffix [94], wrist flag [102]. A missing/failed HELLO
   or invalid identity fails setup. Replies correlate opcode and originating sequence.
   Gen 5 can emit two HELLO responses; a duplicate never completes the next command.
-  Official-app cross-check (`uj0/v.java`): revision-3 bodies of at least 111 bytes
+  Official-app cross-check: revision-3 bodies of at least 111 bytes
   report account lock in bit 0x40 of body[103], with a u32 seconds counter at [107].
   Body[102] is wrist status. A locked strap fails setup with a clear account-lock
   error and stops automatic reconnects; no certificate/unlock commands 0x9B–0x9F
   are sent. Older/truncated layouts do not invent lock status.
-  The official parser identifies body[87:91] as PCBA id, while OpenStrap calls
-  it opticalDiscriminator and labels [83] PCBA. The supplied decompiler findings
-  label 0–37 Maverick/WHOOP 5.0 and 48–85 Goose/MG; OpenStrap's HELLO tests label
+  The official app identifies body[87:91] as PCBA id, while OpenStrap calls
+  it opticalDiscriminator and labels [83] PCBA. The official app
+  labels 0–37 Maverick/WHOOP 5.0 and 48–85 Goose/MG; OpenStrap's HELLO tests label
   discriminator 0 MG and 82 ordinary WHOOP 5.0. Until hardware resolves those
   conflicting product names, the UI uses the combined WHOOP 5.0 / MG label.
 - Revision-1 HELLO timestamps within 2000 ms of freshly sampled phone time skip
