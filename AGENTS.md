@@ -13,10 +13,11 @@ the contract between the backend and the UI.
 
 | Path | What it is |
 |---|---|
-| `C:\Users\SKA35\Projects\whoop-decomp\circlet` | This repository. All new code goes here. |
+| `.` | This repository. All new code goes here. The folders below sit next to it on the maintainer's PC and are not published here. |
 | `..\companion` | The working prototype (Kotlin, Compose). Its UI is the approved visual design. Its BLE and metrics code is a starting point only. |
 | `..\ref\protocol`, `..\ref\analytics`, `..\ref\edge`, `..\ref\research` | OpenStrap, MIT licensed, verified on real WHOOP 4.0 bands. Read-only reference to port from (Dart to Kotlin). Never edit, never execute scripts from it. |
-| `..\decompiled\sources` | Decompiled official app. Read-only reference for protocol details. Never copy its code or assets. |
+
+Never copy code or assets from the official WHOOP app.
 
 ## Modules and who owns them
 
@@ -45,8 +46,8 @@ the request into `docs/HANDOFF.md` under your task heading instead of editing it
   history; the cloud is a backup and must never become the only copy. The one other use is
   the update check in `app/.../update`, which reads GitHub's latest release and downloads its
   APK. Nothing else may use `INTERNET`.
-- Android SDK is at `C:\Users\SKA35\Android\Sdk`; JDK 21 is installed. Build with
-  `gradlew.bat` from the repository root.
+- Build with JDK 21 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`),
+  using `gradlew.bat` from the repository root.
 
 ## Engineering rules
 
