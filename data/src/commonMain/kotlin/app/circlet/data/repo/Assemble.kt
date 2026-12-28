@@ -12,14 +12,19 @@ import kotlinx.datetime.LocalDate
 
 /** The activity table wins over the copy stored inside the day payload, so an edit shows up immediately. */
 internal fun assemble(date: LocalDate, row: DaySummaryEntity?, activities: List<ActivityEntity>): DaySummary {
-    val base = if (row == null) {
+    val base = if (row == null) null else try {
+        DayCodec.decode(row.payload)
+    } catch (error: Exception) {
+        null
+    }
+    return assemble(date, base, activities)
+}
+
+internal fun assemble(date: LocalDate, day: DaySummary?, activities: List<ActivityEntity>): DaySummary {
+    val base = if (day == null) {
         emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)
     } else {
-        try {
-            DayCodec.decode(row.payload).copy(date = date)
-        } catch (error: Exception) {
-            emptyDay(date, AbsentReason.NOT_ENOUGH_DATA)
-        }
+        day.copy(date = date)
     }
     return base.copy(activities = activities.mapNotNull { it.visibleActivity() })
 }

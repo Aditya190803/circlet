@@ -264,6 +264,11 @@ fun cardioStager(
     val lfhf = DoubleArray(nEpoch) { Double.NaN }
     val rk = DoubleArray(nEpoch) { Double.NaN }
 
+    // Timestamp bounds are monotonic for normal sensor streams. Find all window
+    // edges in two sweeps instead of doing two binary searches per feature window.
+    val rmssdBounds = beatWindowBounds(rrTsMs, accel, n, nEpoch, perEpoch, 150 * 1000)
+    val remBounds = beatWindowBounds(rrTsMs, accel, n, nEpoch, perEpoch, 90 * 1000)
+
     // Epochs are independent: motion, HR, RMSSD, SDNN and the REM window only
     // read shared inputs and write their own slot, so this runs in parallel
     // with the slots assembled in order. RMSSD and SDNN share one beat
@@ -284,10 +289,10 @@ fun cardioStager(
         }
         if (hv.isNotEmpty()) hr[e] = mean(hv)!!
         if (hv.size >= 2) hrSd[e] = stddev(hv) ?: 0.0
-        val clean = cleanBeatsInWindow(rrMs, rrTsMs, accel, s, t)
+        val clean = cleanBeatsInWindow(rrMs, rrTsMs, accel, s, t, bounds = rmssdBounds[e])
         rmssd[e] = rmssdOf(clean)
         sdnn[e] = sdnnOf(clean)
-        val rem = windowRemFeatures(rrMs, rrTsMs, accel, s, t)
+        val rem = windowRemFeatures(rrMs, rrTsMs, accel, s, t, remBounds[e])
         if (rem.lfhf != null) lfhf[e] = rem.lfhf
         if (rem.rk != null) rk[e] = rem.rk
     }
@@ -571,6 +576,76 @@ private class CleanBeats(
     val seam: List<Boolean>,
 )
 
+private data class BeatWindowBounds(val from: Int, val until: Int)
+
+private fun beatWindowBounds(
+    rrTsMs: List<Double>,
+    accel: List<AccelSample>,
+    sampleCount: Int,
+    nEpoch: Int,
+    perEpoch: Int,
+    halfWinMs: Int,
+): Array<BeatWindowBounds?> {
+    val out = arrayOfNulls<BeatWindowBounds>(nEpoch)
+    if (rrTsMs.isEmpty()) return out
+    var monotonic = true
+    var previousCentre = Double.NEGATIVE_INFINITY
+    for (e in 0 until nEpoch) {
+        val mid = (e * perEpoch + min((e + 1) * perEpoch, sampleCount)) / 2
+        val centre = accel[mid].tsMs
+        if (centre < previousCentre) monotonic = false
+        previousCentre = centre
+    }
+    if (!monotonic) {
+        for (e in 0 until nEpoch) {
+            val s = e * perEpoch
+            val t = min(s + perEpoch, sampleCount)
+            val mid = (s + t) / 2
+            val centre = accel[mid].tsMs
+            out[e] = BeatWindowBounds(
+                lowerBound(rrTsMs, centre - halfWinMs),
+                upperBound(rrTsMs, centre + halfWinMs),
+            )
+        }
+        return out
+    }
+    var from = 0
+    var until = 0
+    for (e in 0 until nEpoch) {
+        val s = e * perEpoch
+        val t = min(s + perEpoch, sampleCount)
+        val mid = (s + t) / 2
+        val centre = accel[mid].tsMs
+        val lo = centre - halfWinMs
+        val hi = centre + halfWinMs
+        while (from < rrTsMs.size && rrTsMs[from] < lo) from++
+        if (until < from) until = from
+        while (until < rrTsMs.size && rrTsMs[until] <= hi) until++
+        out[e] = BeatWindowBounds(from, until)
+    }
+    return out
+}
+
+private fun lowerBound(values: List<Double>, target: Double): Int {
+    var lo = 0
+    var hi = values.size
+    while (lo < hi) {
+        val mid = (lo + hi) ushr 1
+        if (values[mid] < target) lo = mid + 1 else hi = mid
+    }
+    return lo
+}
+
+private fun upperBound(values: List<Double>, target: Double): Int {
+    var lo = 0
+    var hi = values.size
+    while (lo < hi) {
+        val mid = (lo + hi) ushr 1
+        if (values[mid] <= target) lo = mid + 1 else hi = mid
+    }
+    return lo
+}
+
 private fun windowRmssd(
     rrMs: List<Double>,
     rrTsMs: List<Double>,
@@ -614,6 +689,7 @@ private fun cleanBeatsInWindow(
     s: Int,
     t: Int,
     halfWinMs: Int = 150 * 1000,
+    bounds: BeatWindowBounds? = null,
 ): CleanBeats {
     val empty = CleanBeats(emptyList(), emptyList(), emptyList())
     if (rrMs.isEmpty() || rrTsMs.size != rrMs.size) return empty
@@ -622,23 +698,15 @@ private fun cleanBeatsInWindow(
     val centreMs = accel[mid].tsMs
     val lo = centreMs - halfWinMs
     val hi = centreMs + halfWinMs
-    var a = 0
-    var b = rrTsMs.size
-    while (a < b) {
-        val m = (a + b) ushr 1
-        if (rrTsMs[m] < lo) {
-            a = m + 1
-        } else {
-            b = m
-        }
-    }
+    val a = bounds?.from ?: lowerBound(rrTsMs, lo)
+    val end = bounds?.until ?: upperBound(rrTsMs, hi)
     val beats = ArrayList<Double>()
     val tsSec = ArrayList<Double>()
     val seam = ArrayList<Boolean>()
     var prev: Double? = null
     var broken = true
     var i = a
-    while (i < rrMs.size) {
+    while (i < end) {
         val ts = rrTsMs[i]
         if (ts > hi) break
         val v = rrMs[i]
@@ -779,8 +847,9 @@ private fun windowRemFeatures(
     accel: List<AccelSample>,
     s: Int,
     t: Int,
+    bounds: BeatWindowBounds? = null,
 ): RemFeatures {
-    val win = cleanBeatsInWindow(rrMs, rrTsMs, accel, s, t, halfWinMs = 90 * 1000)
+    val win = cleanBeatsInWindow(rrMs, rrTsMs, accel, s, t, halfWinMs = 90 * 1000, bounds = bounds)
     val beats = win.beats
     val beatTsSec = win.tsSec
     if (beats.size < 16) return RemFeatures(null, null)

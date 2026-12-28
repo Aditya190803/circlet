@@ -70,7 +70,18 @@ internal class CloudMirror(
         val format = remote.format()
         if (format != null && format != 1) throw CloudFailure("Update Circlet before opening this cloud database.")
         if (format != null) {
-            for (table in tables.values) remote.read(table.name, ::applyDownloaded)
+            val downloaded = tables.values.associate { table ->
+                val rows = mutableListOf<CloudRow>()
+                remote.read(table.name) { rows += it }
+                table.name to rows
+            }
+            applying {
+                inTransaction {
+                    for (rows in downloaded.values) {
+                        for (row in rows) applyDownloadedLocked(row)
+                    }
+                }
+            }
             remote.read("recordings") { row -> if (!session.outbox.contains(row.table, row.key)) recordings.restore(row) }
         }
         synchronized(monitor) {
@@ -139,19 +150,36 @@ internal class CloudMirror(
         val hour = json.getLong("hour")
         require(hourKey(hour) == row.key) { "Cloud hour does not match its data." }
         val rows = json.getJSONArray("rows")
-        for (index in 0 until rows.length()) {
-            val sample = rows.getJSONObject(index)
-            val epoch = sample.getLong("epochSecond")
-            require(epoch / 3600 == hour) { "A cloud sample lies outside its hour." }
-            applyCloudRow(db, samples, CloudRow("samples", cloudKey(epoch.toString()), packCloudJson(sample)), replace = false)
+        inTransaction {
+            val insert = compileCloudInsert(db, samples, replace = false)
+            try {
+                for (index in 0 until rows.length()) {
+                    val sample = rows.getJSONObject(index)
+                    val epoch = sample.getLong("epochSecond")
+                    require(epoch / 3600 == hour) { "A cloud sample lies outside its hour." }
+                    bindCloudJson(insert, samples, sample)
+                }
+            } finally {
+                insert.close()
+            }
+            // Downloaded samples are already in the cloud and must not be uploaded again.
+            db.execSQL("DELETE FROM cloud_hours WHERE hour=?", arrayOf(hour))
         }
-        // Downloaded samples are already in the cloud and must not be uploaded again.
-        db.execSQL("DELETE FROM cloud_hours WHERE hour=?", arrayOf(hour))
         loadedHours += hour
     }
 
-    private fun applyDownloaded(row: CloudRow) = applying {
-        if (session.outbox.contains(row.table, row.key)) return@applying
+    private inline fun inTransaction(block: () -> Unit) {
+        db.beginTransactionNonExclusive()
+        try {
+            block()
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun applyDownloadedLocked(row: CloudRow) {
+        if (session.outbox.contains(row.table, row.key)) return
         applyCloudRow(db, tables.getValue(row.table), row)
         db.execSQL("DELETE FROM cloud_changes WHERE table_name=? AND row_key=?", arrayOf(row.table, row.key))
     }

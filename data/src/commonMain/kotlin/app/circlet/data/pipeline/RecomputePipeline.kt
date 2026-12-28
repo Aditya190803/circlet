@@ -4,6 +4,7 @@ import app.circlet.core.HealthKind
 import app.circlet.data.db.inTransaction
 import app.circlet.core.ActivitySource
 import app.circlet.core.DayInput
+import app.circlet.core.DaySummary
 import app.circlet.data.codec.ActivityCodec
 import app.circlet.data.codec.DayCodec
 import app.circlet.data.codec.ProfileCodec
@@ -99,12 +100,13 @@ internal class RecomputePipeline(
     suspend fun recomputeDirty() {
         gate.withLock {
             var attempts = 0
+            val historyCache = LinkedHashMap<String, DaySummary>()
             while (attempts++ < 8) {
                 val dates = store.io { store.database.dirty().dates() }
                 if (dates.isEmpty()) break
                 var retry = false
                 for (iso in dates) {
-                    if (recomputeOne(LocalDate.parse(iso)) == Step.RETRY) retry = true
+                    if (recomputeOne(LocalDate.parse(iso), historyCache) == Step.RETRY) retry = true
                 }
                 if (!retry) break
             }
@@ -112,7 +114,7 @@ internal class RecomputePipeline(
         }
     }
 
-    private suspend fun recomputeOne(date: LocalDate): Step {
+    private suspend fun recomputeOne(date: LocalDate, historyCache: LinkedHashMap<String, DaySummary>): Step {
         if (!store.ensureCloudSamples(date)) return Step.FAILED
         val iso = date.toString()
         // Retention can remove the inputs while the saved night still trains the baseline.
@@ -130,7 +132,7 @@ internal class RecomputePipeline(
         }
         if (archived) return Step.DONE
         // Reads only. A commit that lands meanwhile bumps the generation, and the store step below retries.
-        val captured = store.io { capture(date) } ?: return Step.DONE
+        val captured = store.io { capture(date, historyCache) } ?: return Step.DONE
         val computed = try {
             store.dayEngine.computeDay(captured.input)
         } catch (error: Exception) {
@@ -163,6 +165,10 @@ internal class RecomputePipeline(
             }
         }
         if (!stored) return Step.RETRY
+        historyCache[iso] = computed
+        while (historyCache.size > OLDER_HISTORY_DAYS + HISTORY_DAYS + 1) {
+            historyCache.remove(historyCache.keys.first())
+        }
         return Step.DONE
     }
 
@@ -189,7 +195,7 @@ internal class RecomputePipeline(
         }
     }
 
-    private suspend fun capture(date: LocalDate): Captured? {
+    private suspend fun capture(date: LocalDate, historyCache: LinkedHashMap<String, DaySummary>): Captured? {
         val iso = date.toString()
         val generation = store.database.dirty().generation(iso) ?: return null
         val zone = store.time.zone()
@@ -201,16 +207,26 @@ internal class RecomputePipeline(
         // Fourteen recent nights with a recovery score are enough of a baseline.
         // Fewer than that, and an imported history older than this window still counts:
         // a row that exists but has no recovery score does not make the window "full".
-        val historyRows = if (recentRows.count { usableNight(it) } >= SPARSE_HISTORY_DAYS) {
+        fun decoded(row: DaySummaryEntity): DaySummary? =
+            (historyCache[row.date] ?: runCatching { DayCodec.decode(row.payload) }.getOrNull()).also { value ->
+                if (value != null) historyCache[row.date] = value
+            }
+        val recentDays = recentRows.associate { row -> row.date to decoded(row) }
+        val olderRows = if (recentRows.count { recentDays[it.date]?.recovery?.score?.present == true } >= SPARSE_HISTORY_DAYS) {
+            emptyList()
+        } else {
+            store.database.days().latestBefore(windowStart, OLDER_HISTORY_DAYS).asReversed()
+        }
+        val decodedRows = olderRows.associate { row -> row.date to decoded(row) } + recentDays
+        val historyRows = if (recentRows.count { recentDays[it.date]?.recovery?.score?.present == true } >= SPARSE_HISTORY_DAYS) {
             recentRows
         } else {
-            val older = store.database.days().latestBefore(windowStart, OLDER_HISTORY_DAYS).asReversed()
-            older + recentRows
+            olderRows + recentRows
         }
         val historyFrom = historyRows.firstOrNull()?.date ?: historyTo
         val historyActivities = store.database.activities().range(historyFrom, historyTo).groupBy { it.localDate }
         val history = historyRows.map { row ->
-            assemble(LocalDate.parse(row.date), row, historyActivities[row.date].orEmpty())
+            assemble(LocalDate.parse(row.date), decodedRows[row.date], historyActivities[row.date].orEmpty())
         }
         val storedActivities = store.database.activities().forDate(iso)
         val manual = storedActivities.mapNotNull { row ->
@@ -268,15 +284,6 @@ internal class RecomputePipeline(
         } catch (error: Exception) {
             return
         }
-    }
-
-    private fun usableNight(row: DaySummaryEntity): Boolean {
-        val day = try {
-            DayCodec.decode(row.payload)
-        } catch (error: Exception) {
-            return false
-        }
-        return day.recovery.score.present
     }
 
     private enum class Step { DONE, RETRY, FAILED }
