@@ -2,6 +2,7 @@ package app.circlet.data.cloud
 
 import android.database.Cursor
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteStatement
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Base64
@@ -83,6 +84,22 @@ internal fun applyCloudRow(db: SupportSQLiteDatabase, table: CloudTable, row: Cl
         json.put("added_naps", "")
     }
     require(json.keys().asSequence().toSet() == table.columns.toSet()) { "Cloud data has a different schema. Update Circlet." }
+    val key = cloudKey(json.get(table.primaryKey).toString())
+    require(key == row.key) { "Cloud row key does not match its data." }
+    applyCloudJson(db, table, json, replace)
+}
+
+/** Applies an already-decoded row without a compression/JSON roundtrip. */
+internal fun applyCloudJson(db: SupportSQLiteDatabase, table: CloudTable, json: JSONObject, replace: Boolean = true) {
+    val columns = json.keys().asSequence().toSet()
+    if (table.name == "samples" && columns == table.columns.toSet() - setOf("generation", "skinTemperatureCentiC", "bandState")) {
+        json.put("generation", "GEN4").put("skinTemperatureCentiC", JSONObject.NULL).put("bandState", JSONObject.NULL)
+    } else if (table.name == "raw_records" && columns == table.columns.toSet() - "archiveKey") {
+        json.put("archiveKey", json.getLong("epochSecond").toString())
+    } else if (table.name == "sleep_edits" && columns == table.columns.toSet() - "added_naps") {
+        json.put("added_naps", "")
+    }
+    require(json.keys().asSequence().toSet() == table.columns.toSet()) { "Cloud data has a different schema. Update Circlet." }
     val values = table.columns.map { column ->
         when (val value = json.get(column)) {
             JSONObject.NULL -> null
@@ -90,10 +107,37 @@ internal fun applyCloudRow(db: SupportSQLiteDatabase, table: CloudTable, row: Cl
             else -> value
         }
     }
-    val key = cloudKey(json.get(table.primaryKey).toString())
-    require(key == row.key) { "Cloud row key does not match its data." }
     db.execSQL(
         "INSERT OR ${if (replace) "REPLACE" else "IGNORE"} INTO \"${table.name}\" (${table.columns.joinToString { "\"$it\"" }}) VALUES (${values.joinToString { "?" }})",
         values.toTypedArray(),
     )
+}
+
+/** Creates one bound insert statement for a bundle and reuses it for every sample. */
+internal fun compileCloudInsert(db: SupportSQLiteDatabase, table: CloudTable, replace: Boolean = false): SupportSQLiteStatement =
+    db.compileStatement(
+        "INSERT OR ${if (replace) "REPLACE" else "IGNORE"} INTO \"${table.name}\" (${table.columns.joinToString { "\"$it\"" }}) VALUES (${table.columns.joinToString { "?" }})",
+    )
+
+internal fun bindCloudJson(statement: SupportSQLiteStatement, table: CloudTable, json: JSONObject) {
+    val columns = json.keys().asSequence().toSet()
+    if (table.name == "samples" && columns == table.columns.toSet() - setOf("generation", "skinTemperatureCentiC", "bandState")) {
+        json.put("generation", "GEN4").put("skinTemperatureCentiC", JSONObject.NULL).put("bandState", JSONObject.NULL)
+    } else if (table.name == "raw_records" && columns == table.columns.toSet() - "archiveKey") {
+        json.put("archiveKey", json.getLong("epochSecond").toString())
+    } else if (table.name == "sleep_edits" && columns == table.columns.toSet() - "added_naps") {
+        json.put("added_naps", "")
+    }
+    require(json.keys().asSequence().toSet() == table.columns.toSet()) { "Cloud data has a different schema. Update Circlet." }
+    table.columns.forEachIndexed { index, column ->
+        when (val value = json.get(column)) {
+            JSONObject.NULL -> statement.bindNull(index + 1)
+            is JSONObject -> statement.bindBlob(index + 1, Base64.getDecoder().decode(value.getString("blob")))
+            is Number -> if (value is Double || value is Float) statement.bindDouble(index + 1, value.toDouble()) else statement.bindLong(index + 1, value.toLong())
+            is Boolean -> statement.bindLong(index + 1, if (value) 1 else 0)
+            else -> statement.bindString(index + 1, value.toString())
+        }
+    }
+    statement.executeInsert()
+    statement.clearBindings()
 }

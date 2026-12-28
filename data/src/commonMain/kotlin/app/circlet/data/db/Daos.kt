@@ -64,6 +64,9 @@ interface DayDao {
     fun observe(date: String): Flow<DaySummaryEntity?>
 
     @Query("SELECT * FROM day_summaries WHERE date >= :fromDate AND date <= :toDate ORDER BY date")
+    fun observeRange(fromDate: String, toDate: String): Flow<List<DaySummaryEntity>>
+
+    @Query("SELECT * FROM day_summaries WHERE date >= :fromDate AND date <= :toDate ORDER BY date")
     suspend fun range(fromDate: String, toDate: String): List<DaySummaryEntity>
 
     @Query("SELECT * FROM day_summaries ORDER BY date")
@@ -94,6 +97,9 @@ interface ActivityDao {
 
     @Query("SELECT * FROM activities WHERE localDate = :date ORDER BY startMillis")
     fun observe(date: String): Flow<List<ActivityEntity>>
+
+    @Query("SELECT * FROM activities WHERE localDate >= :fromDate AND localDate <= :toDate ORDER BY localDate, startMillis")
+    fun observeRange(fromDate: String, toDate: String): Flow<List<ActivityEntity>>
 
     @Query("SELECT * FROM activities WHERE localDate >= :fromDate AND localDate <= :toDate ORDER BY startMillis")
     suspend fun range(fromDate: String, toDate: String): List<ActivityEntity>

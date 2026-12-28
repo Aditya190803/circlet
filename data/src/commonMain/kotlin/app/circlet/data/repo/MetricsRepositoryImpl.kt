@@ -66,14 +66,32 @@ internal class MetricsRepositoryImpl(
 
     override fun observeRange(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> {
         if (to < from) return flowOf(emptyList())
-        val dates = ArrayList<LocalDate>()
-        var date = from
-        while (date <= to) {
-            dates += date
-            date = date.plus(1, DateTimeUnit.DAY)
-        }
-        if (dates.size == 1) return observeDay(dates.first()).map { listOf(it) }
-        return combine(dates.map { observeDay(it) }) { days -> days.toList() }
+        return store.generation.flatMapLatest {
+            flow {
+                var date = from
+                while (date <= to) {
+                    noteStale(date)
+                    date = date.plus(1, DateTimeUnit.DAY)
+                }
+                emitAll(
+                    combine(
+                        store.database.days().observeRange(from.toString(), to.toString()),
+                        store.database.activities().observeRange(from.toString(), to.toString()),
+                    ) { dayRows, activityRows ->
+                        val days = dayRows.associateBy { it.date }
+                        val activities = activityRows.groupBy { it.localDate }
+                        buildList {
+                            var current = from
+                            while (current <= to) {
+                                val iso = current.toString()
+                                add(assemble(current, days[iso], activities[iso].orEmpty()))
+                                current = current.plus(1, DateTimeUnit.DAY)
+                            }
+                        }
+                    },
+                )
+            }
+        }.distinctUntilChanged()
     }
 
     override fun observeHalfHours(date: LocalDate, metric: MetricKind): Flow<List<Double?>> = observeDay(date).map { day ->
