@@ -18,31 +18,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: before-tabs
-            ref: master
-            theme: dark
-            part: tabs
-            gpu: swiftshader_indirect
-          - name: after-tabs
+          - name: checkin2
             ref: feat/check-in-and-activity-weeks
             theme: dark
-            part: tabs
-            gpu: swiftshader_indirect
-          - name: after-tabs-swangle
-            ref: feat/check-in-and-activity-weeks
-            theme: dark
-            part: tabs
+            part: pages
             gpu: swangle_indirect
-          - name: after-tour
+          - name: checkin2-light
             ref: feat/check-in-and-activity-weeks
-            theme: dark
-            part: tour
-            gpu: swiftshader_indirect
-          - name: after-rows
-            ref: feat/check-in-and-activity-weeks
-            theme: dark
-            part: rows
-            gpu: swiftshader_indirect
+            theme: light
+            part: pages
+            gpu: swangle_indirect
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,31 +78,8 @@ jobs:
           name: shots-${{ matrix.name }}
           path: shots
 
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: feat/check-in-and-activity-weeks
-          path: app-src
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-      - name: Build the side-by-side install
-        working-directory: app-src
-        run: |
-          ./gradlew :app:assembleDev --no-daemon
-          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/dev/app-dev.apk
-          git rev-parse HEAD
-      - uses: actions/upload-artifact@v4
-        with:
-          name: circlet-dev-apk
-          path: app-src/app/build/outputs/apk/dev/app-dev.apk
-
   commit:
-    needs: [screens, apk]
+    needs: [screens]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -127,14 +89,11 @@ jobs:
           pattern: shots-*
           merge-multiple: true
           path: docs/pr-21
-      - uses: actions/download-artifact@v4
-        with:
-          name: circlet-dev-apk
-          path: docs/pr-21/apk
       - name: Keep the screenshots on this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
           git add -f docs/pr-21
           git commit -m "Check-in and activities pictures" || exit 0
+          git pull --rebase origin pr-14-screenshots
           git push origin HEAD:pr-14-screenshots
