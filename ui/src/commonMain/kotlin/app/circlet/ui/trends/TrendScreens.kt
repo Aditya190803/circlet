@@ -645,10 +645,6 @@ private fun RecapBody(recap: WeeklyRecap) {
                 dates = recap.days.map { it.date },
             )
         }
-        StatRow(
-            name = "Days with readings",
-            value = recap.days.count { day -> MetricKind.values().any { day.metricValue(it).present } }.toString(),
-        )
     }
 }
 

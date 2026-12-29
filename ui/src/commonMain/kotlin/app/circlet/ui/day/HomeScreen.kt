@@ -598,18 +598,7 @@ private fun ActivitiesCard(
     onStartWorkout: (() -> Unit)?,
 ) {
     val format = LocalTimeFormat.current
-    Card(
-        if (isToday) "Today's activities" else "Activities",
-        trailing = {
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(Shapes.pill)
-                    .pressable(pressedScale = 0.88f, role = Role.Button, onClickLabel = "All activities", onClick = onOpenAllActivities),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Glyph.Expand, Palette.Dim, 18.dp) }
-        },
-    ) {
+    Card(if (isToday) "Today's activities" else "Activities") {
         if (loading) {
             repeat(2) { Skeleton(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(56.dp)) }
             return@Card

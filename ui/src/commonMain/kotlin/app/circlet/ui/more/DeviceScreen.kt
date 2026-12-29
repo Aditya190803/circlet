@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circlet.core.DoubleTapAction
 import app.circlet.core.LinkState
-import app.circlet.core.OnboardingChecks
 import app.circlet.core.StrapState
 import app.circlet.core.UserSettings
 import app.circlet.ui.day.DetailHeader
@@ -53,7 +52,6 @@ import kotlin.time.Clock
 fun DeviceSettingsScreen(
     strap: StrapState,
     settings: UserSettings,
-    checks: OnboardingChecks,
     access: Access,
     busy: StrapAction?,
     actions: MoreActions,
@@ -63,7 +61,7 @@ fun DeviceSettingsScreen(
         DetailHeader("Device settings", onBack = onBack)
         ScreenColumn {
             // A missing permission stops overnight syncing, so it is raised above the strap itself.
-            if (!access.ready) BackgroundSync(strap, checks, access)
+            if (!access.ready) BackgroundSync(access)
             if (strap.link == LinkState.UNPAIRED) {
                 Card("Strap") {
                     Text(
@@ -76,14 +74,14 @@ fun DeviceSettingsScreen(
             } else {
                 StrapCard(strap, settings, busy, actions)
             }
-            if (access.ready) BackgroundSync(strap, checks, access)
+            if (access.ready) BackgroundSync(access)
             if (strap.link != LinkState.UNPAIRED) ForgetStrap(strap, enabled = busy == null, onForget = actions.forget)
         }
     }
 }
 
 @Composable
-private fun BackgroundSync(strap: StrapState, checks: OnboardingChecks, access: Access) {
+private fun BackgroundSync(access: Access) {
     MenuGroup("Background sync") {
         if (access.ready) {
             ListRow("Working", subtitle = "Stays connected with the app closed and checks in every 15 minutes") {
@@ -96,10 +94,6 @@ private fun BackgroundSync(strap: StrapState, checks: OnboardingChecks, access: 
                 modifier = Modifier.padding(top = 12.dp),
             )
             AccessRows(access)
-        }
-        if (strap.link != LinkState.UNPAIRED) {
-            Divider()
-            ListRow("Strap association", subtitle = "Wakes Circlet when the strap is near", value = if (checks.companionDeviceAssociated) "On" else "Off")
         }
     }
 }

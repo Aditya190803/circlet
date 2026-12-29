@@ -63,8 +63,6 @@ fun HealthScreen(
     state: DayUiState,
     onOpenMonitor: () -> Unit,
     onOpenStress: () -> Unit,
-    onOpenRecords: () -> Unit,
-    onOpenRecap: () -> Unit,
     onOpenBreathe: () -> Unit,
     onOpenMetric: (MetricKind) -> Unit,
     healthspan: Loadable<Healthspan> = Loadable.Loading,
@@ -139,9 +137,7 @@ fun HealthScreen(
                     MenuRows(
                         onOpenCycle?.let { open -> { ListRow("Cycle", Glyph.Calendar, onClick = open) } },
                         { ListRow("Ask about your data", Glyph.Bulb, onClick = onOpenCoach) },
-                        { ListRow("Weekly recap", Glyph.Document, onClick = onOpenRecap) },
                         { ListRow("Breathe", Glyph.Breathing, onClick = onOpenBreathe) },
-                        { ListRow("Personal records", Glyph.Trophy, onClick = onOpenRecords) },
                     )
                 }
                 Text(

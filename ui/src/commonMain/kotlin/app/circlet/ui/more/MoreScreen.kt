@@ -67,7 +67,6 @@ class MoreActions(
     val trends: () -> Unit = {},
     val journal: () -> Unit = {},
     val alarms: () -> Unit = {},
-    val stress: () -> Unit = {},
     val workouts: () -> Unit = {},
     val data: () -> Unit = {},
     val importHistory: () -> Unit = {},
@@ -128,7 +127,6 @@ fun MoreScreen(
                 MenuRows(
                     { ListRow("My plan", Glyph.Target, onClick = actions.plan) },
                     { ListRow("Ask about your data", Glyph.Bulb, onClick = actions.coach) },
-                    { ListRow("Stress", Glyph.Stress, onClick = actions.stress) },
                     { ListRow("Breathe", Glyph.Breathing, onClick = actions.breathe) },
                 )
             }

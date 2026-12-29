@@ -202,23 +202,13 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
             Card("Sleep statistics") {
                 Row(Modifier.fillMaxWidth()) {
                     StatCell("Time in bed", sleep.timeInBed.hoursMinutes(), modifier = Modifier.weight(1f))
-                    StatCell(
-                        "Efficiency", sleep.efficiency.value?.toString(), "%",
-                        absent = sleep.efficiency.absentReason, modifier = Modifier.weight(1f),
-                    )
+                    StatCell("Fell asleep in", sleep.latency.inWholeMinutes.toString(), "min", modifier = Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth()) {
-                    StatCell("Fell asleep in", sleep.latency.inWholeMinutes.toString(), "min", modifier = Modifier.weight(1f))
                     val awake = sleep.wakeEvents.sumOf { it.duration.inWholeMinutes }
                     StatCell(
                         "Wake events", sleep.wakeEvents.size.toString(), if (awake > 0) "· $awake min" else "",
                         modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(Modifier.fillMaxWidth()) {
-                    StatCell(
-                        "Consistency", day.sleepConsistency.index.value?.decimal(0), "%",
-                        absent = day.sleepConsistency.index.absentReason, modifier = Modifier.weight(1f),
                     )
                     StatCell(
                         "Respiratory rate", day.heart.respiratoryRate.breathsPerMinute.value?.decimal(), "rpm",
@@ -226,21 +216,11 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                     )
                 }
             }
-        }
-        Card("Sleep duration and target") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Figure(
-                    sleep?.timeAsleep?.hoursMinutes(), "Asleep",
-                    absent = day.sleep.absentReason, modifier = Modifier.weight(1f),
-                )
-                Figure(
-                    day.sleepNeed.duration.value?.hoursMinutes(), "Tonight’s target", Palette.Sleep,
-                    absent = day.sleepNeed.duration.absentReason, alignEnd = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.inWholeMinutes?.toDouble(), Palette.Sleep) {
-                hoursMinutes(it.toInt())
+            Card("Hours asleep") {
+                Figure(sleep.timeAsleep.hoursMinutes(), "Asleep")
+                RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep.timeAsleep.inWholeMinutes.toDouble(), Palette.Sleep) {
+                    hoursMinutes(it.toInt())
+                }
             }
         }
         NapsCard(day, state.date)
@@ -359,8 +339,6 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                 day.heart.respiratoryRate.breathsPerMinute.value,
                 judged = true,
             ) { it.decimal() }
-            Divider()
-            MetricRow("Sleep performance", day.sleepPerformance.percent, "%") { it.toString() }
         }
         SkinTemperatureCard(day.skinTemperature)
         SectionTitle("Weekly Trends")
@@ -381,14 +359,6 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                 week.map { Palette.Neutral }, week.map { it.heart.hrv.rmssdMs.value?.decimal(0) ?: "" },
                 dates = week.map { it.date },
                 onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
-            )
-        }
-        Card("HRV in detail") {
-            MetricRow("SDNN", day.heart.hrv.sdnnMs, "ms") { it.decimal(0) }
-            Divider()
-            StatRow(
-                "LF / HF", day.heart.hrv.frequency?.lfHfRatio?.decimal(2),
-                absent = if (day.heart.hrv.frequency == null) day.heart.hrv.rmssdMs.absentReason ?: AbsentReason.NOT_ENOUGH_DATA else null,
             )
         }
     }
@@ -582,14 +552,10 @@ fun StrainScreen(
             ZoneBars(day.strain.zoneMinutes.takeIf { strain != null })
         }
         throughDay()
-        Card("Strain statistics") {
-            MetricRow("Average heart rate", day.heart.averageBpm, "bpm") { it.toString() }
+        Card("Heart rate") {
+            MetricRow("Average", day.heart.averageBpm, "bpm") { it.toString() }
             Divider()
-            MetricRow("Max heart rate", day.heart.maxBpm, "bpm") { it.toString() }
-            Divider()
-            MetricRow("Calories", day.calories, "kcal") { it.grouped() }
-            Divider()
-            MetricRow("Steps", day.steps.count, note = "Counted by this phone") { it.grouped() }
+            MetricRow("Highest", day.heart.maxBpm, "bpm") { it.toString() }
         }
         SectionTitle("Weekly Trends")
         Card("Strain") {
@@ -610,10 +576,6 @@ fun StrainScreen(
                 dates = week.map { it.date },
                 onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
-        }
-        Card("Fitness") {
-            MetricRow("VO2 max", day.vo2Max.mlPerKgMin, "ml/kg/min") { it.decimal() }
-            RangeBlock(day.references.forKind(MetricKind.VO2_MAX), day.vo2Max.mlPerKgMin.value, Palette.Strain) { it.decimal() }
         }
     }
 }
