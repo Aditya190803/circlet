@@ -21,6 +21,9 @@ def sh(*a):
     return subprocess.run(["adb", "shell", *a], capture_output=True, text=True).stdout
 
 
+# The image's own launcher stalls now and then, and its dialog would cover the app.
+sh("settings", "put", "global", "hide_error_dialogs", "1")
+
 W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm", "size"))[-1])
 DENSITY = int(re.findall(r"(\d+)", sh("wm", "density"))[-1]) / 160.0
 log("screen", W, H, DENSITY)
@@ -458,6 +461,13 @@ def tour():
         tap(find(name))
         pages(name.lower(), 6)
         go_back()
+
+
+def tabs():
+    launch()
+    close = find("Not today", "NOT TODAY")
+    if close:
+        tap(close)
     tab("Health")
     pages("health", 3)
     scroll_top()
@@ -528,6 +538,8 @@ if os.environ.get("ONLY_CHECK_IN") == "1":
         step("activities", activities)
     if part == "tour":
         step("tour", tour)
+    if part == "tabs":
+        step("tabs", tabs)
     if part == "rows":
         step("rows", rows)
         step("workout", workout)

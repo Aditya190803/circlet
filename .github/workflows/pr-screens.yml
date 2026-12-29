@@ -18,18 +18,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: before-tour
-            ref: master
-            theme: dark
-            part: tour
-          - name: before-rows
-            ref: master
-            theme: dark
-            part: rows
           - name: after-tour
             ref: feat/check-in-and-activity-weeks
             theme: dark
             part: tour
+          - name: after-tabs
+            ref: feat/check-in-and-activity-weeks
+            theme: dark
+            part: tabs
           - name: after-rows
             ref: feat/check-in-and-activity-weeks
             theme: dark
@@ -38,6 +34,14 @@ jobs:
             ref: feat/check-in-and-activity-weeks
             theme: dark
             part: pages
+          - name: light-tour
+            ref: feat/check-in-and-activity-weeks
+            theme: light
+            part: tour
+          - name: light-tabs
+            ref: feat/check-in-and-activity-weeks
+            theme: light
+            part: tabs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,7 +114,7 @@ jobs:
           path: app-src/app/build/outputs/apk/dev/app-dev.apk
 
   commit:
-    needs: screens
+    needs: [screens, apk]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -120,10 +124,14 @@ jobs:
           pattern: shots-*
           merge-multiple: true
           path: docs/pr-21
+      - uses: actions/download-artifact@v4
+        with:
+          name: circlet-dev-apk
+          path: docs/pr-21/apk
       - name: Keep the screenshots on this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add docs/pr-21
+          git add -f docs/pr-21
           git commit -m "Check-in and activities pictures" || exit 0
           git push origin HEAD:pr-14-screenshots
