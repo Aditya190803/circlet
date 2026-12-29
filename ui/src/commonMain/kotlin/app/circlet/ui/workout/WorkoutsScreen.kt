@@ -135,8 +135,8 @@ fun WorkoutsScreen(onBack: () -> Unit, onOpenActivity: (String, LocalDate) -> Un
         LaunchedEffect(newest) { if (list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
         if (sports.size > 1) {
             SportTabs(sports, sport) {
+                if (it != sport) vm.dropPicks()
                 picked = it?.name
-                vm.dropPicks()
                 scope.launch { list.scrollToItem(0) }
             }
         }

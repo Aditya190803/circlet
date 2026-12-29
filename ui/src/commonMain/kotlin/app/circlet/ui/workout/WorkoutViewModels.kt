@@ -79,7 +79,8 @@ class WorkoutsViewModel(
 
     /** Another sport's list hides what was picked, and nothing out of sight may be merged. Selecting goes on. */
     fun dropPicks() {
-        selected.update { picked -> picked?.let { emptySet() } }
+        // What is shown decides: picks that have all gone have already ended the selection.
+        selected.value = (state.value as? Loadable.Ready)?.value?.selected?.let { emptySet() }
     }
 
     /** Letting go of the last one ends the selection. */

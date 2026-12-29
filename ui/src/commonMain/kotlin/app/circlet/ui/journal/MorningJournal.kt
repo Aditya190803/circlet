@@ -148,6 +148,8 @@ class MorningJournalViewModel(
         job = viewModelScope.launch {
             val lastAsked = records.observe(RecordShelf.MORNING_JOURNAL).first()[ASKED]
             val date = morningQuestion(time.now().toLocalDateTime(time.zone()), lastAsked)
+            // Coming back to an open question keeps it and its answers, even when part of a save has already landed.
+            if (date != null && date == asking.value) return@launch
             val asked = date?.takeIf {
                 journal.observeEntry(it).first() == null && metrics.observeDay(it).first().hasData && settings.settings.value.askYesterday
             }

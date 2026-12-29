@@ -169,7 +169,7 @@ private fun Lane(name: String, band: ReferenceRange, ends: String, axis: RangeAx
             if (value != null) {
                 val line = 2.dp.toPx()
                 val halo = 2.dp.toPx()
-                val x = (axis.fraction(value) * size.width).coerceIn(halo + line / 2, size.width - halo - line / 2)
+                val x = (axis.fraction(value) * size.width).coerceAtMost(size.width - halo - line / 2).coerceAtLeast(halo + line / 2)
                 drawRect(Palette.Card, Offset(x - line / 2 - halo, 0f), Size(line + halo * 2, size.height))
                 drawRect(Palette.White, Offset(x - line / 2, 0f), Size(line, size.height))
             }
