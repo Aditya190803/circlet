@@ -25,11 +25,12 @@ class DefaultZonesTest {
     @Test
     fun withoutRestingHistoryTheBoundsAreBandsOfMaxHeartRate() {
         assertEquals(listOf(100, 120, 140, 160, 180, 200), defaultZoneBounds(profile(200), date, emptyList()))
+        assertEquals(listOf(100, 120, 140, 160, 180, 200), defaultZoneBounds(profile(200), date, List(13) { 60.0 }))
     }
 
     @Test
     fun withTwoWeeksOfRestingRateTheBoundsAreReserveBands() {
-        assertEquals(listOf(130, 144, 158, 172, 186, 200), defaultZoneBounds(profile(200), date, List(14) { 60.0 }))
+        assertEquals(listOf(116, 144, 158, 172, 186, 200), defaultZoneBounds(profile(200), date, List(14) { 60.0 }))
     }
 
     @Test

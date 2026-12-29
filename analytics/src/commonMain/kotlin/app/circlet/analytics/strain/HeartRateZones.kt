@@ -5,9 +5,12 @@ import app.circlet.analytics.support.sampleCadenceSeconds
 import kotlin.math.min
 
 // Ported from OpenStrap lib/src/onehz/workout/hr_zones.dart.
-// Display zones are the 50/60/70/80/90/100 percent bands, either of HRmax
-// (Tanaka 2001 when no override) or of heart-rate reserve (Karvonen 1957)
-// once 14 nights of resting heart rate exist.
+// Display zones are 50/60/70/80/90/100 percent of HRmax (Tanaka 2001 when no
+// override) before 14 nights of resting heart rate exist, and 40/60/70/80/90/100
+// percent of heart-rate reserve (Karvonen 1957) once 14 nights exist.
+// The 40% reserve start was fitted against 225 workouts in a WHOOP export
+// (~2.6 bpm MAE on zone-implied average HR); HRmax fallback stays at 50%
+// because 40% of HRmax sits near resting.
 
 internal data class DisplayZone(
     val number: Int,
@@ -64,6 +67,7 @@ internal data class HrPoint(val tsMs: Double, val hr: Double) {
 
 internal object HeartRateZones {
     val zoneEdges = doubleArrayOf(0.50, 0.60, 0.70, 0.80, 0.90, 1.00)
+    val reserveZoneEdges = doubleArrayOf(0.40, 0.60, 0.70, 0.80, 0.90, 1.00)
     const val RESERVE_MIN_DAYS = 14
 
     fun tanakaMaxHr(age: Double): Double = 208.0 - 0.7 * age
@@ -95,8 +99,8 @@ internal object HeartRateZones {
         val reserve = maxHr - rhr
         val built = ArrayList<DisplayZone>(5)
         for (i in 0 until 5) {
-            val lo = zoneEdges[i]
-            val hi = zoneEdges[i + 1]
+            val lo = reserveZoneEdges[i]
+            val hi = reserveZoneEdges[i + 1]
             built.add(DisplayZone(i + 1, rhr + lo * reserve, rhr + hi * reserve, lo, hi))
         }
         return HeartRateZoneSet(built, maxHr, source)
