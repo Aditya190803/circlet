@@ -1,0 +1,22 @@
+Performing Streamed Install
+Success
+    versionCode=58 minSdk=31 targetSdk=35
+    versionName=0.11.2-dev
+Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.circlet.dev/app.circlet.MainActivity
+TotalTime: 2112
+WaitTime: 2234
+Complete
+1-first-open pid=2863
+Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.circlet.dev/app.circlet.MainActivity
+TotalTime: 3710
+WaitTime: 3772
+Complete
+2-demo pid=3683
+3-demo-scrolled pid=3683
+4-trends pid=3683
