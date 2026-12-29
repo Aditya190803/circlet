@@ -5,24 +5,43 @@
 package app.circlet.analytics.sleep
 
 import kotlin.math.abs
+import kotlin.math.exp
 
 /** Nights before this one its sleep and wake times are compared with. */
-internal const val CONSISTENCY_NIGHTS = 3
+internal const val CONSISTENCY_NIGHTS = 4
 
 /** Nights further back than this are not recent enough to compare with. */
 internal const val CONSISTENCY_LOOKBACK_DAYS = 7
+
+/** Recency weights (lag 1..4, newest first) fitted to 73 nights in a WHOOP export (~2.6 points MAE). */
+private val CONSISTENCY_WEIGHTS = doubleArrayOf(0.3800, 0.2755, 0.1997, 0.1448)
+
+private const val CONSISTENCY_SCALE = 102.67
+private const val CONSISTENCY_DECAY = 0.002520
 
 /** When a night began and ended, in minutes after local midnight. */
 internal data class SleepClockTimes(val asleepAt: Int, val awakeAt: Int)
 
 /**
- * Sleep consistency: how far this night's sleep and wake times sit, on average, from the
- * nights in [before]. Fitted to WHOOP's "Sleep consistency %" (correlation 0.91, about 6 points off).
+ * Sleep consistency: recency-weighted clock distance from the prior nights in [before]
+ * (oldest first), mapped through exponential decay. Fitted to WHOOP's "Sleep consistency %"
+ * across 73 nights (correlation 0.95, about 2.6 points MAE). With fewer than
+ * [CONSISTENCY_NIGHTS] nights, the leading recency weights are re-normalised over them.
  */
 internal fun sleepConsistency(night: SleepClockTimes, before: List<SleepClockTimes>): Double? {
     if (before.isEmpty()) return null
-    val minutesApart = before.map { clockGap(night.asleepAt, it.asleepAt) + clockGap(night.awakeAt, it.awakeAt) }.average()
-    return (91.2 - 0.138 * minutesApart).coerceIn(0.0, 100.0)
+    val recent = before.takeLast(CONSISTENCY_NIGHTS)
+    var weightedGap = 0.0
+    var weightSum = 0.0
+    for (lag in recent.indices) {
+        val prior = recent[recent.lastIndex - lag]
+        val w = CONSISTENCY_WEIGHTS[lag]
+        val gap = clockGap(night.asleepAt, prior.asleepAt) + clockGap(night.awakeAt, prior.awakeAt)
+        weightedGap += w * gap
+        weightSum += w
+    }
+    val meanGap = weightedGap / weightSum
+    return (CONSISTENCY_SCALE * exp(-CONSISTENCY_DECAY * meanGap)).coerceIn(0.0, 100.0)
 }
 
 /** The shorter way round the clock, so 23:50 and 00:10 are 20 minutes apart. */

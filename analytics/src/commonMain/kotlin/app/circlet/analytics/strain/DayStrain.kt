@@ -23,37 +23,15 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 // Day strain, zone minutes, calories, and today's target.
-// Ported from OpenStrap lib/src/onehz/clinical/load_trimp.dart (Banister 1991),
-// workout/hr_zones.dart (Karvonen reserve, else Tanaka %HRmax), workout/calories.dart
-// (Keytel 2005 + Mifflin–St Jeor), and human/coaching.dart strainTarget.
-// The 0–21 number is strainScoreFromSeries: TRIMP above this user's own
-// quiet-waking heart-rate reserve. Fewer than three prior quiet days abstains.
+// Strain uses the unified zero-start HRR curve in LoadTrimp.kt.
+// Ported from OpenStrap lib/src/onehz/workout/hr_zones.dart (Karvonen reserve,
+// else Tanaka %HRmax), workout/calories.dart (Keytel 2005 + Mifflin–St Jeor),
+// and human/coaching.dart (strainTarget).
 
-/**
- * One local day's cardiovascular load.
- *
- * [priorQuietWakingHrr] is the trailing series of [dailyQuietFromSamples]
- * values from days strictly before [date], oldest first. [DaySummary] does
- * not store that level, so the day engine has to keep it.
- */
+/** One local day's cardiovascular load. */
 data class DayLoad(
     val strain: Strain,
     val calories: Metric<Int>,
-    val quietWakingHrr: Double?,
-)
-
-fun dailyQuietFromSamples(
-    samples: List<Sample>,
-    zone: TimeZone,
-    date: LocalDate,
-    now: Instant,
-    restingHeartRateBpm: Double?,
-    maxHeartRateBpm: Double?,
-): Double? = dailyQuietWakingHrr(
-    perMinuteBpm(samples.upTo(now), zone, date),
-    restingHeartRateBpm,
-    maxHeartRateBpm,
-    minMinutes = QUIET_HRR_TRAIT_MIN_MINUTES,
 )
 
 fun dayLoad(
@@ -63,7 +41,6 @@ fun dayLoad(
     date: LocalDate,
     now: Instant,
     restingHeartRateBpm: Double?,
-    priorQuietWakingHrr: List<Double>,
     priorResting: List<Double> = emptyList(),
 ): DayLoad {
     val clipped = samples.upTo(now)
@@ -74,28 +51,13 @@ fun dayLoad(
         return DayLoad(
             Strain(absent, ZoneMinutes.ZERO),
             Metric.absent(AbsentReason.NOT_WORN),
-            null,
         )
     }
     val maxHr = resolveMaxHr(profile, date)
-    val sex = banisterSex(profile.sex)
-    val quietToday = dailyQuietWakingHrr(minutes, restingHeartRateBpm, maxHr)
-    val personal = personalQuietWakingHrr(priorQuietWakingHrr)
-    val strainMetric = if (personal.value == null) {
-        personal.toCore(AbsentReason.CALIBRATING).let { Metric.absent<Double>(AbsentReason.CALIBRATING) }
-    } else {
-        strainScoreFromSeries(
-            minutes,
-            restingHeartRateBpm,
-            maxHr,
-            personal.value.hrr,
-            sex,
-            personal.value.settled,
-        ).toCore()
-    }
+    val strainMetric = strainScoreFromSeries(minutes, restingHeartRateBpm, maxHr).toCore()
     val zones = zoneMinutes(clipped, profile, zone, date, now, restingHeartRateBpm, priorResting)
     val kcal = dayCaloriesFromMinutes(minutes, profile, date, restingHeartRateBpm, maxHr, elapsedMinutes(zone, date, now))
-    return DayLoad(Strain(strainMetric, zones), kcal, quietToday)
+    return DayLoad(Strain(strainMetric, zones), kcal)
 }
 
 /**
@@ -298,11 +260,8 @@ internal fun perMinuteBpm(samples: List<Sample>, zone: TimeZone, date: LocalDate
 internal fun resolveMaxHr(profile: Profile, date: LocalDate): Double? {
     profile.maxHeartRateBpm?.let { return it.toDouble() }
     val age = profile.ageOn(date) ?: return null
-    return StrainScorer.tanakaHrMax(age.toDouble())
+    return HeartRateZones.tanakaMaxHr(age.toDouble())
 }
-
-internal fun banisterSex(sex: Sex): BanisterSex =
-    if (sex == Sex.FEMALE) BanisterSex.FEMALE else BanisterSex.MALE
 
 internal fun calorieSex(sex: Sex): String = when (sex) {
     Sex.MALE -> "male"

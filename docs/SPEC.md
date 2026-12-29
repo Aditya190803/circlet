@@ -35,7 +35,7 @@ UI) without WHOOP's cloud. Everything is computed and stored on the phone. The p
   detail screen), respiratory rate from beat intervals, HRV spot check.
 - Recovery (readiness): from ln-RMSSD against the personal baseline, resting heart rate,
   sleep, and respiratory rate deviation. Baseline calibration status is exposed.
-- Strain: TRIMP against the user's own heart-rate reserve mapped to 0-21; day strain and
+- Strain: thresholded exponential heart-rate-reserve load mapped to 0-21; day strain and
   per-activity strain; zone minutes; calories; strain target for today given recovery.
 - Stress: all-day score from heart rate and HRV with a timeline.
 - Workouts: auto-detected with a sport guess, manual start and stop with live screen data,

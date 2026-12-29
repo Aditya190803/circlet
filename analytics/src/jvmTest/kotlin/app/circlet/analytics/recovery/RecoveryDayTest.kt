@@ -84,22 +84,32 @@ class RecoveryDayTest {
         assertNull(score(ordinary().takeLast(3), 70.0, 52, 15.0, 85).score.value)
         val great = score(ordinary().takeLast(4), 140.0, 40, 12.0, 99)
         assertEquals(CalibrationStatus.CALIBRATING, great.calibration)
-        assertTrue("early ${great.score.value}", great.score.value!! in 58..70)
-        assertTrue(score(ordinary().takeLast(4), 30.0, 70, 19.0, 40).score.value!! in 44..56)
+        assertTrue("early great ${great.score.value}", great.score.value!! in 64..76)
+        val poor = score(ordinary().takeLast(4), 30.0, 70, 19.0, 40)
+        assertTrue("early poor ${poor.score.value}", poor.score.value!! in 40..54)
     }
 
     @Test
-    fun theScaleIsLinearAroundTheTypicalScoreAndHeldInsideOneToNinetyNine() {
+    fun theScaleIsLogisticAroundTheTypicalScoreAndHeldInsideOneToNinetyNine() {
         assertEquals(recoveryTypicalScore, recoveryScore(0.0), 1e-9)
-        assertEquals(recoveryTypicalScore + recoveryPointsPerZ, recoveryScore(1.0), 1e-9)
-        assertEquals(99.0, recoveryScore(5.0), 1e-9)
-        assertEquals(1.0, recoveryScore(-5.0), 1e-9)
+        assertEquals(58.82, recoveryScore(0.0), 0.05)
+        assertTrue(recoveryScore(1.0) > recoveryScore(0.0))
+        assertTrue(recoveryScore(2.0) > recoveryScore(1.0))
+        assertTrue(recoveryScore(2.0) - recoveryScore(1.0) < recoveryScore(1.0) - recoveryScore(0.0))
+        assertTrue(recoveryScore(-1.0) < recoveryScore(0.0))
+        assertTrue(recoveryScore(5.0) in 97.0..99.0)
+        assertTrue(recoveryScore(-5.0) in 1.0..3.0)
     }
 
     @Test
-    fun driverPointsShowWhatRaisedTheScore() {
+    fun driverPointsShowWhatRaisedTheScoreAndSumToTheMoveFromBaseline() {
         val r = score(ordinary(), 84.0, 52, 15.0, 85)
         val hrv = r.drivers.first { it.kind == app.circlet.core.RecoveryDriverKind.HRV }
         assertTrue(hrv.contribution!! > 0.0)
+        val mixed = score(ordinary(), 86.0, 55, 15.0, 72)
+        val sum = mixed.drivers.sumOf { it.contribution ?: 0.0 }
+        assertEquals(mixed.score.value!!.toDouble(), recoveryTypicalScore + sum, 0.6)
+        assertTrue(mixed.drivers.first { it.kind == app.circlet.core.RecoveryDriverKind.HRV }.contribution!! > 0.0)
+        assertTrue(mixed.drivers.first { it.kind == app.circlet.core.RecoveryDriverKind.SLEEP }.contribution!! < 0.0)
     }
 }

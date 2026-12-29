@@ -5,7 +5,6 @@ import app.circlet.analytics.strain.CalorieProfile
 import app.circlet.analytics.strain.Calories
 import app.circlet.analytics.strain.HeartRateZones
 import app.circlet.analytics.strain.HrPoint
-import app.circlet.analytics.strain.banisterSex
 import app.circlet.analytics.strain.calorieSex
 import app.circlet.analytics.strain.resolveMaxHr
 import app.circlet.analytics.strain.strainScoreFromSeries
@@ -39,8 +38,8 @@ import kotlinx.datetime.toLocalDateTime
 // and workout.dart. A detected bout is a suggestion: heart rate at or above
 // max(RHR+40, RHR+0.45·HRR) for 12 minutes. The 1 Hz stream cannot type a
 // sport (Mannini HAR needs ~100 Hz); the phone's steps can name a walk or a
-// run, and anything else stays "detected" at low confidence. A recorded window and a merge of windows use the same Banister
-// strain, zones, calories, and heart-rate recovery as a detected bout.
+// run, and anything else stays "detected" at low confidence. A recorded window and a merge of windows use the same strain,
+// zones, calories, and heart-rate recovery as a detected bout.
 
 fun detectActivities(
     samples: List<Sample>,
@@ -49,8 +48,6 @@ fun detectActivities(
     date: LocalDate,
     now: Instant,
     restingHeartRateBpm: Double?,
-    quietWakingHrr: Double?,
-    quietSettled: Boolean,
     priorResting: List<Double> = emptyList(),
     saved: List<Pair<Instant, Instant>> = emptyList(),
     phoneSteps: List<StepReading> = emptyList(),
@@ -93,8 +90,6 @@ fun detectActivities(
             sportConfidence = if (named == null) Confidence.LOW else Confidence.MEDIUM,
             id = "auto-${bout.startSec}",
             restingHeartRateBpm = restingHeartRateBpm,
-            quietWakingHrr = quietWakingHrr,
-            quietSettled = quietSettled,
             priorResting = priorResting,
         )
     }
@@ -109,13 +104,11 @@ fun recordedActivity(
     sport: Sport,
     id: String,
     restingHeartRateBpm: Double?,
-    quietWakingHrr: Double?,
-    quietSettled: Boolean,
     priorResting: List<Double> = emptyList(),
     pauses: List<WorkoutPause> = emptyList(),
 ): Activity = windowActivity(
     samples, profile, zone, start, end, sport, ActivitySource.MANUAL, null, id,
-    restingHeartRateBpm, quietWakingHrr, quietSettled, priorResting, pauses,
+    restingHeartRateBpm, priorResting, pauses,
 )
 
 fun mergeActivities(
@@ -124,8 +117,6 @@ fun mergeActivities(
     profile: Profile,
     zone: TimeZone,
     restingHeartRateBpm: Double?,
-    quietWakingHrr: Double?,
-    quietSettled: Boolean,
     priorResting: List<Double> = emptyList(),
 ): Activity {
     require(activities.isNotEmpty())
@@ -141,7 +132,7 @@ fun mergeActivities(
         samples, profile, zone, start, end, sport, source,
         if (source == ActivitySource.AUTO) Confidence.LOW else null,
         "merged-" + activities.joinToString("-") { it.id },
-        restingHeartRateBpm, quietWakingHrr, quietSettled, priorResting,
+        restingHeartRateBpm, priorResting,
         activities.flatMap { it.pauses },
     )
 }
@@ -179,8 +170,6 @@ private fun windowActivity(
     sportConfidence: Confidence?,
     id: String,
     restingHeartRateBpm: Double?,
-    quietWakingHrr: Double?,
-    quietSettled: Boolean,
     priorResting: List<Double>,
     pauses: List<WorkoutPause> = emptyList(),
 ): Activity {
@@ -191,18 +180,7 @@ private fun windowActivity(
     val date = start.toLocalDateTime(zone).date
     val maxHr = resolveMaxHr(profile, date)
     val minutes = perMinuteIn(inside, pauses)
-    val strain = if (quietWakingHrr == null) {
-        Metric.absent<Double>(AbsentReason.CALIBRATING)
-    } else {
-        strainScoreFromSeries(
-            minutes,
-            restingHeartRateBpm,
-            maxHr,
-            quietWakingHrr,
-            banisterSex(profile.sex),
-            quietSettled,
-        ).toCore()
-    }
+    val strain = strainScoreFromSeries(minutes, restingHeartRateBpm, maxHr).toCore()
     val avg = if (bpm.isEmpty()) {
         Metric.absent<Int>(if (inside.isEmpty()) AbsentReason.NOT_WORN else AbsentReason.NOT_ENOUGH_DATA)
     } else {

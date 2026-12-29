@@ -16,10 +16,7 @@ import app.circlet.analytics.temperature.scoreSkinTemp
 import app.circlet.analytics.temperature.skinTempUnit
 import app.circlet.core.SkinTemperatureUnit.ADC_COUNTS
 import app.circlet.core.Steps
-import app.circlet.analytics.strain.QUIET_HRR_TRAIT_MIN_MINUTES
-import app.circlet.analytics.strain.dailyQuietWakingHrr
 import app.circlet.analytics.strain.dayLoad
-import app.circlet.analytics.strain.personalQuietWakingHrr
 import app.circlet.analytics.strain.resolveMaxHr
 import app.circlet.analytics.strain.targetStrain
 import app.circlet.analytics.stress.dayStress
@@ -56,8 +53,9 @@ import kotlinx.datetime.toLocalDateTime
  * Version 17 discounts movement in stress and stops counting a raised heart rate twice.
  * Version 18 fits calories, sleep stages, consistency and sleep debt to a WHOOP export, and names walks and runs.
  * Version 19 widens the usual range of the overnight vitals to two robust spreads.
+ * Version 20 refits strain, HRR zones, sleep consistency, logistic recovery, and sleep baseline floor.
  */
-const val CIRCLET_ALGORITHM_VERSION: Int = 19
+const val CIRCLET_ALGORITHM_VERSION: Int = 20
 
 /** The [InsightEngine] the app passes to storage. The maths live in [CircletInsight]. */
 fun circletInsightEngine(): InsightEngine = CircletInsight()
@@ -74,11 +72,7 @@ class CircletDayEngine : DayEngine {
 
     override fun computeDay(input: DayInput): DaySummary {
         val history = input.history.sortedBy { it.date }.filter { it.date < input.date }
-        val priorQuiet = history.mapNotNull { quietWakingHrr(it, input.profile) }
         val priorResting = history.mapNotNull { it.heart.resting.bpm.value?.toDouble() }
-        val personal = personalQuietWakingHrr(priorQuiet)
-        val quiet = personal.value?.hrr
-        val quietSettled = personal.value?.settled == true
 
         // Stage sleep before computing heart metrics and strain for the evening target.
         val series = alignSamples(input.samples, input.now)
@@ -95,22 +89,15 @@ class CircletDayEngine : DayEngine {
             sleepEnd = session?.end,
         )
         val resting = heart.resting.bpm.value?.toDouble()
-        val load = provisionalLoad(
-            dayLoad(
-                samples = input.samples,
-                profile = input.profile,
-                zone = input.zone,
-                date = input.date,
-                now = input.now,
-                restingHeartRateBpm = resting,
-                priorQuietWakingHrr = priorQuiet,
-                priorResting = priorResting,
-            ),
-            input,
-            resting,
+        val load = dayLoad(
+            samples = input.samples,
+            profile = input.profile,
+            zone = input.zone,
+            date = input.date,
+            now = input.now,
+            restingHeartRateBpm = resting,
+            priorResting = priorResting,
         )
-        // Until three prior days give a personal quiet level, workouts are scored against today's own.
-        val activityQuiet = quiet ?: load.quietWakingHrr
         val sleep = finishSleep(segments, history, input.zone, input.date, input.profile, load.strain.score.value)
         // The tail sections only read what is already computed, so a full day
         // runs them concurrently and assembles the results in order. Small
@@ -118,7 +105,7 @@ class CircletDayEngine : DayEngine {
         val tail = if (input.samples.size < PARALLEL_TAIL_SAMPLES) {
             TailSections(
                 recovery = computeRecovery(heart, sleep.performance, history),
-                activities = activitiesOf(input, resting, activityQuiet, quietSettled, priorResting),
+                activities = activitiesOf(input, resting, priorResting),
                 motion = movementMinutes(
                     input.samples, input.zone, input.date, input.now, null, history.size,
                 ),
@@ -129,7 +116,7 @@ class CircletDayEngine : DayEngine {
         } else {
             parallel6(
                 { computeRecovery(heart, sleep.performance, history) },
-                { activitiesOf(input, resting, activityQuiet, quietSettled, priorResting) },
+                { activitiesOf(input, resting, priorResting) },
                 { movementMinutes(input.samples, input.zone, input.date, input.now, null, history.size) },
                 { dayStress(input.samples, input.zone, input.date, input.now, history, input.profile) },
                 { heartRateByMinute(input.samples, input.zone, input.date, input.now) },
@@ -232,24 +219,9 @@ private fun nightSamples(input: DayInput, session: app.circlet.core.SleepSession
     return input.samples.filter { it.epochSecond in start until end }
 }
 
-/**
- * Quiet-waking heart-rate reserve for one stored day, or null when that day
- * cannot support it. [DaySummary] does not store the level. The minute curve does.
- */
-fun quietWakingHrr(day: DaySummary, profile: Profile): Double? {
-    val minutes = day.heartRateByMinute
-    if (minutes.size != MINUTES_PER_DAY) return null
-    val resting = day.heart.resting.bpm.value?.toDouble() ?: return null
-    val maxHr = resolveMaxHr(profile, day.date) ?: return null
-    val series = List(MINUTES_PER_DAY) { index -> minutes[index]?.toDouble() ?: 0.0 }
-    return dailyQuietWakingHrr(series, resting, maxHr, minMinutes = QUIET_HRR_TRAIT_MIN_MINUTES)
-}
-
 private fun activitiesOf(
     input: DayInput,
     resting: Double?,
-    quiet: Double?,
-    quietSettled: Boolean,
     priorResting: List<Double>,
 ): List<Activity> {
     val saved = input.manualActivities.map { it.start to it.end }
@@ -260,8 +232,6 @@ private fun activitiesOf(
         date = input.date,
         now = input.now,
         restingHeartRateBpm = resting,
-        quietWakingHrr = quiet,
-        quietSettled = quietSettled,
         priorResting = priorResting,
         saved = saved,
         phoneSteps = input.phoneSteps,
@@ -276,8 +246,6 @@ private fun activitiesOf(
             sport = manual.sport,
             id = manual.id,
             restingHeartRateBpm = resting,
-            quietWakingHrr = quiet,
-            quietSettled = quietSettled,
             priorResting = priorResting,
             pauses = manual.pauses,
         )

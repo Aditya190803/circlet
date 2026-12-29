@@ -1,10 +1,8 @@
 package app.circlet.analytics.insight
 
-import app.circlet.analytics.engine.liveAnchors
 import app.circlet.analytics.motion.phoneStepsPerMinute
 import app.circlet.analytics.strain.CalorieProfile
 import app.circlet.analytics.strain.Calories
-import app.circlet.analytics.strain.banisterSex
 import app.circlet.analytics.strain.calorieSex
 import app.circlet.analytics.strain.resolveMaxHr
 import app.circlet.analytics.strain.strainCurveFromSeries
@@ -61,16 +59,14 @@ internal fun caloriesByHalfHour(day: DaySummary, profile: Profile): List<Double?
  * The strain score reached by the end of each half hour, while the strap was worn.
  * The stored minutes are rounded, so the curve is scaled to end on the day's own score.
  */
-internal fun strainByHalfHour(day: DaySummary, history: List<DaySummary>, profile: Profile): List<Double?>? {
+internal fun strainByHalfHour(day: DaySummary, profile: Profile): List<Double?>? {
     val score = day.strain.score.value ?: return null
     val minutes = day.minuteBpm() ?: return null
-    val anchors = liveAnchors(history + day, profile)
+    val resting = day.heart.resting.bpm.value?.toDouble() ?: return null
     val curve = strainCurveFromSeries(
         minutes,
-        anchors.restingHeartRateBpm,
+        resting,
         resolveMaxHr(profile, day.date),
-        anchors.quietWakingHrr,
-        banisterSex(profile.sex),
     ) ?: return null
     val end = curve.last()
     if (end <= 0.0 && score > 0.0) return null

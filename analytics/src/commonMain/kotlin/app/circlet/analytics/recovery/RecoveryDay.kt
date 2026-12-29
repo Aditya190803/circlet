@@ -1,8 +1,8 @@
 // Day-level recovery entry. Composes OpenStrap wellness/readiness_composite.dart
 // (personal-baseline robust z) with the ln(RMSSD) baseline from clinical/readiness_lnrmssd.dart.
-// Weights and the score mapping are fitted to a WHOOP data export (77 nights): WHOOP's
-// recovery follows HRV and sleep performance, and resting heart rate and breathing rate
-// add little once HRV is known. The fit reproduces WHOOP's score to about 6 points.
+// Weights and the logistic score curve are fitted to 63 calibrated nights in a WHOOP data export:
+// recovery follows HRV and sleep performance, with small contributions from resting heart rate
+// and breathing rate. The fit reproduces WHOOP's score to about 4.6 points MAE (r = 0.965).
 // Time is not read here.
 
 package app.circlet.analytics.recovery
@@ -20,6 +20,8 @@ import app.circlet.core.Recovery
 import app.circlet.core.RecoveryDriver
 import app.circlet.core.RecoveryDriverKind
 import app.circlet.core.SleepPerformance
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.ln
 
 /**
@@ -103,19 +105,20 @@ fun computeRecovery(
 /** Nights of each input a baseline keeps, newest first. Bounds the work when old history is loaded. */
 internal const val recoveryBaselineNights = 60
 
-/** Score of a night that sits exactly on this user's baseline. */
-internal const val recoveryTypicalScore = 57.0
+private const val recoveryLogisticIntercept = 0.3641
+private const val recoveryLogisticSlope = 1.1107
 
-/** Score points per unit of composite z. */
-internal const val recoveryPointsPerZ = 21.0
+/** Score of a night that sits exactly on this user's baseline. */
+internal val recoveryTypicalScore: Double = recoveryScore(0.0)
 
 /** Own nights needed before a low-confidence score is read against them. */
 internal const val recoveryEarlyNights = 4
 
 private fun recoveryPoints(z: Double): Int = roundHalfAwayFromZero(recoveryScore(z)).toInt()
 
-/** Linear in composite [z], held inside 1..99 as WHOOP's scores are. */
-internal fun recoveryScore(z: Double): Double = (recoveryTypicalScore + recoveryPointsPerZ * z).coerceIn(1.0, 99.0)
+/** Logistic in composite [z], smoothly saturating inside 1..99 as WHOOP's scores do. */
+internal fun recoveryScore(z: Double): Double =
+    (1.0 + 98.0 / (1.0 + exp(-(recoveryLogisticIntercept + recoveryLogisticSlope * z)))).coerceIn(1.0, 99.0)
 
 private data class NightInputs(val hrv: Double?, val rhr: Double?, val resp: Double?, val sleep: Double?)
 
@@ -129,10 +132,10 @@ private fun nightInputs(day: DaySummary) = NightInputs(
 /** The last [recoveryBaselineNights] values of each input before one night. */
 private class Baselines(val hrv: List<Double>, val rhr: List<Double>, val resp: List<Double>, val sleep: List<Double>) {
     fun inputsFor(night: NightInputs): List<ReadinessInput> = listOf(
-        hrvInput(night.hrv, hrv).copy(weight = 0.55),
-        rhrInput(night.rhr, rhr).copy(weight = 0.05),
-        respInput(night.resp, resp).copy(weight = 0.05),
-        ReadinessInput("sleep", night.sleep, sleep, goodSign = 1, weight = 0.35),
+        hrvInput(night.hrv, hrv).copy(weight = 0.5783),
+        rhrInput(night.rhr, rhr).copy(weight = 0.0439),
+        respInput(night.resp, resp).copy(weight = 0.0095),
+        ReadinessInput("sleep", night.sleep, sleep, goodSign = 1, weight = 0.3683),
     )
 
     companion object {
@@ -152,15 +155,25 @@ private class Baselines(val hrv: List<Double>, val rhr: List<Double>, val resp: 
     }
 }
 
+/**
+ * Attribute the curved score delta from baseline (`recoveryScore(z) - recoveryScore(0)`)
+ * across drivers using the exact secant slope, so driver points preserve signs and sum
+ * to the total move from baseline even in the logistic tails.
+ */
 private fun scorePoints(
     compositeZ: Double?,
     drivers: List<app.circlet.analytics.foundations.Driver>?,
 ): Map<String, Double> {
     if (compositeZ == null || drivers.isNullOrEmpty()) return emptyMap()
-    val full = recoveryScore(compositeZ)
+    val slope = if (abs(compositeZ) > 1e-6) {
+        (recoveryScore(compositeZ) - recoveryTypicalScore) / compositeZ
+    } else {
+        val p0 = 1.0 / (1.0 + exp(-recoveryLogisticIntercept))
+        98.0 * recoveryLogisticSlope * p0 * (1.0 - p0)
+    }
     val points = LinkedHashMap<String, Double>()
     for (driver in drivers) {
-        points[driver.label] = full - recoveryScore(compositeZ - driver.contribution)
+        points[driver.label] = slope * driver.contribution
     }
     return points
 }

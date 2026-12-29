@@ -87,7 +87,7 @@ class CircletInsight : InsightEngine {
     ): List<Double?> = when (metric) {
         MetricKind.STEPS -> stepsByHalfHour(day, phoneSteps, zone)
         MetricKind.CALORIES -> caloriesByHalfHour(day, profile)
-        MetricKind.STRAIN -> strainByHalfHour(day, history, profile)
+        MetricKind.STRAIN -> strainByHalfHour(day, profile)
         MetricKind.STRESS -> stressByHalfHour(day.stress.timeline, day.date.atStartOfDayIn(zone))
         else -> null
     } ?: List(HALF_HOURS_PER_DAY) { null }
