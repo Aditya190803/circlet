@@ -18,8 +18,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: before
+            ref: master
+            theme: dark
           - name: after
-            ref: feat/motion-polish
+            ref: feat/check-in-and-activity-weeks
+            theme: dark
+          - name: after-light
+            ref: feat/check-in-and-activity-weeks
+            theme: light
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +44,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Demo data for the pictures
+        run: python3 tools/.github/screens/demo_patch.py app-src ${{ matrix.theme }}
       - name: Build
         working-directory: app-src
         run: ./gradlew :app:assembleDebug --no-daemon
@@ -47,9 +56,12 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disable-animations: true
           script: |
+            adb root
+            adb shell setprop persist.sys.timezone Asia/Kolkata
             adb install -r app-src/app/build/outputs/apk/debug/app-debug.apk
-            ONLY_MOTION=1 python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
+            ONLY_CHECK_IN=1 python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
       - name: Clips to GIF
         if: always()
         run: |
@@ -73,11 +85,11 @@ jobs:
         with:
           pattern: shots-*
           merge-multiple: true
-          path: docs/pr-16/motion
+          path: docs/pr-21
       - name: Keep the screenshots on this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add docs/pr-16/motion
-          git commit -m "Motion clips" || exit 0
+          git add docs/pr-21
+          git commit -m "Check-in and activities pictures" || exit 0
           git push origin HEAD:pr-14-screenshots

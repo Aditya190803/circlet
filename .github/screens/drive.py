@@ -382,7 +382,63 @@ def motion():
         record_stop(rec, "bars")
 
 
+def check_in():
+    launch()
+    shot("c1-check-in")
+    if not find("Caffeine: yes"):
+        log("no full-page check-in here", [t for t, _ in nodes() if t != "|"][:40])
+        return
+    tap(find("Caffeine: yes"))
+    tap(find("One more Caffeine"))
+    tap(find("Alcohol: no"))
+    shot("c2-answered")
+    tap(find("Same as", exact=False))
+    shot("c3-same-as-the-day-before")
+    tap(find("Add a note"))
+    shot("c4-note")
+    tap(find("Manage tags"))
+    shot("c5-manage-tags")
+    go_back()
+    tap(find("SAVE"))
+    time.sleep(0.3)
+    shot("c6-saved")
+    log("after save", [t for t, _ in nodes() if t != "|"][:30])
+
+
+def activities():
+    launch()
+    close = find("Not today", "NOT TODAY")
+    if close:
+        tap(close)
+    tap(scroll_to("ALL ACTIVITIES", top=0.15, bottom=0.8))
+    time.sleep(2)
+    shot("a1-activities")
+    swipe_up()
+    shot("a2-scrolled")
+    for _ in range(3):
+        sh("input", "swipe", str(W // 2), str(int(H * 0.4)), str(W // 2), str(int(H * 0.8)), "250")
+    time.sleep(1)
+    if not find("Select"):
+        return
+    tap(find("Running"))
+    shot("a3-running")
+    tap(find("All"))
+    tap(find("Select"))
+    shot("a4-select")
+    walks = [b for t, b in nodes() if "Walking" in t and b[1] > H * 0.35]
+    log("walks", walks)
+    for b in walks[:2]:
+        tap(b)
+    shot("a5-two-selected")
+    tap(find("MERGE"))
+    shot("a6-merged")
+
+
 use_demo_backend()
+if os.environ.get("ONLY_CHECK_IN") == "1":
+    step("check_in", check_in)
+    step("activities", activities)
+    sys.exit(0)
 if os.environ.get("ONLY_MOTION") == "1":
     step("motion", motion)
     sys.exit(0)
