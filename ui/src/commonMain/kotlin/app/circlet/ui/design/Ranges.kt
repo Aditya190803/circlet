@@ -2,16 +2,16 @@ package app.circlet.ui.design
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,7 +21,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circlet.core.MetricKind
@@ -31,14 +34,14 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
-/** The visible span of a [RangeBar], from [low] at the left edge to [high] at the right. */
+/** The visible span of a set of [RangeLanes], from [low] at the left edge to [high] at the right. */
 data class RangeAxis(val low: Double, val high: Double) {
-    /** Where [value] sits along the bar: 0 at the left edge, 1 at the right, clamped to the bar. */
+    /** Where [value] sits along it: 0 at the left edge, 1 at the right, clamped to the edges. */
     fun fraction(value: Double): Float = ((value - low) / (high - low)).coerceIn(0.0, 1.0).toFloat()
 }
 
 /**
- * The axis a bar needs to show every band and the value. Each end is padded by a tenth of the
+ * The axis the lanes need to show every band and the value. Each end is padded by a tenth of the
  * span, or by one unit when the span is zero, so no band is drawn on the edge.
  * With nothing to show the axis is 0 to 1.
  */
@@ -71,9 +74,9 @@ fun rangeStatus(value: Double?, band: ReferenceRange?, digits: Int): RangeStatus
 }
 
 fun RangeStatus.words(): String = when (this) {
-    RangeStatus.BELOW -> "Below typical range"
-    RangeStatus.IN -> "Within typical range"
-    RangeStatus.ABOVE -> "Above typical range"
+    RangeStatus.BELOW -> "Below your range"
+    RangeStatus.IN -> "In your range"
+    RangeStatus.ABOVE -> "Above your range"
     RangeStatus.LEARNING -> "Learning your range"
 }
 
@@ -105,96 +108,64 @@ fun List<MetricReference>.forKind(kind: MetricKind): MetricReference? = firstOrN
 /** A skin temperature deviation as a signed number with no unit. The caller adds "SD". */
 fun Double.signedDeviation(digits: Int = 1): String = (if (this < 0) "−" else "+") + abs(this).decimal(digits)
 
+private val LaneHeight = 26.dp
+
 /**
- * A thin track with the two bands drawn so they never compete: the user's own usual band
- * as a solid stretch in [accent], the ideal band as an outline around the track, and a
- * marker at [value]. Null [value] draws no marker.
+ * The user's own band and the ideal one as two lanes on the same scale, each with its name on the left and
+ * its ends on the right, and one line down through both at [value]. Lanes that share a scale can be compared
+ * at a glance and never draw over each other. Without an ideal band there is one lane; without a personal one,
+ * its lane says why. [format] turns a band's end into the metric's own figure.
  */
 @Composable
-fun RangeBar(
-    value: Double?,
-    personal: ReferenceRange?,
-    ideal: ReferenceRange?,
-    modifier: Modifier = Modifier,
-    accent: Color = Palette.Teal,
-) {
+fun RangeLanes(value: Double?, ref: MetricReference, modifier: Modifier = Modifier, accent: Color = Palette.Teal, format: (Double) -> String) {
+    val personal = ref.personal
+    val ideal = ref.ideal
     val axis = rangeAxis(value, personal, ideal)
-    Canvas(modifier.fillMaxWidth().height(22.dp)) {
-        val middle = size.height / 2
-        val width = size.width
-        fun span(range: ReferenceRange, minimum: Float): Pair<Float, Float> {
-            val left = axis.fraction(range.low) * width
-            val length = (axis.fraction(range.high) * width - left).coerceAtLeast(minimum)
-            return left.coerceAtMost(width - length) to length
+    fun ends(band: ReferenceRange) = format(band.low) + (if (band.low < 0) " to " else "–") + format(band.high)
+    val spoken = listOfNotNull(
+        personal?.let { "Your range ${format(it.low)} to ${format(it.high)}" },
+        ideal?.let { "Ideal ${format(it.low)} to ${format(it.high)}" },
+    ).joinToString(". ")
+    Column(modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clearAndSetSemantics { contentDescription = spoken }) {
+        if (personal != null) {
+            Lane("Your range", personal, ends(personal), axis, value, accent)
+        } else {
+            Row(Modifier.fillMaxWidth().height(LaneHeight), verticalAlignment = Alignment.CenterVertically) {
+                Text("Your range", style = label(12.sp, Palette.Dim), maxLines = 1, modifier = Modifier.weight(1f))
+                Text(
+                    if (ref.personalDays < LEARNING_DAYS) "Learning, ${ref.personalDays} of $LEARNING_DAYS days" else "Too steady to give a range",
+                    style = label(12.sp, Palette.Faint), maxLines = 1,
+                )
+            }
         }
-        val track = 4.dp.toPx()
-        drawRoundRect(Palette.Track, Offset(0f, middle - track / 2), Size(width, track), CornerRadius(track / 2))
-        ideal?.let {
-            val outline = 14.dp.toPx()
-            val stroke = 1.dp.toPx()
-            val (left, length) = span(it, outline)
-            drawRoundRect(
-                IdealLine,
-                Offset(left + stroke / 2, middle - outline / 2),
-                Size(length - stroke, outline),
-                CornerRadius(outline / 2),
-                style = Stroke(stroke),
-            )
-        }
-        personal?.let {
-            val band = 6.dp.toPx()
-            val (left, length) = span(it, band)
-            drawRoundRect(accent, Offset(left, middle - band / 2), Size(length, band), CornerRadius(band / 2))
-        }
-        if (value != null) {
-            val x = axis.fraction(value) * width
-            val marker = Size(4.dp.toPx(), size.height - 4.dp.toPx())
-            val halo = 2.dp.toPx()
-            val left = (x - marker.width / 2).coerceIn(halo, width - marker.width - halo)
-            drawRoundRect(
-                Palette.Card,
-                Offset(left - halo, 0f),
-                Size(marker.width + halo * 2, size.height),
-                CornerRadius(marker.width / 2 + halo),
-            )
-            drawRoundRect(Palette.White, Offset(left, halo), marker, CornerRadius(marker.width / 2))
-        }
+        if (ideal != null) Lane("Ideal", ideal, ends(ideal), axis, value, Palette.Mark)
     }
 }
 
-private val IdealLine get() = Palette.Faint
+private const val LEARNING_DAYS = 7
 
-/**
- * The key under a [RangeBar], drawn with the same marks as the bar: a solid swatch for the
- * user's own band, an outlined one for the ideal band. [format] turns a band edge into the metric's unit.
- */
+/** One band on the shared [axis]. The side columns grow with the text size but match from lane to lane, so the scales line up. */
 @Composable
-fun RangeLegend(
-    personal: ReferenceRange?,
-    personalDays: Int,
-    ideal: ReferenceRange?,
-    format: (Double) -> String,
-    modifier: Modifier = Modifier,
-    accent: Color = Palette.Teal,
-) {
-    Row(modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 12.dp, height = 6.dp).clip(CircleShape).background(accent))
-        Spacer(Modifier.width(6.dp))
-        Text("Typical ", style = label(10.sp, Palette.Faint))
-        Text(
-            when {
-                personal != null -> "${format(personal.low)}${if (personal.low < 0) " to " else "–"}${format(personal.high)}"
-                personalDays < 7 -> "Learning · $personalDays of 7 nights"
-                else -> "Your nights are too alike to give a range"
-            },
-            style = if (personal != null) number(12.sp, Palette.Dim) else label(10.sp, Palette.Faint),
-        )
-        if (ideal != null) {
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(width = 14.dp, height = 10.dp).border(1.dp, IdealLine, CircleShape))
-            Spacer(Modifier.width(6.dp))
-            Text("Ideal ", style = label(10.sp, Palette.Faint))
-            Text("${format(ideal.low)}–${format(ideal.high)}", style = number(12.sp, Palette.Dim))
+private fun Lane(name: String, band: ReferenceRange, ends: String, axis: RangeAxis, value: Double?, color: Color) {
+    val side = with(LocalDensity.current) { 74.sp.toDp() }
+    Row(Modifier.fillMaxWidth().height(LaneHeight), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = label(12.sp, Palette.Dim), maxLines = 1, modifier = Modifier.width(side))
+        Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            val middle = size.height / 2
+            val track = 2.dp.toPx()
+            drawRoundRect(Palette.Track, Offset(0f, middle - track / 2), Size(size.width, track), CornerRadius(track / 2))
+            val thick = 8.dp.toPx()
+            val left = axis.fraction(band.low) * size.width
+            val length = (axis.fraction(band.high) * size.width - left).coerceAtLeast(thick)
+            drawRoundRect(color, Offset(left.coerceAtMost(size.width - length), middle - thick / 2), Size(length, thick), CornerRadius(thick / 2))
+            if (value != null) {
+                val line = 2.dp.toPx()
+                val halo = 2.dp.toPx()
+                val x = (axis.fraction(value) * size.width).coerceIn(halo + line / 2, size.width - halo - line / 2)
+                drawRect(Palette.Card, Offset(x - line / 2 - halo, 0f), Size(line + halo * 2, size.height))
+                drawRect(Palette.White, Offset(x - line / 2, 0f), Size(line, size.height))
+            }
         }
+        Text(ends, style = number(12.5.sp), textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(side))
     }
 }

@@ -110,7 +110,7 @@ fun references(
         },
         reference(
             MetricKind.SLEEP_EFFICIENCY,
-            band(prior.mapNotNull { it.sleep.value?.efficiency?.value?.toDouble() }, minDays),
+            band(prior.mapNotNull { it.sleep.value?.efficiency?.value?.toDouble() }, minDays, top = 100.0),
             ReferenceRange(85.0, 100.0),
             "85% and above is considered normal",
             "Clinical sleep criterion",
@@ -119,7 +119,7 @@ fun references(
         vo2MaxReference(profile.ageOn(date), profile.sex, prior, today?.vo2Max?.mlPerKgMin?.value, minDays),
         reference(
             MetricKind.STRAIN,
-            band(prior.mapNotNull { it.strain.score.value }, minDays),
+            band(prior.mapNotNull { it.strain.score.value }, minDays, top = 21.0),
             null,
             null,
             null,
@@ -127,7 +127,7 @@ fun references(
         ),
         reference(
             MetricKind.RECOVERY,
-            band(prior.mapNotNull { it.recovery.score.value?.toDouble() }, minDays),
+            band(prior.mapNotNull { it.recovery.score.value?.toDouble() }, minDays, top = 100.0),
             null,
             null,
             null,
@@ -135,7 +135,7 @@ fun references(
         ),
         reference(
             MetricKind.STRESS,
-            band(prior.mapNotNull { it.stress.score.value }, minDays),
+            band(prior.mapNotNull { it.stress.score.value }, minDays, top = 100.0),
             null,
             null,
             null,
@@ -154,14 +154,15 @@ fun references(
 
 private data class Personal(val band: ReferenceRange?, val days: Int)
 
-private fun band(values: List<Double>, minDays: Int, spreads: Double = 1.0): Personal {
+/** [top] is the highest the metric can read, so a band never promises more than its scale holds. */
+private fun band(values: List<Double>, minDays: Int, spreads: Double = 1.0, top: Double = Double.MAX_VALUE): Personal {
     if (values.size < minDays) return Personal(null, values.size)
     val base = robustBaseline(values, minValid = minDays)
     val center = base.center
     val scale = base.scale
     // A flat history has no spread to centre a band on; that is not a band of zero width.
     if (center == null || scale == null || scale == 0.0) return Personal(null, values.size)
-    return Personal(ReferenceRange((center - spreads * scale).coerceAtLeast(0.0), center + spreads * scale), values.size)
+    return Personal(ReferenceRange((center - spreads * scale).coerceAtLeast(0.0), (center + spreads * scale).coerceAtMost(top)), values.size)
 }
 
 private fun reference(

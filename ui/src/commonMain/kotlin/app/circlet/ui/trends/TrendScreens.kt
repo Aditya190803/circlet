@@ -42,8 +42,7 @@ import app.circlet.core.TrendRange
 import app.circlet.core.WeeklyRecap
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.commonReasons
-import app.circlet.ui.design.RangeBar
-import app.circlet.ui.design.RangeLegend
+import app.circlet.ui.design.RangeLanes
 import app.circlet.ui.design.RangeTag
 import app.circlet.ui.design.rangeStatus
 import app.circlet.ui.design.forKind
@@ -226,7 +225,7 @@ private class RangeDayViewModel(metrics: MetricsRepository, date: LocalDate, val
 /** Kinds judged against the user's usual band. For the others a day outside it is ordinary, so only the bar is drawn. */
 private val JUDGED_KINDS = setOf(MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.RESPIRATORY_RATE, MetricKind.SKIN_TEMPERATURE)
 
-/** Where [day]'s value sits against the user's own usual band and the ideal one. Absent when the day has no reference for [kind]. */
+/** Where [day]'s value sits against the user's own band and the ideal one. Absent when the day has no reference for [kind]. */
 @Composable
 private fun YourRangeCard(kind: MetricKind, day: DaySummary, today: LocalDate) {
     val ref = day.references.forKind(kind) ?: return
@@ -241,18 +240,12 @@ private fun YourRangeCard(kind: MetricKind, day: DaySummary, today: LocalDate) {
             if (status != null) RangeTag(status)
         }
         Spacer(Modifier.height(10.dp))
-        RangeBar(value, ref.personal, ref.ideal)
-        RangeLegend(
-            personal = ref.personal,
-            personalDays = ref.personalDays,
-            ideal = ref.ideal,
-            format = { kind.format(it) },
-        )
+        RangeLanes(value, ref) { kind.format(it) }
         commonReasons(kind, status)?.let {
             Text(it, style = body(13.sp, Palette.White), modifier = Modifier.padding(bottom = 8.dp))
         }
         Text(
-            "Typical is what your own last four weeks look like." + (ref.idealLabel?.let { " Ideal is a general guide, not a verdict on this day: ${it.replaceFirstChar(Char::lowercase)}." } ?: ""),
+            "Your range comes from your own last four weeks." + (ref.idealLabel?.let { " Ideal is a general guide: ${it.replaceFirstChar(Char::lowercase)}." } ?: ""),
             style = body(12.sp, Palette.Faint),
         )
     }

@@ -261,7 +261,7 @@ private fun MonitorBody(state: DayUiState, summary: DaySummary?, onOpenMetric: (
             )
         }
         Text(
-            "Your typical range covers about 19 in 20 of your nights from the last four weeks. Circlet measures these while you sleep, so wear your strap to bed to keep them current. " +
+            "Your range covers about 19 in 20 of your nights from the last four weeks. Circlet measures these while you sleep, so wear your strap to bed to keep them current. " +
                 "SD is how far a night sits from your average, measured in your own normal night-to-night variation.",
             style = body(12.sp, Palette.Faint),
             modifier = Modifier.padding(top = 8.dp),

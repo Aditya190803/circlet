@@ -68,8 +68,7 @@ import app.circlet.ui.design.Hypnogram
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.MetricRow
 import app.circlet.ui.design.Palette
-import app.circlet.ui.design.RangeBar
-import app.circlet.ui.design.RangeLegend
+import app.circlet.ui.design.RangeLanes
 import app.circlet.ui.design.Skeleton
 import app.circlet.ui.design.StatRow
 import app.circlet.ui.design.TileRow
@@ -137,14 +136,13 @@ private fun DetailFrame(
     }
 }
 
-/** A range bar and its legend for one reference. Draws nothing when the day has no reference for the metric. */
+/** The range lanes for one reference, under the verdict where the metric is [judged]. Draws nothing when the day has no reference for the metric. */
 @Composable
 private fun RangeBlock(ref: MetricReference?, value: Double?, accent: Color = Palette.Teal, judged: Boolean = false, format: (Double) -> String) {
     if (ref == null) return
     if (judged && value != null) RangeTag(rangeStatus(value, ref.personal, ref.kind.digits()), Modifier.padding(bottom = 6.dp))
     Spacer(Modifier.height(4.dp))
-    RangeBar(value, ref.personal, ref.ideal, accent = accent)
-    RangeLegend(ref.personal, ref.personalDays, ref.ideal, format, accent = accent)
+    RangeLanes(value, ref, accent = accent, format = format)
 }
 
 /** "Avg of last 12 days" over the days before the selected one, or null with fewer than two. */

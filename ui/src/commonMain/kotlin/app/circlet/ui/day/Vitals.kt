@@ -33,7 +33,7 @@ fun vitals(day: DaySummary): List<Vital> {
         val band = day.references.forKind(kind)?.personal
         return Vital(
             kind, name, short, glyph, value?.let(kind::format), kind.unit(),
-            rangeStatus(value, band, kind.digits()), band?.takeIf { value != null }?.let { "Typical ${it.words(kind)}" },
+            rangeStatus(value, band, kind.digits()), band?.takeIf { value != null }?.let { "Your range ${it.words(kind)}" },
         )
     }
     return listOf(
@@ -51,7 +51,7 @@ private fun skinVital(day: DaySummary, relative: Vital): Vital {
         shown = MetricKind.RESPIRATORY_RATE.format(celsius),
         unit = "°C",
         status = relative.status ?: RangeStatus.LEARNING,
-        usual = relative.shown?.let { "$it SD from typical" },
+        usual = relative.shown?.let { "$it SD from your usual" },
     )
 }
 
@@ -93,7 +93,7 @@ fun summarise(vitals: List<Vital>): VitalsSummary {
     val learning = measured.size - judged.size
     return when {
         measured.isEmpty() -> VitalsSummary("No data", "Wear it overnight", null)
-        judged.isEmpty() -> VitalsSummary("Learning", "Your typical range takes 7 nights", RangeStatus.LEARNING)
+        judged.isEmpty() -> VitalsSummary("Learning", "Your range takes 7 nights", RangeStatus.LEARNING)
         out.isEmpty() -> VitalsSummary(
             "Within range",
             when {
