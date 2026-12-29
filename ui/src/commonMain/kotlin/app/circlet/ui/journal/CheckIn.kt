@@ -40,6 +40,12 @@ data class CheckIn(val answers: Map<String, Boolean> = emptyMap(), val amounts: 
     /** The tags to save. A blank line counts as no. */
     fun happened(tags: List<JournalTag>): Set<String> = tags.map { it.id }.filter { answers[it] == true }.toSet()
 
+    /** The counts to write over [stored] once [happened] is saved. Null removes one, such as a count an earlier try had left behind. */
+    fun amountChanges(happened: Set<String>, stored: Map<String, Int>): Map<String, Int?> {
+        val wanted = happened.associateWith(::amountOf).filterValues { it > 1 }
+        return (stored.keys + wanted.keys).associateWith { wanted[it] }.filter { (tagId, amount) -> amount != stored[tagId] }
+    }
+
     companion object {
         val Saver: Saver<CheckIn, Any> = listSaver<CheckIn, String>(
             save = { state ->

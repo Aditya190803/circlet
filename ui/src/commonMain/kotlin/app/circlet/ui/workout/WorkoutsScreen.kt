@@ -114,8 +114,9 @@ fun WorkoutsScreen(onBack: () -> Unit, onOpenActivity: (String, LocalDate) -> Un
     val page = (state as? Loadable.Ready)?.value
     val selected = page?.selected
     val sports = remember(page?.days) { sportsByCount(page?.days.orEmpty()) }
-    // A sport whose last activity has gone falls back to all of them.
+    // A sport whose last activity has gone falls back to all of them, and stays there if the activity is put back.
     val sport = sports.firstOrNull { it.name == picked }
+    LaunchedEffect(page != null, sport) { if (page != null && sport == null) picked = null }
     val weeks = remember(page?.days, sport) { weeksOf(page?.days.orEmpty(), sport) }
     BackHandler(selected != null) { vm.clearSelection() }
 

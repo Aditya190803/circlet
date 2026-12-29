@@ -93,4 +93,13 @@ class CheckInTest {
         assertEquals("Yes on 0 of the 3 days logged in the last 4", weekWords("alcohol", week))
         assertEquals("Nothing logged in the last 4 days", weekWords("sick", week.map { it.copy(tagIds = null) }))
     }
+
+    @Test
+    fun savingAgainPutsRightTheCountsAnEarlierTryLeft() {
+        val state = CheckIn(amounts = mapOf("caffeine" to 1, "alcohol" to 2, "sick" to 3))
+        val happened = setOf("caffeine", "alcohol")
+        assertEquals(mapOf("alcohol" to 2), state.amountChanges(happened, emptyMap()))
+        assertEquals(mapOf("caffeine" to null, "alcohol" to 2), state.amountChanges(happened, mapOf("caffeine" to 3)))
+        assertEquals(mapOf("sick" to null), state.amountChanges(happened, mapOf("alcohol" to 2, "sick" to 3)))
+    }
 }

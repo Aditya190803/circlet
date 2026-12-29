@@ -169,8 +169,9 @@ class MorningJournalViewModel(
             val happened = answers.happened(tags.value)
             when (val result = journal.saveEntry(JournalEntry(date, happened, answers.note.trim()))) {
                 is Outcome.Ok -> {
-                    val failed = happened.filter { answers.amountOf(it) > 1 }
-                        .map { records.put(RecordShelf.JOURNAL_AMOUNT, "$date/$it", answers.amountOf(it).toString()) }
+                    val stored = amountsOn(date, records.observe(RecordShelf.JOURNAL_AMOUNT).first())
+                    val failed = answers.amountChanges(happened, stored)
+                        .map { (tagId, amount) -> records.put(RecordShelf.JOURNAL_AMOUNT, "$date/$tagId", amount?.toString()) }
                         .firstNotNullOfOrNull { it as? Outcome.Err }
                     // The page stays open with its answers, so saving again writes the counts that are missing.
                     if (failed == null) settle()
