@@ -1,0 +1,24 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+dump failed: 
+shot c1-check-in
+shot c2-answered
+shot c3-same-as-the-day-before
+shot c4-note
+tap: nothing to tap
+shot c5-manage-tags
+tap: nothing to tap
+shot c6-saved
+after save ['Tue, Dec 29|Tue, Dec 29', 'Gmail|Gmail', 'Photos|Photos', 'YouTube|YouTube', '|Home', 'Phone|Phone', 'Messages|Messages', 'Chrome|Chrome', 'Circlet|Predicted app: Circlet', '|Search', '|Google app', '|Voice search', '|Google Lens']
+shot a1-activities
+shot a2-scrolled
+shot a3-running
+shot a4-select
+walks [(409, 1153, 561, 1204), (409, 1329, 561, 1380), (409, 2003, 561, 2024)]
+shot a5-two-selected
+shot a6-merged
