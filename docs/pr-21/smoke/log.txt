@@ -6,17 +6,26 @@ Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: app.circlet.dev/app.circlet.MainActivity
-TotalTime: 2112
-WaitTime: 2234
+TotalTime: 4167
+WaitTime: 4170
 Complete
-1-first-open pid=2863
+1-first-open pid=3170
 Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: app.circlet.dev/app.circlet.MainActivity
-TotalTime: 3710
-WaitTime: 3772
+TotalTime: 1686
+WaitTime: 1706
 Complete
-2-demo pid=3683
-3-demo-scrolled pid=3683
-4-trends pid=3683
+2-demo pid=4428
+tapped Not now
+3-after-not-now pid=4428
+4-twenty-seconds-later pid=4428
+none of ['Allow', 'While using the app', 'Not today', 'Not now', 'Skip', 'Continue'] ['Loading your cloud history…']
+5-step-1 pid=4428
+none of ['Allow', 'While using the app', 'Not today', 'Not now', 'Skip', 'Continue'] ['Loading your cloud history…']
+5-step-2 pid=4428
+none of ['Allow', 'While using the app', 'Not today', 'Not now', 'Skip', 'Continue'] ['Loading your cloud history…']
+5-step-3 pid=4428
+none of ['Trends'] ['Loading your cloud history…']
+6-trends pid=4428
