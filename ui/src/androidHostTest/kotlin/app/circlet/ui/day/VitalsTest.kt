@@ -58,7 +58,7 @@ class VitalsTest {
         assertEquals("−0.4", gen4.shown)
         assertEquals("SD", gen4.unit)
         assertEquals(RangeStatus.IN, gen4.status)
-        assertEquals("Typical −2.0 to +2.0", gen4.usual)
+        assertEquals("Your range −2.0 to +2.0", gen4.usual)
         assertEquals(RangeStatus.ABOVE, skin(SkinTemperature(Metric.of(2.4, Confidence.MEDIUM), 12, SkinTempFlag.NORMAL)).status)
     }
 
@@ -67,7 +67,7 @@ class VitalsTest {
         val known = skin(SkinTemperature(Metric.of(0.4, Confidence.MEDIUM), 12, SkinTempFlag.NORMAL, importedCelsius = 34.21))
         assertEquals("34.2", known.shown)
         assertEquals("°C", known.unit)
-        assertEquals("+0.4 SD from typical", known.usual)
+        assertEquals("+0.4 SD from your usual", known.usual)
         assertNull(skin(null).status)
     }
 }

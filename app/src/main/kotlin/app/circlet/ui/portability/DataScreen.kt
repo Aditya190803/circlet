@@ -121,26 +121,6 @@ fun DataScreen(onBack: () -> Unit) {
         DetailHeader("Backup and data", onBack = onBack)
         ScreenColumn {
             if (cloudState.supported) CloudAccountPanel(vm.cloud)
-            MenuGroup("Steps and other apps") {
-                ToggleRow("Count steps", countSteps, "With this phone's step counter, while it is on you") { on ->
-                    if (on) askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION) else vm.setCountPhoneSteps(false)
-                }
-                Divider()
-                if (health.available) {
-                    ToggleRow("Read Health Connect", readsHealth && health.canRead, "Steps, weight and workouts from your other apps, never counted twice") { on ->
-                        if (on) askRead.launch(HEALTH_READ_PERMISSIONS) else vm.setReadHealthConnect(false)
-                    }
-                    Divider()
-                    val written = health.granted.sortedBy { it.ordinal }.joinToString(", ") { it.words() }
-                    ToggleRow(
-                        "Write Health Connect", health.enabled,
-                        if (health.enabled && written.isNotEmpty()) "Sharing $written" else "Shares measured values with your other apps, never scores",
-                    ) { on -> if (on) askHealth.launch(HEALTH_WRITE_PERMISSIONS) else vm.setHealthConnect(false) }
-                } else {
-                    ListRow("Health Connect", value = "Not on this phone")
-                }
-            }
-
             MenuGroup("Backup to a folder") {
                 ToggleRow("Scheduled backup", backup.enabled, "Saves a full copy to a folder you choose") { vm.setBackupEnabled(it) }
                 if (backup.enabled) {
@@ -180,6 +160,25 @@ fun DataScreen(onBack: () -> Unit) {
                 ListRow("Spreadsheet", Glyph.Document, "Days, workouts and 30 days of heart rate as CSV", onClick = { saveCsv.launch("circlet-csv.zip") })
                 Divider()
                 ListRow("Restore from a file", Glyph.Import, "Replaces the history on this phone", onClick = { pickRestore.launch(arrayOf("*/*")) })
+            }
+            MenuGroup("Steps and other apps") {
+                ToggleRow("Count steps", countSteps, "With this phone's step counter, while it is on you") { on ->
+                    if (on) askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION) else vm.setCountPhoneSteps(false)
+                }
+                Divider()
+                if (health.available) {
+                    ToggleRow("Read Health Connect", readsHealth && health.canRead, "Steps, weight and workouts from your other apps, never counted twice") { on ->
+                        if (on) askRead.launch(HEALTH_READ_PERMISSIONS) else vm.setReadHealthConnect(false)
+                    }
+                    Divider()
+                    val written = health.granted.sortedBy { it.ordinal }.joinToString(", ") { it.words() }
+                    ToggleRow(
+                        "Write Health Connect", health.enabled,
+                        if (health.enabled && written.isNotEmpty()) "Sharing $written" else "Shares measured values with your other apps, never scores",
+                    ) { on -> if (on) askHealth.launch(HEALTH_WRITE_PERMISSIONS) else vm.setHealthConnect(false) }
+                } else {
+                    ListRow("Health Connect", value = "Not on this phone")
+                }
             }
             Text(
                 "Your history lives on this phone. It leaves only through a backup you turn on or a file you save.",

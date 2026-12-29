@@ -6,6 +6,7 @@ import app.circlet.core.JournalTag
 import app.circlet.core.MetricKind
 import app.circlet.core.TagCorrelation
 import app.circlet.core.reading
+import app.circlet.ui.day.hoursOfNeed
 import app.circlet.ui.day.label
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.grouped
@@ -98,7 +99,7 @@ private fun sleep(facts: CoachFacts): List<String> {
         val got = night.timeAsleep.inWholeMinutes.toInt()
         lines += "You slept ${hoursMinutes(got)}" + (usual?.let { " against your usual ${hoursMinutes(it.toInt())}" } ?: "") +
             (night.efficiency.value?.let { ", asleep for $it% of your time in bed." } ?: ".")
-        facts.today.sleepPerformance.percent.value?.let { lines += "That covered $it% of what you needed." }
+        hoursOfNeed(facts.today, facts.days)?.let { lines += "That covered $it% of the sleep you needed." }
     }
     val need = facts.today.sleepNeed.duration.value
     if (need != null) lines += "Tonight you need about ${need.hoursMinutes()}" + (facts.bedtime?.let { ", so be in bed by $it." } ?: ".")

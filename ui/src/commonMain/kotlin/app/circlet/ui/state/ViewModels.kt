@@ -13,7 +13,6 @@ import app.circlet.ui.LocalAppContainer
 import app.circlet.core.CoreError
 import app.circlet.core.FoundStrap
 import app.circlet.core.Haptic
-import app.circlet.core.OnboardingChecks
 import app.circlet.core.OnboardingState
 import app.circlet.core.Outcome
 import app.circlet.core.Profile
@@ -107,12 +106,10 @@ class MoreViewModel(
     private val strap: StrapController,
     private val profiles: ProfileRepository,
     private val settingsRepository: SettingsRepository,
-    onboarding: OnboardingState,
 ) : ViewModel() {
     val strapState: StateFlow<StrapState> = strap.state
     val profile: StateFlow<Profile> = profiles.profile
     val settings: StateFlow<UserSettings> = settingsRepository.settings
-    val checks: StateFlow<OnboardingChecks> = onboarding.checks
 
     /** The action that is running, so its button can show it and the others can wait. */
     val busy = MutableStateFlow<StrapAction?>(null)

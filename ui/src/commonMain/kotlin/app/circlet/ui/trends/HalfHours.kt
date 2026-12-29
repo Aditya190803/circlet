@@ -204,8 +204,6 @@ internal fun HalfHourDay(kind: MetricKind, vm: HalfHourViewModel) {
         }
     }
     val hours = (state.content as? Loadable.Ready)?.value ?: return
-    if (kind == MetricKind.STEPS) StepGoalCard(hours) { aiming = true }
-    if (aiming) StepGoalSheet(hours.goal, onDismiss = { aiming = false }) { vm.setGoal(it); aiming = false }
     Card(title = "Summary") {
         StatRow(if (kind in SUMMED) "Total" else "Day score", hours.total?.let { kind.format(it) }, kind.countUnit())
         val busiest = hours.busiest(kind) ?: return@Card
@@ -216,6 +214,8 @@ internal fun HalfHourDay(kind: MetricKind, vm: HalfHourViewModel) {
             note = halfHourLabel(busiest.index, LocalTimeFormat.current.twentyFourHour),
         )
     }
+    if (kind == MetricKind.STEPS) StepGoalCard(hours) { aiming = true }
+    if (aiming) StepGoalSheet(hours.goal, onDismiss = { aiming = false }) { vm.setGoal(it); aiming = false }
 }
 
 @Composable

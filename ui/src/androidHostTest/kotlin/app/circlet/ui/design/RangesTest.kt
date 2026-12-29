@@ -78,6 +78,15 @@ class RangesTest {
         assertEquals("+0", 0.0.signedDeviation(0))
     }
 
+    @Test
+    fun aBandOnAFixedScaleStopsAtItsTop() {
+        val wide = ReferenceRange(80.0, 102.0)
+        assertEquals(ReferenceRange(80.0, 100.0), reference(MetricKind.RECOVERY).copy(personal = wide).shownBand())
+        assertEquals(ReferenceRange(12.0, 21.0), reference(MetricKind.STRAIN).copy(personal = ReferenceRange(12.0, 22.5)).shownBand())
+        assertEquals(wide, reference(MetricKind.HRV).copy(personal = wide).shownBand())
+        assertNull(reference(MetricKind.RECOVERY).copy(personal = null).shownBand())
+    }
+
     private fun reference(kind: MetricKind) = MetricReference(
         kind = kind,
         personal = ReferenceRange(40.0, 60.0),

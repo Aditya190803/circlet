@@ -57,6 +57,13 @@ fun BreatheScreen(mode: BreatheMode = BreatheMode.BALANCE, onBack: () -> Unit) {
                     Spacer(Modifier.height(Space.sm))
                     Text(ui.mode.about(), style = body(13.sp))
                 }
+                Card("Length") {
+                    Segmented(
+                        options = BREATHE_MINUTES.map { "$it min" },
+                        selected = ui.lengthIndex,
+                        onSelect = vm::setLength,
+                    )
+                }
                 Card("Pace") {
                     Segmented(
                         options = ui.mode.paces.map { "%.1f".format(it).removeSuffix(".0") },
@@ -65,13 +72,6 @@ fun BreatheScreen(mode: BreatheMode = BreatheMode.BALANCE, onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(Space.sm))
                     Text("Breaths per minute", style = body(12.sp, Palette.Faint))
-                }
-                Card("Length") {
-                    Segmented(
-                        options = BREATHE_MINUTES.map { "$it min" },
-                        selected = ui.lengthIndex,
-                        onSelect = vm::setLength,
-                    )
                 }
                 MenuGroup(null) {
                     ToggleRow("Buzz the strap", ui.buzz, "On each change between in and out", onChange = vm::setBuzz)

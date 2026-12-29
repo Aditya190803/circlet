@@ -67,7 +67,6 @@ class MoreActions(
     val trends: () -> Unit = {},
     val journal: () -> Unit = {},
     val alarms: () -> Unit = {},
-    val stress: () -> Unit = {},
     val workouts: () -> Unit = {},
     val data: () -> Unit = {},
     val importHistory: () -> Unit = {},
@@ -91,7 +90,7 @@ data class MoreFacts(
     val cloud: CloudSyncState = CloudSyncState(supported = false),
 )
 
-/** The strap and the profile first, then everything else in short groups with its current value on the right. */
+/** The strap first, then what is opened every day, then settings and data, each row with its current value on the right. */
 @Composable
 fun MoreScreen(
     strap: StrapState,
@@ -109,32 +108,35 @@ fun MoreScreen(
         ScreenColumn {
             Spacer(Modifier.height(4.dp))
             StrapSummary(strap, access, busy, actions)
-            MenuGroup(null) {
+            val profile: @Composable () -> Unit = {
                 ListRow("Profile", Glyph.Person, facts.profile?.let { profileLine(it, settings.mass, now.toLocalDateTime(format.zone).date) } ?: "Add your date of birth, height and weight", onClick = actions.profile)
             }
-            MenuGroup("Tools") {
+            // Every score leans on these details, so the row leads until they are filled in.
+            val unfinished = facts.profile?.missing()?.isNotEmpty() == true
+            if (unfinished) MenuGroup(null) { profile() }
+            MenuGroup("Every day") {
                 MenuRows(
                     { ListRow("Journal", Glyph.Journal, onClick = actions.journal) },
-                    { ListRow("My plan", Glyph.Target, onClick = actions.plan) },
+                    { ListRow("Activities", Glyph.Run, onClick = actions.workouts) },
                     { ListRow("Alarms", Glyph.Alarm, value = facts.nextAlarm?.let { format.time(it.at) } ?: "None set", onClick = actions.alarms) },
                     { ListRow("Sleep planner", Glyph.Moon, value = settings.plannerWakeMinute?.let { "Up at ${clockLabel(it, format.twentyFourHour)}" }, onClick = actions.planner) },
-                    { ListRow("Breathe", Glyph.Breathing, onClick = actions.breathe) },
+                    actions.cycle?.let { open -> { ListRow("Cycle", Glyph.Calendar, onClick = open) } },
                 )
             }
             MenuGroup("Explore") {
                 MenuRows(
-                    { ListRow("Activities", Glyph.Run, onClick = actions.workouts) },
-                    { ListRow("Stress", Glyph.Stress, onClick = actions.stress) },
-                    actions.cycle?.let { open -> { ListRow("Cycle", Glyph.Calendar, onClick = open) } },
+                    { ListRow("My plan", Glyph.Target, onClick = actions.plan) },
                     { ListRow("Ask about your data", Glyph.Bulb, onClick = actions.coach) },
+                    { ListRow("Breathe", Glyph.Breathing, onClick = actions.breathe) },
                 )
             }
             MenuGroup("Settings") {
                 MenuRows(
+                    if (unfinished) null else profile,
                     { ListRow("Notifications", Glyph.Bell, onClick = actions.notifications) },
+                    { ListRow("Display and units", Glyph.Ruler, value = settings.theme.shortName(), onClick = actions.units) },
                     { ListRow("Heart rate zones", Glyph.Heart, onClick = actions.zones) },
                     { ListRow("Activity detection", Glyph.Run, value = if (settings.detectMinutes == 0) "Off" else "${settings.detectMinutes} min+", onClick = actions.detection) },
-                    { ListRow("Display and units", Glyph.Ruler, value = settings.theme.shortName(), onClick = actions.units) },
                 )
             }
             MenuGroup("Your data") {

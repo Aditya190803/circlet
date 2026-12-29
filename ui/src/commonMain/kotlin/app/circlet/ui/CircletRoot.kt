@@ -308,7 +308,7 @@ fun CircletRoot(host: CircletHost) {
     if (container == null) {
         CircletTheme(TimeFormat(TimeZone.currentSystemDefault(), system24)) {
             Box(Modifier.fillMaxSize().background(Palette.Background).padding(24.dp), contentAlignment = Alignment.Center) {
-                if (opened == null) Text("Loading your cloud history…", color = Palette.Dim)
+                if (opened == null) Text("Opening your history…", color = Palette.Dim)
                 else app.circlet.ui.design.ErrorState("Your data could not be opened. Check your cloud connection and try again. Unsent changes have not been cleared.") { attempt++ }
             }
         }
@@ -512,8 +512,6 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                         state,
                         onOpenMonitor = { nav.navigate(Routes.HEALTH_MONITOR) },
                         onOpenStress = { nav.navigate(Routes.stress(state.date)) },
-                        onOpenRecords = { nav.navigate(Routes.RECORDS) },
-                        onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenBreathe = { nav.navigate(Routes.BREATHE) },
                         onOpenMetric = { kind -> nav.navigate(Routes.trend(kind, state.date)) },
                         healthspan = healthspan.state.collectAsStateWithLifecycle().value,
@@ -557,7 +555,6 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     val more = moreViewModel(messenger)
                     val strap by more.strapState.collectAsStateWithLifecycle()
                     val settings by more.settings.collectAsStateWithLifecycle()
-                    val checks by more.checks.collectAsStateWithLifecycle()
                     val busy by more.busy.collectAsStateWithLifecycle()
                     val profile by more.profile.collectAsStateWithLifecycle()
                     val nextAlarm by container.alarms.next.collectAsStateWithLifecycle()
@@ -581,7 +578,6 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                             trends = { nav.select(Tab.TRENDS) },
                             journal = { nav.navigate(Routes.journal(state.date)) },
                             alarms = { nav.navigate(Routes.ALARMS) },
-                            stress = { nav.navigate(Routes.stress(state.date)) },
                             workouts = { nav.navigate(Routes.WORKOUTS) },
                             data = { nav.navigate(Routes.DATA) },
                             importHistory = { nav.navigate(Routes.IMPORT) },
@@ -605,10 +601,9 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                     val more = moreViewModel(messenger)
                     val strap by more.strapState.collectAsStateWithLifecycle()
                     val settings by more.settings.collectAsStateWithLifecycle()
-                    val checks by more.checks.collectAsStateWithLifecycle()
                     val busy by more.busy.collectAsStateWithLifecycle()
                     DeviceSettingsScreen(
-                        strap, settings, checks, access, busy,
+                        strap, settings, access, busy,
                         MoreActions(
                             sync = more::sync,
                             buzz = more::buzz,
@@ -771,7 +766,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                 onWorkout = openWorkout,
             )
         }
-        MorningJournal(visible = tab == Tab.HOME && request == null) { nav.navigate(Routes.journal(it)) }
+        MorningJournal(visible = tab == Tab.HOME && request == null)
         AnimatedVisibility(
             visible = messenger.text != null,
             enter = fadeIn(tween(180)) + slideInVertically(springSnappy()) { it / 2 },
@@ -792,7 +787,7 @@ private val ModalRoutes = setOf(Routes.START_WORKOUT, Routes.LIVE_WORKOUT, Route
 
 @Composable
 private fun moreViewModel(messenger: Messenger): MoreViewModel {
-    val more = containerViewModel { c, _ -> MoreViewModel(c.strap, c.profile, c.settings, c.onboarding) }
+    val more = containerViewModel { c, _ -> MoreViewModel(c.strap, c.profile, c.settings) }
     LaunchedEffect(more) { more.messages.collect(messenger::show) }
     return more
 }

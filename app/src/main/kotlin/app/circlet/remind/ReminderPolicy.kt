@@ -74,7 +74,7 @@ private fun morning(facts: ReminderFacts, minute: Int): ReminderNote? {
     val recovery = facts.recovery ?: return null
     if (minute !in MORNING_FROM until MORNING_UNTIL || facts.asleepMinutes == null) return null
     val target = facts.targetStrain?.let { " Aim for ${it.decimal()} strain today." }.orEmpty()
-    val sleep = "Slept ${hoursMinutes(facts.asleepMinutes)}" + facts.sleepPercent?.let { ", $it% of what you needed" }.orEmpty()
+    val sleep = "Slept ${hoursMinutes(facts.asleepMinutes)}" + facts.sleepPercent?.let { ", sleep performance $it%" }.orEmpty()
     return ReminderNote(Reminder.MORNING, "Recovery is $recovery%", "$sleep.$target", OpenRequest.HOME)
 }
 

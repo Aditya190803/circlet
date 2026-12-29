@@ -1,15 +1,15 @@
 package app.circlet.ui.workout
 
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.key
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,24 +18,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,19 +55,20 @@ import app.circlet.core.Activity
 import app.circlet.core.Sport
 import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
+import app.circlet.ui.design.AbsentDash
 import app.circlet.ui.design.BackHandler
 import app.circlet.ui.design.Chip
 import app.circlet.ui.design.DaySheet
+import app.circlet.ui.design.Divider
 import app.circlet.ui.design.EmptyState
 import app.circlet.ui.design.ErrorState
-import app.circlet.ui.design.Figure
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
-import app.circlet.ui.design.IconButton
 import app.circlet.ui.design.ListRow
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.PrimaryButton
+import app.circlet.ui.design.SecondaryButton
 import app.circlet.ui.design.Segmented
 import app.circlet.ui.design.Shapes
 import app.circlet.ui.design.Sheet
@@ -68,12 +81,15 @@ import app.circlet.ui.design.dateTitle
 import app.circlet.ui.design.decimal
 import app.circlet.ui.design.glyph
 import app.circlet.ui.design.label
+import app.circlet.ui.design.number
+import app.circlet.ui.design.pressable
 import app.circlet.ui.design.title
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.containerViewModel
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -83,7 +99,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
-/** Every activity, newest day first. Hold one to select it and merge it with its neighbours. */
+/** Every activity, week by week, under a chart of the last four. Hold one, or tap Select, to merge it with its neighbours. */
 @Composable
 fun WorkoutsScreen(onBack: () -> Unit, onOpenActivity: (String, LocalDate) -> Unit, onStartWorkout: () -> Unit) {
     val vm = containerViewModel { container, _ -> WorkoutsViewModel(container.metrics, container.workouts, container.time) }
@@ -91,64 +107,92 @@ fun WorkoutsScreen(onBack: () -> Unit, onOpenActivity: (String, LocalDate) -> Un
     val messenger = LocalMessenger.current
     val format = LocalTimeFormat.current
     val today = Clock.System.todayIn(format.zone)
+    val scope = rememberCoroutineScope()
     var logging by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(vm) { vm.messages.collect { messenger.show(it) } }
     val page = (state as? Loadable.Ready)?.value
-    val selecting = page != null && page.selected.isNotEmpty()
-    BackHandler(selecting) { vm.clearSelection() }
+    val selected = page?.selected
+    val sports = remember(page?.days) { sportsByCount(page?.days.orEmpty()) }
+    // A sport whose last activity has gone falls back to all of them, and stays there if the activity is put back.
+    val sport = sports.firstOrNull { it.name == picked }
+    LaunchedEffect(page != null, sport) { if (page != null && sport == null) picked = null }
+    val weeks = remember(page?.days, sport) { weeksOf(page?.days.orEmpty(), sport) }
+    BackHandler(selected != null) { vm.clearSelection() }
 
     Column(Modifier.fillMaxSize()) {
         DetailHeader(
-            if (selecting) "${page?.selected?.size} selected" else "Activities",
-            onBack = if (selecting) vm::clearSelection else onBack,
-            action = { if (!selecting) IconButton(Glyph.Plus, "Add a past activity") { logging = true } },
+            if (selected != null) "${selected.size} selected" else "Activities",
+            onBack = if (selected != null) vm::clearSelection else onBack,
+            action = if (selected == null && sports.isNotEmpty()) {
+                @Composable { SelectAction(vm::startSelecting) }
+            } else {
+                null
+            },
         )
         // An activity put back or added above what is showing would otherwise arrive out of sight.
         val list = rememberLazyListState()
         val newest = page?.days?.firstOrNull()?.activities?.firstOrNull()?.id
         LaunchedEffect(newest) { if (list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
+        if (sports.size > 1) {
+            SportTabs(sports, sport) {
+                if (it != sport) vm.dropPicks()
+                picked = it?.name
+                scope.launch { list.scrollToItem(0) }
+            }
+        }
         LazyColumn(
             Modifier.weight(1f),
             state = list,
-            contentPadding = PaddingValues(horizontal = Space.screen, vertical = Space.sm),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = Space.lg),
         ) {
             when (val current = state) {
-                Loadable.Loading -> items(4) { Skeleton(Modifier.fillMaxWidth().height(64.dp).clip(Shapes.card)) }
+                Loadable.Loading -> items(4) { Skeleton(Modifier.fillMaxWidth().padding(top = 12.dp).height(56.dp).clip(Shapes.tile)) }
                 is Loadable.Failed -> item { ErrorState(current.message, onRetry = null) }
                 is Loadable.Ready -> {
-                    if (current.value.days.isEmpty()) item {
+                    if (weeks.isEmpty()) item {
                         EmptyState(
                             Glyph.Run, "No activities yet",
-                            "Activities you start, and ones the strap detects while you move, are listed here. Use the plus to add one from the past.",
+                            "Activities you start, and ones the strap detects while you move, are listed here. Use Add past for one from earlier.",
                         )
                     }
-                    for (day in current.value.days) {
-                        item(key = day.date.toString()) {
-                            Text(dateTitle(day.date, today), style = title(15.sp), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
-                        }
-                        items(day.activities, key = { it.id }) { activity ->
-                            ActivityRow(
-                                activity, format, selecting, activity.id in current.value.selected,
-                                onOpen = { onOpenActivity(activity.id, day.date) },
-                                onSelect = { vm.toggle(activity.id) },
-                            )
+                    val chart = strainWeeks(weeks, today)
+                    if (chart.any { week -> week.hardest.any { it != null } }) item(key = "chart") {
+                        WeekStrainChart(chart, today, Modifier.padding(top = 14.dp))
+                    }
+                    for (week in weeks) {
+                        item(key = week.start.toString()) { WeekHeading(week, today) }
+                        for (day in week.days) {
+                            items(day.activities, key = { it.id }) { activity ->
+                                Column {
+                                    Divider()
+                                    ActivityRow(
+                                        activity, rowDay(day.date, today), format, selected != null, activity.id in selected.orEmpty(),
+                                        onOpen = { onOpenActivity(activity.id, day.date) },
+                                        onSelect = { vm.toggle(activity.id) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        Column(Modifier.padding(horizontal = Space.screen, vertical = 12.dp)) {
-            if (selecting) {
+        Divider()
+        Column(Modifier.background(Palette.BgBottom).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            if (selected != null) {
                 if (page?.mergeable != true) {
                     Text(
                         "Pick two or more that follow each other on the same day, no more than ten minutes apart.",
-                        style = body(13.sp, Palette.Faint), modifier = Modifier.padding(bottom = 10.dp),
+                        style = body(13.sp), modifier = Modifier.padding(bottom = 10.dp),
                     )
                 }
                 PrimaryButton("Merge", enabled = page?.mergeable == true, onClick = vm::merge)
             } else {
-                PrimaryButton("Start an activity", onClick = onStartWorkout)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton("Add past", shape = Shapes.pill, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) { logging = true }
+                    PrimaryButton("Start activity", modifier = Modifier.weight(1.25f), onClick = onStartWorkout)
+                }
             }
         }
     }
@@ -161,16 +205,67 @@ fun WorkoutsScreen(onBack: () -> Unit, onOpenActivity: (String, LocalDate) -> Un
 }
 
 @Composable
-private fun ActivityRow(activity: Activity, format: TimeFormat, selecting: Boolean, selected: Boolean, onOpen: () -> Unit, onSelect: () -> Unit) {
+private fun SelectAction(onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = Space.touch).clip(Shapes.tile).pressable(onClick = onClick).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text("Select", style = label(14.sp, Palette.White)) }
+}
+
+/** All, then every sport there is, most frequent first. A null [chosen] is All. */
+@Composable
+private fun SportTabs(sports: List<Sport>, chosen: Sport?, onPick: (Sport?) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        for (sport in listOf<Sport?>(null) + sports) {
+            val on = sport == chosen
+            Column(
+                Modifier
+                    .width(IntrinsicSize.Max)
+                    .selectable(selected = on, role = Role.Tab) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPick(sport)
+                    },
+            ) {
+                Box(Modifier.heightIn(min = 45.dp), contentAlignment = Alignment.Center) {
+                    Text(sport?.label() ?: "All", style = label(15.sp, if (on) Palette.White else Palette.Dim), maxLines = 1)
+                }
+                Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) Palette.White else Color.Transparent))
+            }
+        }
+    }
+    Divider()
+}
+
+@Composable
+private fun WeekHeading(week: ActivityWeek, today: LocalDate) {
+    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
+        Text(weekTitle(week.start, today), style = title(18.sp), modifier = Modifier.weight(1f))
+        Text(weekTotal(week.activities), style = body(14.sp), modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+@Composable
+private fun ActivityRow(
+    activity: Activity,
+    day: String,
+    format: TimeFormat,
+    selecting: Boolean,
+    selected: Boolean,
+    onOpen: () -> Unit,
+    onSelect: () -> Unit,
+) {
     val name = activity.sport.label()
+    val strain = activity.strain.value
     val haptics = LocalHapticFeedback.current
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .clip(Shapes.card)
-            .background(if (selected) Palette.CardRaised else Palette.Card)
-            .semantics { this.selected = selected }
+            .heightIn(min = 66.dp)
+            .semantics { if (selecting) this.selected = selected }
             .combinedClickable(
                 role = Role.Button,
                 onClickLabel = if (selecting) "Select $name" else "Open $name",
@@ -181,19 +276,41 @@ private fun ActivityRow(activity: Activity, format: TimeFormat, selecting: Boole
                 },
                 onClick = if (selecting) onSelect else onOpen,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Icon(if (selected) Glyph.Check else activity.sport.glyph(), tint = if (selected) Palette.Teal else Palette.Dim, size = 22.dp)
-        Column(Modifier.weight(1f)) {
-            Text(name, style = label(14.sp, Palette.White))
-            Text(
-                "${timeRange(activity.start, activity.end, format)}, ${durationText(activity.start, activity.end)}",
-                style = body(12.sp, Palette.Faint),
-            )
+        if (selecting) {
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .clip(Shapes.pill)
+                    .background(if (selected) Palette.Teal else Color.Transparent)
+                    .border(1.5.dp, if (selected) Palette.Teal else Palette.Faint, Shapes.pill),
+                contentAlignment = Alignment.Center,
+            ) { if (selected) Icon(Glyph.Check, Palette.BgBottom, 16.dp) }
         }
-        Figure(value = activity.strain.value?.decimal(), caption = "Strain", alignEnd = true)
+        Row(
+            Modifier
+                .size(width = 86.dp, height = 42.dp)
+                .clip(Shapes.tile)
+                .then(if (strain != null) Modifier.background(Palette.StrainTile) else Modifier.border(1.dp, Palette.Ghost, Shapes.tile))
+                .semantics(mergeDescendants = true) { contentDescription = if (strain == null) "No strain" else "Strain ${strain.decimal()}" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(activity.sport.glyph(), if (strain != null) Palette.OnColor else Palette.Dim, 21.dp)
+            if (strain != null) Text(strain.decimal(), style = number(18.sp, Palette.OnColor)) else AbsentDash()
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, style = label(16.sp, Palette.White))
+            Text("$day, ${durationText(activity.start, activity.end)}", style = body(14.sp))
+        }
+        Text(
+            clockText(activity.start, format) + "\n" + clockText(activity.end, format),
+            style = number(13.sp, Palette.Dim).copy(fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, lineHeight = 19.sp),
+        )
+        Box(Modifier.size(width = 2.5.dp, height = 36.dp).clip(Shapes.bar).background(Palette.Strain))
     }
 }
 

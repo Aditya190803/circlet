@@ -171,6 +171,31 @@ fun SleepPlannerScreen(onBack: () -> Unit) {
                 Skeleton(Modifier.fillMaxWidth().height(260.dp))
                 return@ScreenColumn
             }
+            val plan = ui.plan
+            if (plan == null) {
+                Card { EmptyState(Glyph.Moon, "No sleep need yet", "Wear the strap for a night and Circlet can work out your bedtime.") }
+            } else {
+                Card("Tonight") {
+                    Row(Modifier.fillMaxWidth()) {
+                        Figure(format.time(plan.bedtime), "Be in bed by", Palette.Sleep, modifier = Modifier.weight(1f))
+                        Figure(plan.asleep.hoursMinutes(), "Asleep for", alignEnd = true, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val left = (plan.bedtime - ui.now).inWholeMinutes
+                    Text(
+                        if (left > 0) "That is ${minutesWords(left)} from now."
+                        else "That time has passed. In bed now, you would have ${minutesWords((plan.wake - ui.now).inWholeMinutes)} before the alarm.",
+                        style = body(14.sp, if (left > 0) Palette.White else Palette.Warn),
+                    )
+                    val slept = plan.efficiencyPercent
+                    // Near a hundred there is no room worth explaining.
+                    if (slept == null || slept < 98) Text(
+                        if (slept != null) "Leaves room for the time you usually lie awake: you sleep ${slept.decimal(0)}% of your time in bed."
+                        else "Does not yet leave room for time awake. That needs a few recorded nights.",
+                        style = body(12.sp, Palette.Faint), modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
             Card("Wake up at") {
                 key(vm) { TimeWheel(LocalTime(ui.wakeMinute / 60, ui.wakeMinute % 60)) { vm.setWake(it.hour * 60 + it.minute) } }
             }
@@ -186,31 +211,7 @@ fun SleepPlannerScreen(onBack: () -> Unit) {
                     style = body(13.sp),
                 )
             }
-            val plan = ui.plan
-            if (plan == null) {
-                Card { EmptyState(Glyph.Moon, "No sleep need yet", "Wear the strap for a night and Circlet can work out your bedtime.") }
-                return@ScreenColumn
-            }
-            Card("Tonight") {
-                Row(Modifier.fillMaxWidth()) {
-                    Figure(format.time(plan.bedtime), "Be in bed by", Palette.Sleep, modifier = Modifier.weight(1f))
-                    Figure(plan.asleep.hoursMinutes(), "Asleep for", alignEnd = true, modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(10.dp))
-                val left = (plan.bedtime - ui.now).inWholeMinutes
-                Text(
-                    if (left > 0) "That is ${minutesWords(left)} from now."
-                    else "That time has passed. In bed now, you would have ${minutesWords((plan.wake - ui.now).inWholeMinutes)} before the alarm.",
-                    style = body(14.sp, if (left > 0) Palette.White else Palette.Warn),
-                )
-                val slept = plan.efficiencyPercent
-                // Near a hundred there is no room worth explaining.
-                if (slept == null || slept < 98) Text(
-                    if (slept != null) "Leaves room for the time you usually lie awake: you sleep ${slept.decimal(0)}% of your time in bed."
-                    else "Does not yet leave room for time awake. That needs a few recorded nights.",
-                    style = body(12.sp, Palette.Faint), modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            if (plan == null) return@ScreenColumn
             val wake = format.time(plan.wake)
             val set = ui.alarm?.time?.let { it.hour * 60 + it.minute } == ui.wakeMinute
             PrimaryButton(if (set) "Alarm set for $wake" else "Set alarm for $wake", enabled = !set) { vm.setAlarm(ui.wakeMinute, "Alarm set for $wake") }

@@ -68,8 +68,7 @@ import app.circlet.ui.design.Hypnogram
 import app.circlet.ui.design.LocalTimeFormat
 import app.circlet.ui.design.MetricRow
 import app.circlet.ui.design.Palette
-import app.circlet.ui.design.RangeBar
-import app.circlet.ui.design.RangeLegend
+import app.circlet.ui.design.RangeLanes
 import app.circlet.ui.design.Skeleton
 import app.circlet.ui.design.StatRow
 import app.circlet.ui.design.TileRow
@@ -137,14 +136,13 @@ private fun DetailFrame(
     }
 }
 
-/** A range bar and its legend for one reference. Draws nothing when the day has no reference for the metric. */
+/** The range lanes for one reference, under the verdict where the metric is [judged]. Draws nothing when the day has no reference for the metric. */
 @Composable
 private fun RangeBlock(ref: MetricReference?, value: Double?, accent: Color = Palette.Teal, judged: Boolean = false, format: (Double) -> String) {
     if (ref == null) return
     if (judged && value != null) RangeTag(rangeStatus(value, ref.personal, ref.kind.digits()), Modifier.padding(bottom = 6.dp))
     Spacer(Modifier.height(4.dp))
-    RangeBar(value, ref.personal, ref.ideal, accent = accent)
-    RangeLegend(ref.personal, ref.personalDays, ref.ideal, format, accent = accent)
+    RangeLanes(value, ref, accent = accent, format = format)
 }
 
 /** "Avg of last 12 days" over the days before the selected one, or null with fewer than two. */
@@ -165,6 +163,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
         val sleep = day.sleep.value
         val performance = day.sleepPerformance.percent
         val percent = performance.value
+        val hours = hoursOfNeed(day, state.earlier)
         HeroDial(
             "Sleep performance", Glyph.Moon, Palette.Sleep, percent?.toString(), "%", percent?.div(100f),
             when {
@@ -172,23 +171,16 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                     "No sleep found for this day. Wear the strap overnight and it shows here after the morning sync."
                 percent == null ->
                     "${(performance.absentReason ?: AbsentReason.NOT_ENOUGH_DATA).words()}. Sleep shows here after the morning sync."
-                percent >= 100 -> "You met your sleep need."
-                percent >= 70 -> "You got most of the sleep you needed."
-                else -> "You fell well short of your sleep need."
+                else -> nightVerdict(percent, hours)
             },
         )
         Well {
-            Contributor(Glyph.Moon, "Hours vs. needed", percent?.let { "$it%" }, level(percent?.toDouble(), 85.0, 70.0))
+            Contributor(Glyph.Moon, "Hours vs. needed", hours?.let { "$it%" }, level(hours?.toDouble(), 85.0, 70.0))
             Contributor(Glyph.Sync, "Sleep consistency", day.sleepConsistency.index.value?.let { "${it.decimal(0)}%" }, level(day.sleepConsistency.index.value, 80.0, 65.0))
             Contributor(Glyph.Clock, "Sleep efficiency", sleep?.efficiency?.value?.let { "$it%" }, level(sleep?.efficiency?.value?.toDouble(), 90.0, 80.0), last = true)
             LevelLegend()
         }
-        SectionTitle(if (state.isToday) "Last night's sleep" else "The night before ${dateTitle(state.date, state.today)}")
-        Text(
-            if (state.isToday) "Today vs. prior 30 days" else "${dateTitle(state.date, state.today)} vs. prior 30 days",
-            style = label(11.5.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp),
-        )
-        SleepDebtCard(state, day)
+        SectionTitle(if (state.isToday) "Last Night's Sleep" else "The Night Before ${dateTitle(state.date, state.today)}")
         if (sleep != null) {
             NightCard(sleep)
         } else {
@@ -199,47 +191,17 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                 RestoreSleepButton(state.date)
             }
         }
-        SleepTimingCard(state, day)
-        SleepStressCard(state, day)
-        Card("Sleep duration and target") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Figure(
-                    sleep?.timeAsleep?.hoursMinutes(), "Asleep",
-                    absent = day.sleep.absentReason, modifier = Modifier.weight(1f),
-                )
-                Figure(
-                    day.sleepNeed.duration.value?.hoursMinutes(), "Tonight’s target", Palette.Sleep,
-                    absent = day.sleepNeed.duration.absentReason, alignEnd = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.inWholeMinutes?.toDouble(), Palette.Sleep) {
-                hoursMinutes(it.toInt())
-            }
-        }
-        SleepTargetCard(day.sleepNeed, state.isToday)
-        if (state.isToday) SecondaryButton("Plan tonight", glyph = Glyph.Moon, onClick = onOpenPlanner)
         if (sleep != null) {
             Card("Sleep statistics") {
                 Row(Modifier.fillMaxWidth()) {
                     StatCell("Time in bed", sleep.timeInBed.hoursMinutes(), modifier = Modifier.weight(1f))
-                    StatCell(
-                        "Efficiency", sleep.efficiency.value?.toString(), "%",
-                        absent = sleep.efficiency.absentReason, modifier = Modifier.weight(1f),
-                    )
+                    StatCell("Fell asleep in", sleep.latency.inWholeMinutes.toString(), "min", modifier = Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth()) {
-                    StatCell("Fell asleep in", sleep.latency.inWholeMinutes.toString(), "min", modifier = Modifier.weight(1f))
                     val awake = sleep.wakeEvents.sumOf { it.duration.inWholeMinutes }
                     StatCell(
                         "Wake events", sleep.wakeEvents.size.toString(), if (awake > 0) "· $awake min" else "",
                         modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(Modifier.fillMaxWidth()) {
-                    StatCell(
-                        "Consistency", day.sleepConsistency.index.value?.decimal(0), "%",
-                        absent = day.sleepConsistency.index.absentReason, modifier = Modifier.weight(1f),
                     )
                     StatCell(
                         "Respiratory rate", day.heart.respiratoryRate.breathsPerMinute.value?.decimal(), "rpm",
@@ -247,9 +209,25 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                     )
                 }
             }
-            HeartSettleCard(sleep, day.heart.resting.lowestAt)
+            Card("Hours asleep") {
+                Row(Modifier.fillMaxWidth()) {
+                    Figure(sleep.timeAsleep.hoursMinutes(), "Asleep", modifier = Modifier.weight(1f))
+                    Figure(nightNeed(day, state.earlier)?.hoursMinutes(), "Needed", Palette.Sleep, alignEnd = true, modifier = Modifier.weight(1f))
+                }
+                RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep.timeAsleep.inWholeMinutes.toDouble(), Palette.Sleep) {
+                    hoursMinutes(it.toInt())
+                }
+            }
         }
         NapsCard(day, state.date)
+        SectionTitle(if (state.isToday) "Tonight" else "Sleep Need")
+        SleepTargetCard(day.sleepNeed, state.isToday)
+        if (state.isToday) SecondaryButton("Plan tonight", glyph = Glyph.Moon, onClick = onOpenPlanner)
+        SleepDebtCard(state, day)
+        if (sleep != null) SectionTitle("More About the Night")
+        SleepTimingCard(state, day)
+        SleepStressCard(state, day)
+        if (sleep != null) HeartSettleCard(sleep, day.heart.resting.lowestAt)
         SectionTitle("Weekly Trends")
         Card("Sleep performance") {
             val week = state.week
@@ -306,6 +284,7 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                     "Circlet is still learning your baseline. Recovery is scored from your heart rate variability, resting heart rate and sleep once it has a few nights to compare against."
                 score == null ->
                     "${(recovery.score.absentReason ?: AbsentReason.NOT_ENOUGH_DATA).words()}. Recovery is scored each morning from your heart rate variability, resting heart rate and sleep."
+                !state.isToday -> "You were ${if (score >= 67) "well recovered" else if (score >= 34) "adequately recovered" else "run down"} that day."
                 score >= 67 -> "You are well recovered. Your body is ready to take on strain today."
                 score >= 34 -> "You are adequately recovered and can handle a moderate amount of strain."
                 else -> "Your body is run down. Prioritise rest and keep strain light today."
@@ -357,16 +336,6 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                 day.heart.respiratoryRate.breathsPerMinute.value,
                 judged = true,
             ) { it.decimal() }
-            Divider()
-            MetricRow("Sleep performance", day.sleepPerformance.percent, "%") { it.toString() }
-        }
-        Card("HRV in detail") {
-            MetricRow("SDNN", day.heart.hrv.sdnnMs, "ms") { it.decimal(0) }
-            Divider()
-            StatRow(
-                "LF / HF", day.heart.hrv.frequency?.lfHfRatio?.decimal(2),
-                absent = if (day.heart.hrv.frequency == null) day.heart.hrv.rmssdMs.absentReason ?: AbsentReason.NOT_ENOUGH_DATA else null,
-            )
         }
         SkinTemperatureCard(day.skinTemperature)
         SectionTitle("Weekly Trends")
@@ -522,6 +491,7 @@ fun StrainScreen(
                 strain >= 18 -> "All out. Your body took on a very heavy cardiovascular load."
                 strain >= 14 -> "High strain. This level of load builds fitness."
                 strain >= 10 -> "Moderate strain. Enough to maintain your fitness."
+                state.isToday -> "Light strain so far."
                 else -> "Light strain. A restorative day for your body."
             },
             marker = target.value?.div(21.0)?.toFloat(),
@@ -539,7 +509,6 @@ fun StrainScreen(
             WellMetric(Glyph.Flame, "Calories", day.calories.value?.toDouble(), base { it.calories.value?.toDouble() }, null, last = true) { it.toInt().grouped() }
             TrendLegend(if (state.isToday) "Today" else dateTitle(state.date, state.today))
         }
-        throughDay()
         Card(if (state.isToday) "Today's target" else "Target") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Figure(strain?.decimal(), "Day strain", absent = day.strain.score.absentReason, modifier = Modifier.weight(1f))
@@ -559,22 +528,6 @@ fun StrainScreen(
                 )
             }
         }
-        Card("Strain statistics") {
-            MetricRow("Average heart rate", day.heart.averageBpm, "bpm") { it.toString() }
-            Divider()
-            MetricRow("Max heart rate", day.heart.maxBpm, "bpm") { it.toString() }
-            Divider()
-            MetricRow("Calories", day.calories, "kcal") { it.grouped() }
-            Divider()
-            MetricRow("Steps", day.steps.count, note = "Counted by this phone") { it.grouped() }
-        }
-        Card("Fitness") {
-            MetricRow("VO2 max", day.vo2Max.mlPerKgMin, "ml/kg/min") { it.decimal() }
-            RangeBlock(day.references.forKind(MetricKind.VO2_MAX), day.vo2Max.mlPerKgMin.value, Palette.Strain) { it.decimal() }
-        }
-        Card("Heart rate zones") {
-            ZoneBars(day.strain.zoneMinutes.takeIf { strain != null })
-        }
         SectionTitle(if (state.isToday) "Today's Activities" else "Activities")
         Column {
             if (day.activities.isEmpty()) GhostRow(Glyph.Bolt, "Activity", "Logged after ten minutes of raised heart rate")
@@ -591,6 +544,16 @@ fun StrainScreen(
                     onClick = { onOpenActivity(activity.id) },
                 )
             }
+        }
+        SectionTitle(if (state.isToday) "How Today Built Up" else "How the Day Built Up")
+        Card("Heart rate zones") {
+            ZoneBars(day.strain.zoneMinutes.takeIf { strain != null })
+        }
+        throughDay()
+        Card("Heart rate") {
+            MetricRow("Average", day.heart.averageBpm, "bpm") { it.toString() }
+            Divider()
+            MetricRow("Highest", day.heart.maxBpm, "bpm") { it.toString() }
         }
         SectionTitle("Weekly Trends")
         Card("Strain") {

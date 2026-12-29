@@ -48,7 +48,8 @@ data class ActivityDay(val date: LocalDate, val activities: List<Activity>)
 
 data class WorkoutsPage(
     val days: List<ActivityDay>,
-    val selected: Set<String>,
+    /** Null when nothing is being selected; empty once selecting has started and nothing is picked yet. */
+    val selected: Set<String>?,
     val mergeable: Boolean,
 )
 
@@ -58,35 +59,50 @@ class WorkoutsViewModel(
     private val workouts: WorkoutController,
     private val time: TimeSource,
 ) : ViewModel() {
-    private val selected = MutableStateFlow<Set<String>>(emptySet())
+    private val selected = MutableStateFlow<Set<String>?>(null)
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
 
     val state: StateFlow<Loadable<WorkoutsPage>> = combine(metrics.observeActivities(), selected) { all, picked ->
-        val live = picked.intersect(all.map { it.id }.toSet())
+        // Picks that have all gone, by a merge or a delete, end the selection.
+        val live = picked?.intersect(all.map { it.id }.toSet())?.takeIf { it.isNotEmpty() || picked.isEmpty() }
         val zone = time.zone()
         val days = all.groupBy { localDay(it.start, zone) }.map { (date, found) -> ActivityDay(date, newestFirst(found)) }.sortedByDescending { it.date }
-        val sameDay = days.firstOrNull { day -> day.activities.any { it.id in live } }?.activities.orEmpty()
-        Loadable.Ready(WorkoutsPage(days, live, canMerge(sameDay, live, zone))) as Loadable<WorkoutsPage>
+        val sameDay = days.firstOrNull { day -> day.activities.any { it.id in live.orEmpty() } }?.activities.orEmpty()
+        Loadable.Ready(WorkoutsPage(days, live, canMerge(sameDay, live.orEmpty(), zone))) as Loadable<WorkoutsPage>
     }.catch { emit(Loadable.Failed("Your activities could not be read.")) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Loadable.Loading)
 
+    fun startSelecting() {
+        selected.value = emptySet()
+    }
+
+    /** Another sport's list hides what was picked, and nothing out of sight may be merged. Selecting goes on. */
+    fun dropPicks() {
+        // What is shown decides: picks that have all gone have already ended the selection.
+        selected.value = (state.value as? Loadable.Ready)?.value?.selected?.let { emptySet() }
+    }
+
+    /** Letting go of the last one ends the selection. */
     fun toggle(id: String) {
-        selected.update { if (id in it) it - id else it + id }
+        selected.update { picked ->
+            val held = picked.orEmpty()
+            (if (id in held) held - id else held + id).takeIf { it.isNotEmpty() }
+        }
     }
 
     fun clearSelection() {
-        selected.value = emptySet()
+        selected.value = null
     }
 
     fun merge() {
         val page = (state.value as? Loadable.Ready)?.value ?: return
         if (!page.mergeable) return
-        val ids = page.selected.toList()
+        val ids = page.selected.orEmpty().toList()
         viewModelScope.launch {
             when (val result = workouts.merge(ids)) {
                 is Outcome.Ok -> {
-                    selected.value = emptySet()
+                    selected.value = null
                     messageChannel.send("Merged")
                 }
                 is Outcome.Err -> messageChannel.send(result.error.words())
