@@ -163,6 +163,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
         val sleep = day.sleep.value
         val performance = day.sleepPerformance.percent
         val percent = performance.value
+        val hours = hoursOfNeed(day, state.earlier)
         HeroDial(
             "Sleep performance", Glyph.Moon, Palette.Sleep, percent?.toString(), "%", percent?.div(100f),
             when {
@@ -170,22 +171,16 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                     "No sleep found for this day. Wear the strap overnight and it shows here after the morning sync."
                 percent == null ->
                     "${(performance.absentReason ?: AbsentReason.NOT_ENOUGH_DATA).words()}. Sleep shows here after the morning sync."
-                percent >= 100 -> "You met your sleep need."
-                percent >= 70 -> "You got most of the sleep you needed."
-                else -> "You fell well short of your sleep need."
+                else -> nightVerdict(percent, hours)
             },
         )
         Well {
-            Contributor(Glyph.Moon, "Hours vs. needed", percent?.let { "$it%" }, level(percent?.toDouble(), 85.0, 70.0))
+            Contributor(Glyph.Moon, "Hours vs. needed", hours?.let { "$it%" }, level(hours?.toDouble(), 85.0, 70.0))
             Contributor(Glyph.Sync, "Sleep consistency", day.sleepConsistency.index.value?.let { "${it.decimal(0)}%" }, level(day.sleepConsistency.index.value, 80.0, 65.0))
             Contributor(Glyph.Clock, "Sleep efficiency", sleep?.efficiency?.value?.let { "$it%" }, level(sleep?.efficiency?.value?.toDouble(), 90.0, 80.0), last = true)
             LevelLegend()
         }
         SectionTitle(if (state.isToday) "Last night's sleep" else "The night before ${dateTitle(state.date, state.today)}")
-        Text(
-            if (state.isToday) "Today vs. prior 30 days" else "${dateTitle(state.date, state.today)} vs. prior 30 days",
-            style = label(11.5.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp),
-        )
         if (sleep != null) {
             NightCard(sleep)
         } else {
@@ -215,7 +210,10 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                 }
             }
             Card("Hours asleep") {
-                Figure(sleep.timeAsleep.hoursMinutes(), "Asleep")
+                Row(Modifier.fillMaxWidth()) {
+                    Figure(sleep.timeAsleep.hoursMinutes(), "Asleep", modifier = Modifier.weight(1f))
+                    Figure(nightNeed(day, state.earlier)?.hoursMinutes(), "Needed", Palette.Sleep, alignEnd = true, modifier = Modifier.weight(1f))
+                }
                 RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep.timeAsleep.inWholeMinutes.toDouble(), Palette.Sleep) {
                     hoursMinutes(it.toInt())
                 }

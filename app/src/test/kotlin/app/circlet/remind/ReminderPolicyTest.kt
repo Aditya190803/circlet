@@ -36,7 +36,7 @@ class ReminderPolicyTest {
         assertEquals(listOf(Reminder.MORNING), due(scored))
         assertTrue(due(scored, sent = setOf(Reminder.MORNING)).isEmpty())
         assertTrue(due(facts(15).copy(recovery = 61, asleepMinutes = 432)).isEmpty())
-        assertEquals("Slept 7:12, 88% of what you needed.", dueReminders(scored, everything, emptySet(), false).single().text)
+        assertEquals("Slept 7:12, sleep performance 88%.", dueReminders(scored, everything, emptySet(), false).single().text)
     }
 
     @Test
