@@ -1,0 +1,35 @@
+Performing Streamed Install
+Success
+    versionCode=58 minSdk=31 targetSdk=35
+    versionName=0.11.2-dev
+Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.circlet.dev/app.circlet.MainActivity
+TotalTime: 2356
+WaitTime: 2423
+Complete
+1-first-open pid=3485
+tapped Not now
+3-after-not-now pid=3485
+4-twenty-seconds-later pid=3485
+tapped Get started
+5-step-1 pid=3485
+tapped Continue
+5-step-2 pid=3485
+tapped Continue
+5-step-3 pid=3485
+tapped Continue
+5-step-4 pid=3485
+tapped Continue
+5-step-5 pid=3485
+tapped Continue
+5-step-6 pid=3485
+tapped Continue
+5-step-7 pid=3485
+tapped Continue
+5-step-8 pid=3485
+tapped Continue
+5-step-9 pid=3485
+none of ['Trends'] ['A little about you', 'These set your heart rate zones and calorie estimates. They stay on this phone, are backed up if you connect Firebase, and you can change them later.', 'DATE OF BIRTH', 'Add', 'SEX', 'Not said', 'HEIGHT', 'Add', 'WEIGHT', 'Add', 'CONTINUE']
+6-trends pid=3485
