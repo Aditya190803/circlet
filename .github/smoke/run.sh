@@ -21,8 +21,22 @@ adb shell chown -R $U:$U $D
 adb shell restorecon -R $D
 adb shell am start -W -n $P/app.circlet.MainActivity | tee -a $O/log.txt
 sleep 10; shot 2-demo
-adb shell input swipe 540 1700 540 700 400; sleep 2; shot 3-demo-scrolled
-adb shell input tap 540 2200; sleep 4; shot 4-trends
+tap() { # taps the first of the given words that is on screen
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  python3 - "$@" <<'P'
+import re,subprocess,sys
+x=open('/tmp/u.xml').read()
+for w in sys.argv[1:]:
+    m=re.search('(?:text|content-desc)="%s"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"'%re.escape(w),x,re.I)
+    if m:
+        a=list(map(int,m.groups())); subprocess.run(['adb','shell','input','tap',str((a[0]+a[2])//2),str((a[1]+a[3])//2)]); print('tapped',w); break
+else: print('none of',sys.argv[1:],re.findall('text="([^"]+)"',x)[:20])
+P
+}
+tap "Not now" | tee -a $O/log.txt; sleep 5; shot 3-after-not-now
+sleep 15; shot 4-twenty-seconds-later
+for i in 1 2 3; do tap "Allow" "While using the app" "Not today" "Not now" "Skip" "Continue" | tee -a $O/log.txt; sleep 4; shot 5-step-$i; done
+tap "Trends" | tee -a $O/log.txt; sleep 4; shot 6-trends
 adb logcat -d -v time > /tmp/all.txt
 grep -E "FATAL|AndroidRuntime|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
 exit 0
