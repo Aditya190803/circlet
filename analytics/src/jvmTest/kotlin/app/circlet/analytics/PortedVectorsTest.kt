@@ -5,25 +5,17 @@ import app.circlet.analytics.insight.recommendedBedtime
 import app.circlet.analytics.insight.recommendedBedtimeMinutes
 import app.circlet.analytics.insight.tagCorrelations
 import app.circlet.analytics.strain.AccelPoint
-import app.circlet.analytics.strain.BanisterSex
 import app.circlet.analytics.strain.Calories
 import app.circlet.analytics.strain.CalorieProfile
 import app.circlet.analytics.strain.HeartRateZones
 import app.circlet.analytics.strain.HrPoint
-import app.circlet.analytics.strain.QUIET_WAKING_HRR
-import app.circlet.analytics.strain.StrainScorer
-import app.circlet.analytics.strain.banisterTrimp
-import app.circlet.analytics.strain.baselineTrimp
+import app.circlet.analytics.strain.STRAIN_HRR_CUTOFF
 import app.circlet.analytics.strain.ctlAtlTsb
-import app.circlet.analytics.strain.dailyQuietWakingHrr
-import app.circlet.analytics.strain.netTrimpAboveQuiet
-import app.circlet.analytics.strain.personalQuietWakingHrr
+import app.circlet.analytics.strain.minuteStrainLoad
 import app.circlet.analytics.strain.sessionHrCeiling
 import app.circlet.analytics.strain.strainCurveFromSeries
-import app.circlet.analytics.strain.strainFromNetTrimp
-import app.circlet.analytics.strain.strainScore
+import app.circlet.analytics.strain.strainFromLoad
 import app.circlet.analytics.strain.strainScoreFromSeries
-import app.circlet.analytics.strain.strainScoreMetric
 import app.circlet.analytics.strain.targetStrain
 import app.circlet.analytics.wellness.IllnessState
 import app.circlet.analytics.wellness.illnessCusum
@@ -53,188 +45,63 @@ import org.junit.Test
 
 class PortedVectorsTest {
     @Test
-    fun strainAnchorsMatchTheOpenStrapTable() {
-        assertTrue(strainOfDay(dayHr(960, 85.0)) < 2.0)
-        val walk = strainOfDay(dayHr(960, 85.0, listOf(60 to 105.0)))
-        assertTrue(walk in 2.0..4.0)
-        val run = strainOfDay(dayHr(960, 85.0, listOf(45 to 145.0)))
-        assertTrue(run in 8.0..11.0)
-        val hard = strainOfDay(dayHr(960, 85.0, listOf(90 to 165.0)))
-        assertTrue(hard in 14.0..17.0)
-        val maximal = strainOfDay(dayHr(960, 85.0, listOf(300 to 160.0)))
-        assertTrue(maximal in 19.0..21.0)
-        assertTrue(strainOfDay(dayHr(960, 85.0, listOf(190 to 160.0))) < 21.0)
-        assertEquals(21.0, strainOfDay(dayHr(960, 85.0, listOf(195 to 160.0))), 1e-9)
-        assertTrue(strainOfDay(dayHr(135, 85.0)) < 1.0)
-        val easy = strainOfDay(dayHr(960, 85.0, listOf(30 to 130.0)))
-        val mid = strainOfDay(dayHr(960, 85.0, listOf(60 to 150.0)))
-        val harder = strainOfDay(dayHr(960, 85.0, listOf(120 to 170.0)))
-        assertTrue(easy < mid && mid < harder)
-        assertEquals(21.0, strainScore(1e9, 960.0, QUIET_WAKING_HRR), 1e-9)
-        assertEquals(0.0, strainScore(0.0, 960.0, QUIET_WAKING_HRR), 0.0)
-        assertEquals(0.0, strainScore(1.0, 960.0, QUIET_WAKING_HRR), 0.0)
+    fun unifiedStrainStartsAtZeroIsMonotonicAndCappedAtTwentyOne() {
+        val rhr = 60.0
+        val hrMax = 200.0
+        assertEquals(0.0, strainFromLoad(0.0), 0.0)
+        assertEquals(0.0, strainFromLoad(-5.0), 0.0)
+        assertEquals(0.0, strainFromLoad(Double.NaN), 0.0)
+        assertEquals(21.0, strainFromLoad(1e9), 1e-9)
+
+        // Below the HRR cutoff, resting and quiet living add zero load and strain stays 0.
+        val quiet = dayHr(960, 85.0)
+        assertEquals(0.0, strainScoreFromSeries(quiet, rhr, hrMax).value!!, 0.0)
+        assertEquals(0.0, minuteStrainLoad(rhr + (STRAIN_HRR_CUTOFF - 0.01) * (hrMax - rhr), rhr, hrMax), 0.0)
+        assertTrue(minuteStrainLoad(rhr + (STRAIN_HRR_CUTOFF + 0.01) * (hrMax - rhr), rhr, hrMax) > 0.0)
+
+        val walk = strainScoreFromSeries(dayHr(960, 85.0, listOf(40 to 125.0)), rhr, hrMax).value!!
+        val run = strainScoreFromSeries(dayHr(960, 85.0, listOf(45 to 150.0)), rhr, hrMax).value!!
+        val hard = strainScoreFromSeries(dayHr(960, 85.0, listOf(60 to 165.0)), rhr, hrMax).value!!
+        val extreme = strainScoreFromSeries(dayHr(960, 85.0, listOf(120 to 180.0)), rhr, hrMax).value!!
+        assertTrue("walk=$walk run=$run hard=$hard", walk > 0.0 && walk < run && run < hard)
+        assertTrue("hard=$hard extreme=$extreme", hard < extreme && extreme <= 21.0)
     }
 
     @Test
-    fun quietWakingLevelIsTheUsersNotAConstant() {
-        val rhr = 55.0
-        val hrMax = 187.0
-        val quietBpm = rhr + 0.274 * (hrMax - rhr)
-        fun scored(hr: List<Double>, quietHrr: Double? = null): Double {
-            val level = quietHrr ?: dailyQuietWakingHrr(hr, rhr, hrMax)!!
-            val trimp = banisterTrimp(hr, rhr, hrMax, BanisterSex.MALE)
-            return strainScore(trimp.value!!, hr.size.toDouble(), level)
-        }
-        val nothing = List(960) { quietBpm }
-        assertEquals(11.93, scored(nothing, 0.20), 0.05)
-        assertEquals(0.0, scored(nothing), 0.0)
-        val walk = List(900) { quietBpm } + List(60) { 105.0 }
-        val run = List(915) { quietBpm } + List(45) { 145.0 }
-        val hard = List(870) { quietBpm } + List(90) { 165.0 }
-        assertEquals(12.61, scored(walk, 0.20), 0.05)
-        assertEquals(2.78, scored(walk), 0.05)
-        assertEquals(8.72, scored(run), 0.05)
-        assertEquals(16.49, scored(hard), 0.05)
-        val anchorQuiet = List(960) { 85.0 }
-        assertEquals(0.1969, dailyQuietWakingHrr(anchorQuiet, 60.0, hrMax)!!, 0.001)
-        assertEquals(0.0, strainOfDay(anchorQuiet), 0.0)
-        val hike = List(960) { rhr + 0.45 * (hrMax - rhr) }
-        assertNull(dailyQuietWakingHrr(hike, rhr, hrMax))
-        val busy = List(960) { rhr + 0.35 * (hrMax - rhr) }
-        assertEquals(0.35, dailyQuietWakingHrr(busy, rhr, hrMax)!!, 1e-9)
-        val day = List(960) { quietBpm }
-        assertNull(dailyQuietWakingHrr(day, null, hrMax))
-        assertNull(dailyQuietWakingHrr(day, rhr, null))
-        assertNull(dailyQuietWakingHrr(day.take(30), rhr, hrMax))
-        assertNull(dailyQuietWakingHrr(List(960) { 0.0 }, rhr, hrMax))
-    }
-
-    @Test
-    fun guardedNetDoesNotLetQuietTimeDebitExercise() {
+    fun strainCurveIsCumulativeAndMatchesFinalScore() {
         val rhr = 50.0
-        val hrMax = 187.0
-        fun q(x: Double) = rhr + x * (hrMax - rhr)
-        val lowQuietRun = List(45) { 145.0 } + List(855) { q(0.10) }
-        val jitter = List(900) { i -> if (i % 2 == 0) q(0.17) else q(0.23) }
-        fun lump(hr: List<Double>, quiet: Double, rest: Double = rhr, max: Double = hrMax): Double {
-            val t = banisterTrimp(hr, rest, max, BanisterSex.MALE)
-            return strainScore(t.value!!, hr.size.toDouble(), quiet)
-        }
-        fun scored(hr: List<Double>, quiet: Double, rest: Double = rhr, max: Double = hrMax) =
-            strainScoreFromSeries(hr, rest, max, quiet, BanisterSex.MALE, true)
-        assertEquals(0.0, lump(lowQuietRun, 0.20), 0.0)
-        assertEquals(9.38, scored(lowQuietRun, 0.20).value!!, 0.02)
-        assertEquals(9.77, scored(lowQuietRun, 0.10).value!!, 0.02)
-        assertEquals(0.46, lump(jitter, 0.20), 0.02)
-        assertEquals(lump(jitter, 0.20), scored(jitter, 0.20).value!!, 1e-9)
-        fun at(hr: List<Double>) = scored(hr, 0.20, 60.0, 187.0).value!!
-        assertEquals(0.0, at(dayHr(960, 85.0)), 0.0)
-        assertEquals(2.70, at(dayHr(960, 85.0, listOf(60 to 105.0))), 0.01)
-        assertEquals(8.88, at(dayHr(960, 85.0, listOf(45 to 145.0))), 0.01)
-        assertEquals(16.65, at(dayHr(960, 85.0, listOf(90 to 165.0))), 0.01)
-        assertTrue(at(dayHr(960, 85.0, listOf(190 to 160.0))) < 21.0)
-        assertEquals(21.0, at(dayHr(960, 85.0, listOf(195 to 160.0))), 1e-9)
-        val t = banisterTrimp(dayHr(960, 85.0, listOf(45 to 145.0)), 60.0, 187.0, BanisterSex.MALE).value!!
-        assertEquals(
-            strainScore(t, 960.0, QUIET_WAKING_HRR),
-            strainFromNetTrimp(t - baselineTrimp(960.0, QUIET_WAKING_HRR)),
-            1e-12,
-        )
-        assertEquals(0.0, strainFromNetTrimp(-5.0), 0.0)
-        assertEquals(0.0, strainFromNetTrimp(Double.NaN), 0.0)
-        val settled = scored(lowQuietRun, 0.20)
-        val calibrating = strainScoreFromSeries(lowQuietRun, rhr, hrMax, 0.20, BanisterSex.MALE, false)
-        assertEquals(settled.value!!, calibrating.value!!, 0.0)
-        assertEquals(0.6, settled.confidence, 0.0)
-        assertEquals(0.45, calibrating.confidence, 0.0)
-        assertTrue(calibrating.note.startsWith("calibrating"))
-        for (hr in listOf(lowQuietRun, jitter, dayHr(960, 85.0, listOf(45 to 145.0)))) {
-            val n = netTrimpAboveQuiet(hr, rhr, hrMax, 0.20, BanisterSex.MALE)!!
-            assertTrue(scored(hr, 0.20).value!! >= strainFromNetTrimp(n.exercise) - 1e-9)
-        }
-    }
-
-    @Test
-    fun strainCurveBanksExercise() {
-        val rhr = 50.0
-        val hrMax = 187.0
-        fun q(x: Double) = rhr + x * (hrMax - rhr)
-        val hr = List(120) { q(0.10) } + List(45) { 145.0 } + List(735) { q(0.10) }
-        val curve = strainCurveFromSeries(hr, rhr, hrMax, 0.20, BanisterSex.MALE)!!
+        val hrMax = 190.0
+        val hr = List(120) { 65.0 } + List(45) { 150.0 } + List(735) { 65.0 }
+        val curve = strainCurveFromSeries(hr, rhr, hrMax)!!
         assertEquals(900, curve.size)
-        assertEquals(9.38, curve[164], 0.02)
-        for (i in 164 until curve.size) assertTrue(curve[i] >= curve[164] - 1e-9)
-        assertEquals(
-            strainScoreFromSeries(hr, rhr, hrMax, 0.20, BanisterSex.MALE, true).value!!,
-            curve.last(),
-            0.0,
-        )
-        val living = List(120) { q(0.30) } + List(45) { 145.0 } + List(735) { q(0.10) }
-        val livingCurve = strainCurveFromSeries(living, rhr, hrMax, 0.20, BanisterSex.MALE)!!
-        assertEquals(10.74, livingCurve[164], 0.02)
-        assertEquals(9.38, livingCurve.last(), 0.02)
-        val short = strainCurveFromSeries(listOf(145.0, Double.NaN, 0.0, 145.0), rhr, hrMax, 0.20, BanisterSex.MALE)!!
+        assertEquals(0.0, curve[119], 0.0)
+        assertTrue(curve[164] > 0.0)
+        for (i in 1 until curve.size) assertTrue(curve[i] >= curve[i - 1] - 1e-12)
+        assertEquals(curve[164], curve.last(), 1e-12)
+        assertEquals(strainScoreFromSeries(hr, rhr, hrMax).value!!, curve.last(), 1e-12)
+
+        val short = strainCurveFromSeries(listOf(150.0, Double.NaN, 0.0, 150.0), rhr, hrMax)!!
         assertEquals(short[0], short[1], 0.0)
         assertEquals(short[0], short[2], 0.0)
         assertTrue(short[3] > short[0])
-        assertNull(strainCurveFromSeries(hr, rhr, hrMax, null, BanisterSex.MALE))
+        assertNull(strainCurveFromSeries(hr, null, hrMax))
+        assertNull(strainCurveFromSeries(hr, rhr, null))
+        assertNull(strainCurveFromSeries(hr, 190.0, 190.0))
+        assertNull(strainCurveFromSeries(listOf(0.0, Double.NaN), rhr, hrMax))
     }
 
     @Test
-    fun personalQuietNeedsThreeDays() {
-        assertEquals("need_baseline:have=0,need=3", personalQuietWakingHrr(emptyList()).note)
-        assertEquals("need_baseline:have=2,need=3", personalQuietWakingHrr(listOf(0.2, 0.3)).note)
-        val three = personalQuietWakingHrr(listOf(0.20, 0.30, 0.25))
-        assertEquals(0.25, three.value!!.hrr, 1e-12)
-        assertEquals(3, three.value!!.days)
-        assertFalse(three.value!!.settled)
-        assertEquals(0.4, three.confidence, 0.0)
-        val seven = personalQuietWakingHrr(List(7) { 0.2 })
-        assertTrue(seven.value!!.settled)
-        assertEquals(0.7, seven.confidence, 0.0)
-        val window = personalQuietWakingHrr(List(12) { 0.39 } + List(28) { 0.20 })
-        assertEquals(0.20, window.value!!.hrr, 0.0)
-        assertEquals(28, window.value!!.days)
-        val filtered = personalQuietWakingHrr(listOf(Double.NaN, 0.0, 0.5, 0.2, 0.2, 0.2))
-        assertEquals(0.20, filtered.value!!.hrr, 0.0)
-        assertEquals(3, filtered.value!!.days)
+    fun strainScoreFromSeriesAbstainsOnMissingAnchorsOrUnwornSeries() {
+        val hr = List(60) { 140.0 }
+        assertFalse(strainScoreFromSeries(hr, null, 190.0).present)
+        assertFalse(strainScoreFromSeries(hr, 60.0, null).present)
+        assertFalse(strainScoreFromSeries(hr, 190.0, 180.0).present)
+        assertFalse(strainScoreFromSeries(List(60) { 0.0 }, 60.0, 190.0).present)
+        assertTrue(strainScoreFromSeries(hr, 60.0, 190.0).present)
     }
 
     @Test
-    fun strainScoreMetricAbstainsOnMissingInputs() {
-        assertFalse(strainScoreMetric(300.0, null, QUIET_WAKING_HRR, true).present)
-        assertFalse(strainScoreMetric(null, 960.0, QUIET_WAKING_HRR, true).present)
-        val missing = strainScoreMetric(392.9, 960.0, null, true)
-        assertFalse(missing.present)
-        assertTrue(missing.note.contains("quiet-waking"))
-        val settled = strainScoreMetric(392.9, 960.0, QUIET_WAKING_HRR, true)
-        val cal = strainScoreMetric(392.9, 960.0, QUIET_WAKING_HRR, false)
-        assertEquals(settled.value!!, cal.value!!, 0.0)
-        assertTrue(cal.confidence < settled.confidence)
-        assertTrue(cal.note.contains("calibrating"))
-        assertFalse(settled.note.contains("calibrating"))
-        assertTrue(settled.present && settled.value!! > 14.0)
-        val hr = List(100) { 120.0 }
-        assertFalse(strainScoreFromSeries(hr, 50.0, 187.0, null, BanisterSex.MALE, true).present)
-        assertFalse(strainScoreFromSeries(hr, 50.0, 187.0, 0.45, BanisterSex.MALE, true).present)
-        assertTrue(strainScoreFromSeries(hr, 50.0, 187.0, 0.40, BanisterSex.MALE, true).present)
-    }
-
-    @Test
-    fun banisterOneMinuteMatchesPublishedSexCoefficients() {
-        val male = StrainScorer.banisterTrimp(listOf(150.0), 50.0, 140.0, listOf(1.0), false)
-        val female = StrainScorer.banisterTrimp(listOf(150.0), 50.0, 140.0, listOf(1.0), true)
-        assertEquals(1.801589, male, 1e-5)
-        assertEquals(2.024984, female, 1e-5)
-        assertEquals(StrainScorer.banisterY((150.0 - 50.0) / 140.0, false), 0.64 * kotlin.math.exp(1.92 * (100.0 / 140.0)), 1e-12)
-    }
-
-    @Test
-    fun baselineAndLoadModel() {
-        assertEquals(180.4, baselineTrimp(960.0, 0.20), 0.5)
-        assertEquals(baselineTrimp(960.0, 0.20) / 2.0, baselineTrimp(480.0, 0.20), 1e-9)
-        assertTrue(baselineTrimp(960.0, 0.274) > baselineTrimp(960.0, 0.20))
-        assertEquals(baselineTrimp(960.0, 0.40), baselineTrimp(960.0, 0.90), 1e-9)
+    fun ctlAtlTsbLoadModel() {
         val steady = ctlAtlTsb(List(60) { 50.0 })
         assertTrue(steady.present)
         assertEquals(50.0, steady.value!!.ctl, 1.0)
@@ -249,15 +116,6 @@ class PortedVectorsTest {
         val faded = ctlAtlTsb(listOf(600.0) + List(20) { 0.0 })
         assertTrue(faded.value!!.ctl < 90.0)
         assertTrue(faded.value!!.atl < faded.value!!.ctl)
-    }
-
-    @Test
-    fun trimpToStrainClampsTheZeroToHundredScale() {
-        assertEquals(0.0, StrainScorer.trimpToStrain(0.0), 0.0)
-        assertEquals(100.0, StrainScorer.trimpToStrain(7200.0), 0.02)
-        assertEquals(100.0, StrainScorer.trimpToStrain(14400.0), 0.0)
-        assertEquals(100.0, StrainScorer.trimpToStrain(1e9), 0.0)
-        assertTrue(StrainScorer.trimpToStrain(335.0) < 100.0)
     }
 
     @Test
@@ -516,12 +374,6 @@ private fun dayHr(totalMin: Int, quietHr: Double, bouts: List<Pair<Int, Double>>
         }
     }
     return hr
-}
-
-private fun strainOfDay(hr: List<Double>, quietHrr: Double = QUIET_WAKING_HRR): Double {
-    val trimp = banisterTrimp(hr, 60.0, 187.0, BanisterSex.MALE)
-    check(trimp.present)
-    return strainScore(trimp.value!!, hr.size.toDouble(), quietHrr)
 }
 
 private fun run(t0: Double, seconds: Int, bpm: Double, dev: Double): Pair<List<HrPoint>, List<AccelPoint>> {

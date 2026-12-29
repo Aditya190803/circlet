@@ -17,8 +17,7 @@ import org.junit.Test
 
 /**
  * A resting day with one 45-minute run at 150 bpm.
- * The profile is 30 years old, so Tanaka's HRmax is 187. Three prior quiet
- * days are enough for a strain number; seven would be a settled level.
+ * The profile is 30 years old, so Tanaka's HRmax is 187.
  */
 class SyntheticDayTest {
     @Test
@@ -55,9 +54,8 @@ class SyntheticDayTest {
             maxHeartRateBpm = 187,
             customZones = emptyList(),
         )
-        val quiet = (85.0 - 60.0) / (187.0 - 60.0)
         val activities = detectActivities(
-            samples, profile, zone, date, now, 60.0, quiet, false,
+            samples, profile, zone, date, now, 60.0,
         )
         assertEquals(1, activities.size)
         val activity = activities.single()
@@ -65,9 +63,9 @@ class SyntheticDayTest {
         assertEquals(activity.zoneMinutes.total, activity.zoneMinutes.minutes.sum())
         assertEquals(45, activity.zoneMinutes.minutes[4])
 
-        val load = dayLoad(samples, profile, zone, date, now, 60.0, List(3) { quiet })
+        val load = dayLoad(samples, profile, zone, date, now, 60.0)
         val strain = load.strain.score.value
-        assertTrue("strain was $strain", strain != null && strain in 6.0..14.0)
+        assertTrue("strain was $strain", strain != null && strain in 12.0..13.3)
 
         val stress = dayStress(samples, zone, date, now)
         assertTrue(stress.timeline.size > 10)

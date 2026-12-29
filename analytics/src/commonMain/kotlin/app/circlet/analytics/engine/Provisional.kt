@@ -1,12 +1,9 @@
 package app.circlet.analytics.engine
 
-import app.circlet.analytics.strain.DayLoad
-import app.circlet.analytics.strain.dayLoad
 import app.circlet.analytics.support.median
 import app.circlet.core.AbsentReason
 import app.circlet.core.Confidence
 import app.circlet.core.DayHeart
-import app.circlet.core.DayInput
 import app.circlet.core.Metric
 import app.circlet.core.Recovery
 import app.circlet.core.SleepPerformance
@@ -14,31 +11,10 @@ import app.circlet.core.Vo2Max
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-// First-days scores. The personal-baseline methods abstain until they have history
-// (three days for strain, about two weeks for recovery). Until then these give a
-// provisional figure from the same night's own measurements and published adult
-// norms, always at LOW confidence, so a new user sees a score on day one. As soon
-// as the baseline method produces a value, that value is used and these are not.
-
-/**
- * Strain scored against today's own quiet waking level while the trailing personal
- * level (three prior days) does not exist yet.
- */
-internal fun provisionalLoad(load: DayLoad, input: DayInput, restingBpm: Double?): DayLoad {
-    if (load.strain.score.present || load.strain.score.absentReason != AbsentReason.CALIBRATING) return load
-    val quietToday = load.quietWakingHrr ?: return load
-    val again = dayLoad(
-        samples = input.samples,
-        profile = input.profile,
-        zone = input.zone,
-        date = input.date,
-        now = input.now,
-        restingHeartRateBpm = restingBpm,
-        priorQuietWakingHrr = List(3) { quietToday },
-    )
-    val value = again.strain.score.value ?: return load
-    return load.copy(strain = load.strain.copy(score = Metric.of(value, Confidence.LOW)))
-}
+// First-days scores. Recovery abstains until it has about two weeks of history.
+// Until then this gives a provisional figure from the same night's own readings
+// and published adult norms, always at LOW confidence, so a new user sees a score
+// on day one. As soon as the baseline method produces a value, that value is used.
 
 // Short-term resting RMSSD in healthy adults, Nunan et al. 2010: mean 42 ms, on a log scale.
 private const val NORM_LN_RMSSD = 3.74

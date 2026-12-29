@@ -93,7 +93,7 @@ class DayEngineTest {
         assertEquals(CalibrationStatus.CALIBRATING, summary.recovery.calibration)
         assertEquals(4, summary.recovery.drivers.size)
         assertTrue(summary.strain.score.value!! in 0.0..21.0)
-        assertEquals(app.circlet.core.Confidence.LOW, summary.strain.score.confidence)
+        assertEquals(app.circlet.core.Confidence.MEDIUM, summary.strain.score.confidence)
         assertTrue(summary.strain.zoneMinutes.total > 0)
         assertNotNull("calories ${summary.calories.absentReason}", summary.calories.value)
         assertNotNull("stress ${summary.stress.score.absentReason}", summary.stress.score.value)
@@ -117,7 +117,7 @@ class DayEngineTest {
         assertEquals(Sport.OTHER, run.sport)
         val runSeconds = (run.end - run.start).inWholeSeconds
         assertTrue("run length $runSeconds", runSeconds in 44 * 60..46 * 60)
-        // No prior days yet, so the run is scored against today's own quiet waking level.
+        // Scored directly by the unified HRR strain curve without multi-day calibration.
         assertTrue("run strain ${run.strain.value}", run.strain.value!! in 4.0..21.0)
         assertTrue(run.averageHeartRateBpm.value!! >= 140)
     }

@@ -1,9 +1,7 @@
 package app.circlet.analytics.engine
 
 import app.circlet.analytics.strain.Calories
-import app.circlet.analytics.strain.banisterSex
 import app.circlet.analytics.strain.calorieSex
-import app.circlet.analytics.strain.personalQuietWakingHrr
 import app.circlet.analytics.strain.resolveMaxHr
 import app.circlet.analytics.strain.strainScoreFromSeries
 import app.circlet.analytics.strain.zoneSet
@@ -20,25 +18,20 @@ import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 
 /**
- * Anchors a live workout can use without inventing a resting rate or a quiet level.
- * [days] are oldest first and may include today. Today does not train the quiet baseline.
+ * Anchors a live workout can use without inventing a resting rate.
+ * [days] are oldest first and may include today.
  */
 data class LiveAnchors(
     val restingHeartRateBpm: Double?,
-    val quietWakingHrr: Double?,
-    val quietSettled: Boolean,
     val priorResting: List<Double>,
 )
 
-fun liveAnchors(days: List<DaySummary>, profile: Profile): LiveAnchors {
+fun liveAnchors(days: List<DaySummary>): LiveAnchors {
     val ordered = days.sortedBy { it.date }
     val today = ordered.lastOrNull()
     val prior = if (ordered.size <= 1) emptyList() else ordered.dropLast(1)
-    val quiet = personalQuietWakingHrr(prior.mapNotNull { quietWakingHrr(it, profile) })
     return LiveAnchors(
         restingHeartRateBpm = today?.heart?.resting?.bpm?.value?.toDouble(),
-        quietWakingHrr = quiet.value?.hrr ?: today?.let { quietWakingHrr(it, profile) },
-        quietSettled = quiet.value?.settled == true,
         priorResting = prior.mapNotNull { it.heart.resting.bpm.value?.toDouble() },
     )
 }
@@ -63,19 +56,7 @@ fun estimateLiveLoad(
     val minutes = sessionMinutes(heartRatesBpm)
     val resting = anchors.restingHeartRateBpm
     val maxHr = resolveMaxHr(profile, on)
-    val quiet = anchors.quietWakingHrr
-    val strain = if (quiet == null) {
-        Metric.absent(AbsentReason.CALIBRATING)
-    } else {
-        strainScoreFromSeries(
-            minutes,
-            resting,
-            maxHr,
-            quiet,
-            banisterSex(profile.sex),
-            anchors.quietSettled,
-        ).toCore()
-    }
+    val strain = strainScoreFromSeries(minutes, resting, maxHr).toCore()
     return LiveLoad(
         strain = strain,
         calories = boutCalories(heartRatesBpm, profile, on, resting, maxHr),
