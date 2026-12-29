@@ -378,11 +378,15 @@ private fun offWristSpans(series: AlignedSeries): List<List<Int>> {
 }
 
 private fun baselineOf(history: List<DaySummary>, profile: Profile, date: LocalDate): Metric<Duration> {
+    val ageBaseline = estimatedSleepBaseline(profile.ageOn(date))
     val recent = history.filter { it.date >= date.minus(7, DateTimeUnit.DAY) }.mapNotNull { hoursOf(it) }
     val free = history.filter { it.date.dayOfWeek.isoDayNumber >= 6 }.mapNotNull { hoursOf(it) }
     val estimate = sleepDebt(recent, free)
-    val hours = estimate.value?.osdHours ?: return estimatedSleepBaseline(profile.ageOn(date))
-    return coreValue(roundHalfAwayFromZero(hours.coerceIn(7.0, 9.5) * 3600).toLong().seconds, estimate.confidence)
+    val hours = estimate.value?.osdHours ?: return ageBaseline
+    val personal = roundHalfAwayFromZero(hours.coerceIn(7.0, 9.5) * 3600).toLong().seconds
+    // Weekend sleep of a short sleeper should not drag baseline below the age estimate.
+    if (personal < requireNotNull(ageBaseline.value)) return ageBaseline
+    return coreValue(personal, estimate.confidence)
 }
 
 private fun hoursOf(day: DaySummary): Double? = day.sleep.value?.timeAsleep?.let { it.inWholeSeconds / 3600.0 }
