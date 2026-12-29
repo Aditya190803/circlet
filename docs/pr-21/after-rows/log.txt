@@ -6,7 +6,6 @@ prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 
 dismissing a prompt
 dismissing a prompt
-dump failed: 
 shot more-1
 shot more-2
 shot more-3

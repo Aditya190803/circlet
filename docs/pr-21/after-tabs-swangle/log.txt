@@ -1,0 +1,24 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+shot health-1
+shot health-2
+shot health-3
+not found: ('HEALTH MONITOR',) on screen: ['|Back', 'HEALTH MONITOR|', '|Previous day', 'Today|', '|Next day', 'RESPIRATORY RATE|', '15.1|', ' rpm|', 'Your range 13.8–16.4|', 'In your range|', 'RESTING HEART RATE|', '49|', ' bpm|', 'Your range 42–63|', 'In your range|', 'HEART RATE VARIABILITY|', '47|', ' ms|', 'Your range 37–82|', 'In your range|', 'SKIN TEMPERATURE|', '+0.3|', ' SD|', 'Your range −2.0 to +2.0|', 'In your range|', 'HEART RATE|', '72|', ' BPM|', 'Tap or drag to read|', 'Day range 49–155|', '|Heart rate through the day, from 49 to 155 beats per minute', '12AM|', '6AM|', '12PM|', '6PM|', '12AM|', 'Sleep|', 'Activity|', 'Your range covers about 19 in 20 of your nights from the last four weeks. Circlet measures these while you sleep, so wear your strap to bed to keep them current. SD is how far a night sits from your average, measured in your own normal night-to-night variation.|']
+shot monitor-1
+shot monitor-2
+shot heart-1
+shot stress-1
+shot stress-2
+shot stress-3
+shot trends-1
+shot trends-2
+shot trends-3
+shot trends-4
+shot hrv-1
+shot hrv-2
+shot hrv-3

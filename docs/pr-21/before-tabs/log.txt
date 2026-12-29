@@ -1,0 +1,14 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+dismissing a prompt
+dump failed: 
+shot health-1
+shot health-2
+shot health-3
+dump failed: 
+the emulator is gone
