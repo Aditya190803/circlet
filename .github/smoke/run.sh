@@ -55,3 +55,4 @@ grep -E "FATAL|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
 grep -iE "circlet|HealthConnect|healthfitness|AppBootstrap|RealBackend|System.err" /tmp/all.txt | cut -c1-300 | head -400 > $O/app-log.txt
 cp /tmp/u.xml $O/last.xml
 exit 0
+# Built again with the fuller check-in.

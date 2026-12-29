@@ -18,12 +18,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: checkin2
+          - name: checkin3
             ref: feat/check-in-and-activity-weeks
             theme: dark
             part: pages
             gpu: swangle_indirect
-          - name: checkin2-light
+          - name: checkin3-light
             ref: feat/check-in-and-activity-weeks
             theme: light
             part: pages

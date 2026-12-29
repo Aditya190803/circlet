@@ -561,3 +561,5 @@ step("naps", naps)
 if os.environ.get("ONLY_NAPS") != "1":
     step("sleep_bars", sleep_bars)
     step("month_bars", month_bars)
+
+# Third look at the check-in.
