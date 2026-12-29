@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import app.circlet.ui.LocalMessenger
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
 import app.circlet.ui.design.Card
+import app.circlet.ui.design.Divider
 import app.circlet.ui.design.EmptyState
 import app.circlet.ui.design.Figure
 import app.circlet.ui.design.Glyph
@@ -119,11 +121,12 @@ fun LiveWorkoutScreen(onBack: () -> Unit, onFinished: (String) -> Unit) {
             }
         }
         (state as? LiveUi.Recording)?.let { current ->
+            Divider()
             Row(
-                Modifier.fillMaxWidth().background(Palette.BgBottom).padding(horizontal = Space.screen, vertical = Space.sm),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().background(Palette.BgBottom).padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SecondaryButton(if (current.live.paused) "Resume" else "Pause", modifier = Modifier.weight(1f)) {
+                SecondaryButton(if (current.live.paused) "Resume" else "Pause", shape = Shapes.pill, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
                     if (current.live.paused) vm.resume() else vm.pause()
                 }
                 PrimaryButton("Finish", modifier = Modifier.weight(1f)) { confirmingFinish = true }
