@@ -40,8 +40,16 @@ tap "Not now" | tee -a $O/log.txt; sleep 5; shot 3-after-not-now
 sleep 15; shot 4-twenty-seconds-later
 adb shell kill -3 $(adb shell pidof $P | tr -d '\r'); sleep 4
 adb shell 'cat /data/anr/*' | grep -vE "^  (native|at android|at com.android)" | grep -E '^"|^  (at|-) ' | head -400 > $O/threads.txt
-for i in 1 2 3 4 5 6 7 8 9; do tap "Allow" "While using the app" "Get started" "Set up without a strap" "Open Circlet" "Not today" "Not now" "Skip for now" "Skip" "Set up later" "Later" "Continue" "Next" "Done" "Finish" | tee -a $O/log.txt; sleep 4; shot 5-step-$i; done
-tap "Trends" | tee -a $O/log.txt; sleep 4; shot 6-trends
+t() { tap "$@" | tee -a $O/log.txt; sleep 3; }
+t "Get started"
+for row in "Date of birth" "Height" "Weight"; do t "$row"; shot 5-$(echo $row | tr 'A-Z ' 'a-z-'); t "Save"; done
+t "Sex"; shot 5-sex; t "Male" "Prefer not to say"; t "Save"
+t "Continue"; shot 6-access
+t "Set up without a strap" "Continue"; t "Skip for now"; shot 7-ready; t "Open Circlet"; sleep 4; t "Allow" "Don\u2019t allow" "Not today"; shot 8-home
+t "All activities"; shot 9-activities
+adb shell input keyevent 4; sleep 2
+t "Trends"; shot 10-trends; t "More"; shot 11-more; t "Backup and data" "Data"; shot 12-data
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
 adb logcat -d -v time > /tmp/all.txt
 grep -E "FATAL|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
 grep -iE "circlet|HealthConnect|healthfitness|AppBootstrap|RealBackend|System.err" /tmp/all.txt | cut -c1-300 | head -400 > $O/app-log.txt
