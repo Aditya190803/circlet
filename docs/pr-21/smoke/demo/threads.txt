@@ -1,0 +1,95 @@
+"main" prio=5 tid=1 Native
+  at java.lang.reflect.Method.invoke(Native method)
+"DefaultDispatcher-worker-1" daemon prio=5 tid=16 Blocked
+  at t91.D(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:13)
+  - waiting to lock <0x09964f1f> (a mn) held by thread 17
+  at qn2.c(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:92)
+  at pn2.invokeSuspend(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:119)
+  at lk.resumeWith(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:8)
+  at wg0.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:104)
+  at v50.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:114)
+"DefaultDispatcher-worker-3" daemon prio=5 tid=20 Blocked
+  at t91.D(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:13)
+  - waiting to lock <0x09964f1f> (a mn) held by thread 17
+  at fl.invokeSuspend(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:108)
+  at lk.resumeWith(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:8)
+  at wg0.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:104)
+  at sv0.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:186)
+  at vg3.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:3)
+  at v50.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:84)
+"ReferenceQueueDaemon" daemon prio=5 tid=9 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x098d5240> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
+  - locked <0x098d5240> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"FinalizerDaemon" daemon prio=5 tid=10 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x0dbbb579> (a java.lang.Object)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:210)
+  - locked <0x0dbbb579> (a java.lang.Object)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:231)
+  at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:309)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"FinalizerWatchdogDaemon" daemon prio=5 tid=11 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x0ecd52be> (a java.lang.Daemons$FinalizerWatchdogDaemon)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.sleepUntilNeeded(Daemons.java:428)
+  - locked <0x0ecd52be> (a java.lang.Daemons$FinalizerWatchdogDaemon)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.runInternal(Daemons.java:408)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"DefaultDispatcher-worker-2" daemon prio=5 tid=17 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at qr2.b0(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:111)
+  at qr2.c0(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:3)
+  at app.circlet.RealBackend.open(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:21)
+  at java.lang.reflect.Method.invoke(Native method)
+  at app.circlet.AppBootstrap.openReal(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:36)
+  at t91.D(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:27)
+  - locked <0x09964f1f> (a mn)
+  at zv3.c(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:3)
+  at pn2.invokeSuspend(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:55)
+  at lk.resumeWith(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:8)
+  at wg0.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:104)
+  at v50.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:114)
+"Signal Catcher" daemon prio=10 tid=2 Runnable
+"Metrics Background Reporting Thread" daemon prio=10 tid=3 Native
+"perfetto_hprof_listener" prio=10 tid=5 Native (still starting up)
+"queued-work-looper" prio=5 tid=6 Native
+"Jit thread pool worker thread 0" daemon prio=5 tid=7 Native
+"HeapTaskDaemon" daemon prio=5 tid=8 WaitingForTaskProcessor
+  at dalvik.system.VMRuntime.runHeapTasks(Native method)
+  at java.lang.Daemons$HeapTaskDaemon.runInternal(Daemons.java:687)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:4060_1" prio=5 tid=12 Native
+"binder:4060_2" prio=5 tid=13 Native
+"binder:4060_3" prio=5 tid=14 Native
+"Profile Saver" daemon prio=5 tid=15 Native
+"circlet-open" daemon prio=5 tid=18 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at qr2.b0(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:111)
+  at qr2.c0(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:3)
+  at app.circlet.RealBackend.create(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:21)
+  at java.lang.reflect.Method.invoke(Native method)
+  at app.circlet.AppBootstrap.onApplicationCreate$lambda$0(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:34)
+  at app.circlet.AppBootstrap.b(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:1)
+  at k5.invoke(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:524)
+  at pk3.run(r8-map-id-cbf50dd9f112448414dc7199f839a3c1863cd220b2df9c37cbae193762f55673:3)
+"RenderThread" daemon prio=7 tid=19 Native
+"SurfaceSyncGroupTimer" prio=5 tid=21 Native
+"hwuiTask1" daemon prio=6 tid=22 Native
+"hwuiTask0" daemon prio=6 tid=23 Native
+"binder:4060_3" prio=5 (not attached)
