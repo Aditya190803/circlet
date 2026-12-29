@@ -1,0 +1,35 @@
+Performing Streamed Install
+Success
+    versionCode=58 minSdk=31 targetSdk=35
+    versionName=0.11.2-dev
+Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.circlet.dev/app.circlet.MainActivity
+TotalTime: 2539
+WaitTime: 2547
+Complete
+1-first-open pid=3517
+tapped Not now
+3-after-not-now pid=3517
+4-twenty-seconds-later pid=3517
+tapped Get started
+tapped Date of birth
+5-date-of-birth pid=3517
+tapped Save
+tapped Height
+5-height pid=3517
+tapped Save
+tapped Weight
+5-weight pid=3517
+tapped Save
+tapped Sex
+5-sex pid=3517
+tapped Male
+none of ['Save'] ['A little about you', 'These set your heart rate zones and calorie estimates. They stay on this phone, are backed up if you connect Firebase, and you can change them later.', 'DATE OF BIRTH', '30 years old', '1 Jan 1996', 'SEX', 'Male', 'HEIGHT', '170 cm', 'WEIGHT', '70 kg', 'CONTINUE']
+tapped Continue
+6-access pid=3517
+tapped Set up without a strap
+none of ['Skip for now'] ['TODAY', 'CIRCLET', 'SLEEP', 'RECOVERY', 'STRAIN', 'NO STRAP PAIRED', 'Pair your strap and Circlet starts reading your heart rate straight away.', 'PAIR STRAP', 'Your daily outlook', 'HEALTH MONITOR', 'NO DATA', 'Wear it overnight', 'STRESS MONITOR', '–', 'NO DATA', 'Updates as you wear it', 'My Day', "TODAY'S ACTIVITIES", 'NOTHING YET', 'Sleep and activities appear here as the strap records them']
+7-ready pid=3517
+none of ['Open Circlet'] ['TODAY', 'CIRCLET', 'SLEEP', 'RECOVERY', 'STRAIN', 'NO STRAP PAIRED', 'Pair your strap and Circlet starts reading your heart rate straight away.', 'PAIR STRAP', 'Your daily outlook', 'HEALTH MONITOR', 'NO DATA', 'Wear it overnight', 'STRESS MONITOR', '–', 'NO DATA', 'Updates as you wear it', 'My Day', "TODAY'S ACTIVITIES", 'NOTHING YET', 'Sleep and activities appear here as the strap records them']
