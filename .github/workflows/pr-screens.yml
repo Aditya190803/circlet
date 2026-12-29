@@ -18,30 +18,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: after-tour
-            ref: feat/check-in-and-activity-weeks
+          - name: before-tabs
+            ref: master
             theme: dark
-            part: tour
+            part: tabs
+            gpu: swiftshader_indirect
           - name: after-tabs
             ref: feat/check-in-and-activity-weeks
             theme: dark
             part: tabs
+            gpu: swiftshader_indirect
+          - name: after-tabs-swangle
+            ref: feat/check-in-and-activity-weeks
+            theme: dark
+            part: tabs
+            gpu: swangle_indirect
+          - name: after-tour
+            ref: feat/check-in-and-activity-weeks
+            theme: dark
+            part: tour
+            gpu: swiftshader_indirect
           - name: after-rows
             ref: feat/check-in-and-activity-weeks
             theme: dark
             part: rows
-          - name: after-pages
-            ref: feat/check-in-and-activity-weeks
-            theme: dark
-            part: pages
-          - name: light-tour
-            ref: feat/check-in-and-activity-weeks
-            theme: light
-            part: tour
-          - name: light-tabs
-            ref: feat/check-in-and-activity-weeks
-            theme: light
-            part: tabs
+            gpu: swiftshader_indirect
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,6 +73,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           script: |
             adb root
             adb shell setprop persist.sys.timezone Asia/Kolkata

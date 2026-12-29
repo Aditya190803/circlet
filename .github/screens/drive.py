@@ -29,6 +29,9 @@ DENSITY = int(re.findall(r"(\d+)", sh("wm", "density"))[-1]) / 160.0
 log("screen", W, H, DENSITY)
 
 
+LOGCAT = subprocess.Popen("adb logcat -v time '*:W' > %s" % os.path.join(OUT, "logcat.txt"), shell=True)
+
+
 def dp(v):
     return int(v * DENSITY)
 
@@ -48,6 +51,9 @@ def dump():
                     f.write(x)
             return ET.fromstring(x)
         log("dump failed:", r.strip()[:200])
+        if not sh("echo", "ok").strip():
+            log("the emulator is gone")
+            os._exit(0)
         time.sleep(1.5)
     return ET.fromstring("<hierarchy/>")
 
