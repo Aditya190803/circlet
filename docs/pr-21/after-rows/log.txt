@@ -1,0 +1,28 @@
+screen 1080 2400 2.625
+prefs: <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="prefer_fake" value="true" />
+</map>
+
+dismissing a prompt
+shot more-1
+shot more-2
+shot more-3
+shot journal-1
+shot journal-2
+shot planner-1
+shot planner-2
+shot breathe-1
+shot notifications-1
+shot notifications-2
+shot data-1
+shot data-2
+shot device-1
+shot device-2
+shot activity-1
+shot activity-2
+shot activity-3
+shot start-1
+shot live-1
+shot live-2
+live ['|Back', 'LIVE ACTIVITY|', 'Zone 3|', '130 to 147 bpm|', '132|', 'bpm|', 'SO FAR|', 'STRAIN|', 'KCAL|', '132|', 'AVG BPM|', '132|', 'MAX BPM|', 'ROUTE|', 'Record route|', '|Record route', 'TIME IN ZONES|', 'Zone 5|', '0:00|', 'Zone 4|', '0:00|', 'Zone 3|', '0:00|', 'Zone 2|', '0:00|', 'Zone 1|', '0:00|', 'Zone 0|', '0:00|', 'BUZZ WHEN THE ZONE CHANGES|', 'On the strap|', '|Buzz when the zone changes', 'PAUSE|', 'FINISH|']
