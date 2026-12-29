@@ -180,6 +180,7 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                         description = "Note for this day",
                         placeholder = "How did the day go?",
                         maxLength = MAX_NOTE,
+                        lines = 3,
                         onChange = vm::onNoteChange,
                     )
                     Text(

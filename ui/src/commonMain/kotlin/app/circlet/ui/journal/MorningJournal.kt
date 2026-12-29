@@ -81,18 +81,26 @@ import app.circlet.ui.design.title
 import app.circlet.ui.design.words
 import app.circlet.ui.state.containerViewModel
 import app.circlet.ui.state.hasData
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 private const val ASKED = "asked"
@@ -120,6 +128,16 @@ class MorningJournalViewModel(
     /** What was logged the day before that, offered for copying. Null when there was nothing. */
     val dayBefore = MutableStateFlow<DayBefore?>(null)
 
+    /** The journal of the days before it, for the dots beside each line. */
+    val week = MutableStateFlow<List<LoggedDay>>(emptyList())
+
+    /** What the day came to. It keeps up with this morning's scores, which can arrive while the page is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val recap: StateFlow<DayRecap?> = asking.filterNotNull().flatMapLatest { date ->
+        combine(metrics.observeDay(date), metrics.observeDay(date.plus(1, DateTimeUnit.DAY))) { day, next -> DayRecap(day, next) as DayRecap? }
+            .catch { emit(null) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
     private var job: Job? = null
@@ -133,15 +151,13 @@ class MorningJournalViewModel(
             val asked = date?.takeIf {
                 journal.observeEntry(it).first() == null && metrics.observeDay(it).first().hasData && settings.settings.value.askYesterday
             }
-            dayBefore.value = asked?.let { loadDay(it.minus(1, DateTimeUnit.DAY)) }
+            if (asked != null) {
+                week.value = daysBefore(asked).map { LoggedDay(it, journal.observeEntry(it).first()?.tagIds) }
+                val last = week.value.last()
+                dayBefore.value = if (last.tagIds.isNullOrEmpty()) null else DayBefore(last.tagIds, amountsOn(last.date, records.observe(RecordShelf.JOURNAL_AMOUNT).first()))
+            }
             asking.value = asked
         }
-    }
-
-    private suspend fun loadDay(date: LocalDate): DayBefore? {
-        val tagIds = journal.observeEntry(date).first()?.tagIds.orEmpty()
-        if (tagIds.isEmpty()) return null
-        return DayBefore(tagIds, amountsOn(date, records.observe(RecordShelf.JOURNAL_AMOUNT).first()))
     }
 
     /** An entry with no tags is kept too: it says none of them happened, which the comparisons need. */
@@ -201,6 +217,8 @@ fun MorningJournal(visible: Boolean) {
     val asking by vm.asking.collectAsStateWithLifecycle()
     val tags by vm.tags.collectAsStateWithLifecycle()
     val dayBefore by vm.dayBefore.collectAsStateWithLifecycle()
+    val week by vm.week.collectAsStateWithLifecycle()
+    val recap by vm.recap.collectAsStateWithLifecycle()
     // Kept after the answer so the page still has its day while it leaves.
     var shown by remember { mutableStateOf<LocalDate?>(null) }
     if (asking != null) shown = asking
@@ -212,7 +230,7 @@ fun MorningJournal(visible: Boolean) {
     ) {
         shown?.let { date ->
             CheckInPage(
-                date, tags, dayBefore,
+                date, tags, dayBefore, week, recap,
                 onSave = { vm.save(date, it) },
                 onLater = vm::later,
                 onAddTag = vm::addTag,
@@ -227,13 +245,14 @@ private fun CheckInPage(
     date: LocalDate,
     tags: List<JournalTag>,
     dayBefore: DayBefore?,
+    week: List<LoggedDay>,
+    recap: DayRecap?,
     onSave: (CheckIn) -> Unit,
     onLater: () -> Unit,
     onAddTag: (String) -> Unit,
     onRemoveTag: (JournalTag) -> Unit,
 ) {
     var state by rememberSaveable(date, stateSaver = CheckIn.Saver) { mutableStateOf(CheckIn()) }
-    var noting by rememberSaveable(date) { mutableStateOf(false) }
     var managing by remember { mutableStateOf(false) }
     Column(
         Modifier
@@ -257,11 +276,13 @@ private fun CheckInPage(
                     LinkText("Same as ${DatePattern("EEEE").format(date.minus(1, DateTimeUnit.DAY))}") { state = state.sameAs(dayBefore, tags) }
                 }
             }
+            RecapPanel(date, recap)
+            AnswerHeader(week)
             for ((group, members) in groupTags(tags)) {
                 if (group != null) Text(group, style = title(15.sp), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                 for (tag in members) {
                     Divider()
-                    AnswerRow(tag.name, state.answers[tag.id]) { state = state.answer(tag.id, it) }
+                    AnswerRow(tag, week, state.answers[tag.id]) { state = state.answer(tag.id, it) }
                     if (state.answers[tag.id] == true && (tag.isCounted() || state.amountOf(tag.id) > 1)) {
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("How many?", style = body(15.sp), modifier = Modifier.weight(1f))
@@ -271,24 +292,9 @@ private fun CheckInPage(
                 }
             }
             Divider()
-            if (noting) {
-                Spacer(Modifier.height(12.dp))
-                TextEntry(state.note, "Note for this day", placeholder = "How did the day go?", maxLength = MAX_NOTE) { state = state.copy(note = it) }
-            } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clip(Shapes.tile)
-                        .pressable(pressedScale = 0.985f) { noting = true },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Glyph.Edit, Palette.White, 20.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Add a note", style = label(15.sp, Palette.White))
-                }
-            }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+            TextEntry(state.note, "Note for this day", placeholder = "Anything else about the day?", maxLength = MAX_NOTE, lines = 3) { state = state.copy(note = it) }
+            Spacer(Modifier.height(16.dp))
         }
         Divider()
         Column(Modifier.background(Palette.BgBottom).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -302,13 +308,15 @@ private fun CheckInPage(
     if (managing) TagManager(tags, onAdd = onAddTag, onRemove = onRemoveTag, onDismiss = { managing = false })
 }
 
-/** One behaviour with a no and a yes beside it. A null [answer] is a line still blank. */
+/** One behaviour, how the days before went, and a no and a yes. A null [answer] is a line still blank. */
 @Composable
-private fun AnswerRow(name: String, answer: Boolean?, onAnswer: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, style = label(16.sp, Palette.White), modifier = Modifier.weight(1f))
-        AnswerBox(Glyph.Close, "$name: no", answer == false, Palette.White) { onAnswer(false) }
-        AnswerBox(Glyph.Check, "$name: yes", answer == true, Palette.Teal) { onAnswer(true) }
+private fun AnswerRow(tag: JournalTag, week: List<LoggedDay>, answer: Boolean?, onAnswer: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tag.name, style = label(16.sp, Palette.White), modifier = Modifier.weight(1f).padding(end = 8.dp))
+        WeekDots(tag.id, week)
+        Spacer(Modifier.width(10.dp))
+        AnswerBox(Glyph.Close, "${tag.name}: no", answer == false, Palette.White) { onAnswer(false) }
+        AnswerBox(Glyph.Check, "${tag.name}: yes", answer == true, Palette.Teal) { onAnswer(true) }
     }
 }
 

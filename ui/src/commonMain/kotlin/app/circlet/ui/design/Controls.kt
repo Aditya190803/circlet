@@ -311,7 +311,7 @@ fun Toggle(checked: Boolean, description: String, enabled: Boolean = true, onCha
     }
 }
 
-/** A full-width line of free text, such as a name or a note. */
+/** Free text across the full width: one line for a name, or [lines] and more for a note. */
 @Composable
 fun TextEntry(
     value: String,
@@ -319,16 +319,18 @@ fun TextEntry(
     placeholder: String = "",
     maxLength: Int = 24,
     enabled: Boolean = true,
+    lines: Int = 1,
     onChange: (String) -> Unit,
 ) {
     BasicTextField(
         value = value,
         onValueChange = { if (it.length <= maxLength) onChange(it) },
         enabled = enabled,
-        singleLine = true,
+        singleLine = lines == 1,
+        minLines = lines,
         textStyle = title(16.sp),
         cursorBrush = SolidColor(Palette.Teal),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        keyboardOptions = KeyboardOptions(capitalization = if (lines == 1) KeyboardCapitalization.Words else KeyboardCapitalization.Sentences),
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = description },
@@ -338,8 +340,8 @@ fun TextEntry(
                     .heightIn(min = 50.dp)
                     .clip(Shapes.control)
                     .border(1.dp, Palette.Ghost, Shapes.control)
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .padding(horizontal = 14.dp, vertical = if (lines == 1) 0.dp else 12.dp),
+                contentAlignment = if (lines == 1) Alignment.CenterStart else Alignment.TopStart,
             ) {
                 if (value.isEmpty()) Text(placeholder, style = title(16.sp, Palette.Faint))
                 inner()

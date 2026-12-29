@@ -76,4 +76,21 @@ class CheckInTest {
         assertTrue(JournalTag(behaviourId("Energy drink"), "Energy drink", builtIn = false).isCounted())
         assertFalse(tags[2].isCounted())
     }
+
+    @Test
+    fun theDaysShownAreTheSevenBeforeTheOneAskedAbout() {
+        val days = daysBefore(LocalDate(2027, 1, 3))
+        assertEquals(7, days.size)
+        assertEquals(LocalDate(2026, 12, 27), days.first())
+        assertEquals(LocalDate(2027, 1, 2), days.last())
+    }
+
+    @Test
+    fun aDayWithNothingLoggedIsNotCountedAsANo() {
+        val logged = listOf(setOf("caffeine"), null, emptySet(), setOf("caffeine", "sick"))
+        val week = logged.mapIndexed { index, tagIds -> LoggedDay(LocalDate(2026, 12, 20 + index), tagIds) }
+        assertEquals("Yes on 2 of the 3 days logged in the last 4", weekWords("caffeine", week))
+        assertEquals("Yes on 0 of the 3 days logged in the last 4", weekWords("alcohol", week))
+        assertEquals("Nothing logged in the last 4 days", weekWords("sick", week.map { it.copy(tagIds = null) }))
+    }
 }
