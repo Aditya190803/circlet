@@ -99,6 +99,66 @@ class StrapWorkoutsTest {
         assertEquals("workout is already paused", ((second.pause() as Outcome.Err).error as CoreError.Invalid).detail)
     }
 
+    @Test
+    fun incrementalAccumulatorIgnoresPausedBeatsAndKeepsAbsentStrainHonest() = runBlocking {
+        val time = clock()
+        val heart = Heart()
+        val store = MemoryWorkouts()
+        var batchCalls = 0
+        val incremental = object : LiveStrainEstimator {
+            override fun load(elapsed: Duration, heartRatesBpm: List<Int>): LiveLoad {
+                batchCalls++
+                return LiveLoad(
+                    strain = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                    calories = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                    zoneMinutes = ZoneMinutes.ZERO,
+                )
+            }
+
+            override fun start(initialBeats: List<Int>) = object : app.circlet.core.LiveWorkoutAccumulator {
+                private var count = initialBeats.size
+                override fun onBeat(elapsed: Duration, bpm: Int?): LiveLoad {
+                    if (bpm != null) count++
+                    return current(elapsed)
+                }
+                override fun current(elapsed: Duration) = LiveLoad(
+                    strain = if (count >= 3) Metric.of(count.toDouble(), Confidence.MEDIUM) else Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                    calories = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                    zoneMinutes = ZoneMinutes.ZERO,
+                )
+            }
+        }
+        val workouts = StrapWorkouts(store, time, incremental, heart)
+        assertTrue(workouts.start(Sport.RUNNING) is Outcome.Ok)
+        heart.beat(140)
+        assertEquals(0.0, workouts.live.value!!.strain, 0.0)
+        assertTrue(workouts.pause() is Outcome.Ok)
+        heart.beat(180)
+        assertEquals(0.0, workouts.live.value!!.strain, 0.0)
+        time.advance(10.seconds)
+        assertTrue(workouts.resume() is Outcome.Ok)
+        heart.beat(150)
+        assertEquals(0.0, workouts.live.value!!.strain, 0.0)
+        // Stopping with absent strain keeps Activity.strain absent rather than inventing 0.0.
+        val stoppedEarly = workouts.stop().valueOrFail()
+        assertNull(stoppedEarly.strain.value)
+        assertEquals(0, batchCalls)
+
+        // With 3 active beats (plus a paused beat ignored), strain is present and incremental never falls back to batch.
+        assertTrue(workouts.start(Sport.RUNNING) is Outcome.Ok)
+        heart.beat(140)
+        heart.beat(150)
+        assertTrue(workouts.pause() is Outcome.Ok)
+        heart.beat(190)
+        time.advance(5.seconds)
+        assertTrue(workouts.resume() is Outcome.Ok)
+        heart.beat(160)
+        assertEquals(3.0, workouts.live.value!!.strain, 0.0)
+        val stopped = workouts.stop().valueOrFail()
+        assertEquals(3.0, stopped.strain.value!!, 0.0)
+        assertEquals(0, batchCalls)
+    }
+
     private fun clock() = ManualTimeSource(Instant.parse("2026-06-15T12:00:00Z"), TimeZone.UTC)
 
     private fun <T> Outcome<T>.valueOrFail(): T {

@@ -16,6 +16,9 @@ import app.circlet.core.GravityVector
 import app.circlet.core.InsightEngine
 import app.circlet.core.JournalEntry
 import app.circlet.core.JournalTag
+import app.circlet.core.LiveLoad
+import app.circlet.core.LiveLoadAnchors
+import app.circlet.core.LiveLoadEngine
 import app.circlet.core.Metric
 import app.circlet.core.MetricKind
 import app.circlet.core.OpticalChannels
@@ -801,6 +804,7 @@ class StoreTest {
             startPipeline = startPipeline,
             healthExportClient = healthExportClient,
             sampleQuietMs = sampleQuietMs,
+            liveLoadEngine = FakeLiveLoad(),
         )
         data.awaitReady()
         return Opened(data, engine)
@@ -894,4 +898,29 @@ private class FakeInsights : InsightEngine {
     ): List<TagCorrelation> = emptyList()
 
     override fun recommendedBedtime(history: List<DaySummary>, zone: TimeZone, now: Instant): Instant? = null
+}
+
+private class FakeLiveLoad : LiveLoadEngine {
+    override fun load(
+        heartRatesBpm: List<Int>,
+        profile: Profile,
+        on: LocalDate,
+        anchors: LiveLoadAnchors,
+    ): LiveLoad {
+        if (heartRatesBpm.isEmpty()) {
+            return LiveLoad(
+                Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+                ZoneMinutes.ZERO,
+            )
+        }
+        return LiveLoad(
+            strain = Metric.of(heartRatesBpm.size / 600.0, Confidence.MEDIUM),
+            calories = profile.weightKg?.let { Metric.of((heartRatesBpm.size / 6.0).toInt(), Confidence.LOW) }
+                ?: Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+            zoneMinutes = ZoneMinutes.of(0, 0, 0, heartRatesBpm.size / 60, 0, 0),
+        )
+    }
+
+    override fun zoneOf(bpm: Int, profile: Profile, on: LocalDate, anchors: LiveLoadAnchors): Int = 3
 }

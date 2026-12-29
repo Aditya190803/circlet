@@ -3,6 +3,7 @@ package app.circlet.ioskit
 import app.circlet.AppContainer
 import app.circlet.analytics.engine.CircletDayEngine
 import app.circlet.analytics.engine.circletInsightEngine
+import app.circlet.analytics.engine.circletLiveLoadEngine
 import app.circlet.analytics.strain.defaultZoneBounds
 import app.circlet.core.SystemTimeSource
 import app.circlet.core.ZoneDefaults
@@ -21,7 +22,7 @@ internal object IosBackend {
     private class Opened(val data: CircletData, val strap: StrapBindings)
 
     private val opened: Opened by lazy {
-        val data = DataModule.open(CircletDayEngine(), circletInsightEngine(), SystemTimeSource)
+        val data = DataModule.open(CircletDayEngine(), circletInsightEngine(), SystemTimeSource, circletLiveLoadEngine())
         Opened(data, createIosStrapModule(data.ports, SystemTimeSource))
     }
 

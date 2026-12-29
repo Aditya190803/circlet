@@ -10,6 +10,7 @@ import app.circlet.core.CoreError
 import app.circlet.core.LiveSession
 import app.circlet.core.LiveStrainEstimator
 import app.circlet.core.LiveWorkout
+import app.circlet.core.LiveWorkoutAccumulator
 import app.circlet.core.Metric
 import app.circlet.core.Outcome
 import app.circlet.core.Sport
@@ -45,6 +46,9 @@ internal class StrapWorkouts(
     private var buzzState = ZoneBuzzState()
     private val liveState = MutableStateFlow<LiveWorkout?>(null)
     private val beats = ArrayList<Int>()
+    private var beatSum = 0L
+    private var beatMax = 0
+    private var accumulator: LiveWorkoutAccumulator? = null
     private val gate = Mutex()
     private val heartLock = createPlatformLock()
 
@@ -72,6 +76,9 @@ internal class StrapWorkouts(
             )
             heartLock.withLock {
                 beats.clear()
+                beatSum = 0L
+                beatMax = 0
+                accumulator = estimator.start()
                 buzzState = ZoneBuzzState()
                 liveState.value = workout
             }
@@ -92,6 +99,9 @@ internal class StrapWorkouts(
                 beats.clear()
                 buzzState = ZoneBuzzState()
                 beats.addAll(saved.beats)
+                beatSum = saved.beats.sumOf { it.toLong() }
+                beatMax = saved.beats.maxOrNull() ?: 0
+                accumulator = estimator.start(saved.beats)
                 liveState.value = saved.workout
             }
         } finally {
@@ -148,8 +158,14 @@ internal class StrapWorkouts(
                 val end = time.now()
                 val closed = session.closingPause(end)
                 val snapshot = beats.toList()
-                val numbers = estimator.load(closed.activeDuration(end), snapshot)
+                val numbers = accumulator?.current(closed.activeDuration(end))
+                    ?: estimator.load(closed.activeDuration(end), snapshot)
+                val avg = averageOrNull()
+                val peak = maxOrNull()
                 beats.clear()
+                beatSum = 0L
+                beatMax = 0
+                accumulator = null
                 buzzState = ZoneBuzzState()
                 liveState.value = null
                 Activity(
@@ -160,8 +176,8 @@ internal class StrapWorkouts(
                     start = closed.startedAt,
                     end = end,
                     strain = numbers.strain,
-                    averageHeartRateBpm = heartMetric(snapshot.averageOrNull()),
-                    maxHeartRateBpm = heartMetric(snapshot.maxOrNull()),
+                    averageHeartRateBpm = heartMetric(avg),
+                    maxHeartRateBpm = heartMetric(peak),
                     calories = numbers.calories,
                     zoneMinutes = numbers.zoneMinutes,
                     heartRateRecovery = null,
@@ -263,15 +279,20 @@ internal class StrapWorkouts(
                 if (measured != null) liveState.value = current.copy(heartRateBpm = measured)
                 return
             }
-            if (measured != null) beats += measured
-            val numbers = estimator.load(current.activeDuration(time.now()), beats.toList())
+            if (measured != null) {
+                beats += measured
+                beatSum += measured
+                if (measured > beatMax) beatMax = measured
+            }
+            val active = accumulator ?: estimator.start(beats.dropLast(if (measured != null) 1 else 0)).also { accumulator = it }
+            val numbers = active.onBeat(current.activeDuration(time.now()), measured)
             liveState.value = current.copy(
                 heartRateBpm = measured,
                 strain = numbers.strain.value ?: 0.0,
                 caloriesKcal = numbers.calories.value ?: 0,
                 zoneMinutes = numbers.zoneMinutes,
-                averageHeartRateBpm = beats.averageOrNull(),
-                maxHeartRateBpm = beats.maxOrNull(),
+                averageHeartRateBpm = averageOrNull(),
+                maxHeartRateBpm = maxOrNull(),
             )
         }
     }
@@ -280,8 +301,10 @@ internal class StrapWorkouts(
         if (value == null) Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
         else Metric.of(value, Confidence.MEDIUM)
 
-    private fun List<Int>.averageOrNull(): Int? =
-        if (isEmpty()) null else (sum().toDouble() / size).roundToInt()
+    private fun averageOrNull(): Int? =
+        if (beats.isEmpty()) null else (beatSum.toDouble() / beats.size).roundToInt()
+
+    private fun maxOrNull(): Int? = if (beats.isEmpty()) null else beatMax
 
     @OptIn(ExperimentalUuidApi::class)
     private fun randomActivityId(): String = Uuid.random().toString()

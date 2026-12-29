@@ -118,6 +118,27 @@ internal object Calories {
         return DailyEnergy(basal + active, active, basal, walking)
     }
 
+    internal fun interface BoutRateModel {
+        fun kcalPerS(bpm: Double): Double
+    }
+
+    /** Precomputed per-second bout calorie rate for incremental live-workout scoring. Null if anchors are invalid. */
+    internal fun boutRateModel(
+        profile: CalorieProfile,
+        hrmax: Double?,
+        restingHr: Double?,
+    ): BoutRateModel? {
+        if (hrmax == null || restingHr == null || activeGateHr(hrmax, restingHr) == null) return null
+        val weightKg = if (profile.weightKg > 0) profile.weightKg else 70.0
+        val heightCm = if (profile.heightCm > 0) profile.heightCm else 170.0
+        val age = if (profile.age > 0) profile.age else 30.0
+        val coeffs = resolve(profile.sex)
+        val restingRate = restingKcalPerS(coeffs, weightKg, heightCm, age)
+        return BoutRateModel { bpm ->
+            max(restingRate, activeKcalPerS(coeffs, bpm, hrmax, restingHr, weightKg, age))
+        }
+    }
+
     fun estimateBoutCalories(
         hrTsSec: List<Int>,
         hrBpm: List<Double>,

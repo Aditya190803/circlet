@@ -4,7 +4,6 @@ import kotlin.time.Instant
 import app.circlet.core.loggedActivity
 import app.circlet.core.AbsentReason
 import app.circlet.core.Activity
-import app.circlet.core.ageOn
 import app.circlet.core.ActivitySource
 import app.circlet.core.Confidence
 import app.circlet.core.CoreError
@@ -21,10 +20,8 @@ import app.circlet.data.db.ActivityEntity
 import app.circlet.data.db.LIVE_ROW
 import app.circlet.data.db.LiveWorkoutEntity
 import app.circlet.data.pipeline.RecomputePipeline
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 
 internal class WorkoutControllerImpl(
@@ -203,43 +200,6 @@ internal class WorkoutControllerImpl(
         store.lock.withLock {
             store.io { store.database.liveWorkout().upsert(LiveWorkoutEntity(LIVE_ROW, payload)) }
         }
-    }
-}
-
-/** Live-screen estimate from zone minutes. [app.circlet.core.DayEngine] replaces it when it echoes the activity id. */
-internal fun liveStrain(zones: ZoneMinutes): Double {
-    val weights = doubleArrayOf(0.0, 0.4, 0.9, 1.6, 2.6, 4.0)
-    val weighted = zones.minutes.indices.sumOf { index -> zones.minutes[index] * weights[index] }
-    return (weighted / 20.0).coerceIn(0.0, 21.0)
-}
-
-internal fun liveCalories(zones: ZoneMinutes, weightKg: Double?): Int {
-    if (weightKg == null) return 0
-    val perMinute = doubleArrayOf(0.0, 4.0, 6.0, 8.5, 11.0, 14.0)
-    return zones.minutes.indices.sumOf { index ->
-        zones.minutes[index] * perMinute[index] * (weightKg / 70.0)
-    }.roundToInt()
-}
-
-internal fun zoneIndex(bpm: Int, profile: app.circlet.core.Profile, on: LocalDate): Int {
-    if (profile.customZones.size == 5) {
-        val ordered = profile.customZones.sortedBy { it.index }
-        for (zone in ordered) {
-            val inZone = bpm >= zone.fromBpm && (if (zone.index == 5) bpm <= zone.untilBpm else bpm < zone.untilBpm)
-            if (inZone) return zone.index
-        }
-        return 0
-    }
-    val age = profile.ageOn(on)
-    val maxHr = profile.maxHeartRateBpm ?: age?.let { (220 - it).coerceIn(120, 230) } ?: 190
-    val ratio = bpm.toDouble() / maxHr.toDouble()
-    return when {
-        ratio < 0.50 -> 0
-        ratio < 0.60 -> 1
-        ratio < 0.70 -> 2
-        ratio < 0.80 -> 3
-        ratio < 0.90 -> 4
-        else -> 5
     }
 }
 

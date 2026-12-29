@@ -21,6 +21,7 @@ import app.circlet.core.DoubleTapAction
 import app.circlet.core.HealthConnectStatus
 import app.circlet.core.InsightEngine
 import app.circlet.core.JournalTag
+import app.circlet.core.LiveLoadEngine
 import app.circlet.core.LiveWorkout
 import app.circlet.core.MassUnit
 import app.circlet.core.OnboardingChecks
@@ -30,6 +31,7 @@ import app.circlet.core.StrapAlarm
 import app.circlet.core.TimeSource
 import app.circlet.core.UserSettings
 import app.circlet.core.ageOn
+import app.circlet.data.codec.DayCodec
 import app.circlet.data.codec.LiveCodec
 import app.circlet.data.codec.ProfileCodec
 import app.circlet.data.codec.defaultProfile
@@ -55,6 +57,7 @@ internal class Store(
     val time: TimeSource,
     val dayEngine: DayEngine,
     val insightEngine: InsightEngine,
+    val liveLoadEngine: LiveLoadEngine = LiveLoadEngine.NONE,
     val scope: CoroutineScope,
     val io: CoroutineDispatcher,
     val debounceMs: Long,
@@ -109,11 +112,31 @@ internal class Memory(private val store: Store) {
     val health = MutableStateFlow(HealthConnectStatus(available = false, enabled = false, granted = emptySet()))
     val backup = MutableStateFlow(defaultBackup())
     val live = MutableStateFlow<LiveWorkout?>(null)
+    /** Cached measured nightly resting heart rates by date, so live workouts never query Room per beat. */
+    val restingRates = MutableStateFlow<Map<LocalDate, Double>>(emptyMap())
     var liveSamples: Int = 0
     var liveTickMillis: Long = 0L
     val zoneSeconds = IntArray(6)
 
     suspend fun reload() = store.lock.withLock { readIntoMemory() }
+
+    /** Updates one day's cached resting heart rate in memory after it is computed. */
+    fun recordResting(date: LocalDate, bpm: Double?) {
+        val current = restingRates.value
+        val next = if (bpm != null && bpm.isFinite() && bpm > 0.0) {
+            if (current[date] == bpm) return
+            current + (date to bpm)
+        } else {
+            if (date !in current) return
+            current - date
+        }
+        restingRates.value = next
+    }
+
+    /** Refreshes cached resting heart rates from storage after a bulk import. */
+    suspend fun reloadResting() {
+        restingRates.value = store.io { readRestingRates(store.database) }
+    }
 
     /** Caller holds [Store.lock]. A restore uses this so it does not take the lock twice. */
     suspend fun readIntoMemory() {
@@ -132,6 +155,7 @@ internal class Memory(private val store: Store) {
                 backup = readBackup(db),
                 healthEnabled = db.kv().get(Keys.HEALTH_ENABLED) == "true",
                 live = db.liveWorkout().get()?.let { LiveCodec.decode(it.payload) },
+                restingRates = readRestingRates(db),
             )
         }
         profile.value = loaded.profile
@@ -143,6 +167,7 @@ internal class Memory(private val store: Store) {
         lastSync.value = loaded.lastSync
         onboardingCompleted.value = loaded.onboarding
         backup.value = loaded.backup
+        restingRates.value = loaded.restingRates
         val storedLive = loaded.live
         live.value = storedLive?.workout
         liveSamples = storedLive?.samples ?: 0
@@ -192,7 +217,18 @@ private data class Loaded(
     val backup: BackupSettings,
     val healthEnabled: Boolean,
     val live: app.circlet.data.codec.StoredLive?,
+    val restingRates: Map<LocalDate, Double>,
 )
+
+private suspend fun readRestingRates(db: CircletDatabase): Map<LocalDate, Double> {
+    val out = LinkedHashMap<LocalDate, Double>()
+    for (row in db.days().all()) {
+        val date = runCatching { LocalDate.parse(row.date) }.getOrNull() ?: continue
+        val bpm = runCatching { DayCodec.decode(row.payload).heart.resting.bpm.value?.toDouble() }.getOrNull() ?: continue
+        if (bpm.isFinite() && bpm > 0.0) out[date] = bpm
+    }
+    return out
+}
 
 internal fun defaultSettings(): UserSettings = UserSettings(
     mass = MassUnit.KILOGRAM,

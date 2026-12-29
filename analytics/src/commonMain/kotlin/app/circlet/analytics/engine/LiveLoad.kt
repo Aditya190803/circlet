@@ -1,39 +1,45 @@
 package app.circlet.analytics.engine
 
+import app.circlet.analytics.strain.CalorieProfile
 import app.circlet.analytics.strain.Calories
+import app.circlet.analytics.strain.HeartRateZoneSet
 import app.circlet.analytics.strain.calorieSex
+import app.circlet.analytics.strain.minuteStrainLoad
 import app.circlet.analytics.strain.resolveMaxHr
-import app.circlet.analytics.strain.strainScoreFromSeries
+import app.circlet.analytics.strain.strainFromLoad
 import app.circlet.analytics.strain.zoneSet
 import app.circlet.analytics.support.confidenceTier
 import app.circlet.core.AbsentReason
 import app.circlet.core.DaySummary
 import app.circlet.core.LiveLoad
+import app.circlet.core.LiveLoadAnchors
+import app.circlet.core.LiveLoadEngine
+import app.circlet.core.LiveLoadSession
 import app.circlet.core.Metric
 import app.circlet.core.Profile
 import app.circlet.core.SignalBounds
 import app.circlet.core.ZoneMinutes
 import app.circlet.core.ageOn
+import app.circlet.core.liveLoadAnchorsFrom
+import kotlin.concurrent.Volatile
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 
+/** The [LiveLoadEngine] the app passes to storage. */
+fun circletLiveLoadEngine(): LiveLoadEngine = CircletLiveLoadEngine()
+
 /**
  * Anchors a live workout can use without inventing a resting rate.
- * [days] are oldest first and may include today.
+ * Uses the latest measured night on or before [on] within [app.circlet.core.LIVE_RESTING_MAX_AGE_DAYS].
  */
-data class LiveAnchors(
-    val restingHeartRateBpm: Double?,
-    val priorResting: List<Double>,
-)
-
-fun liveAnchors(days: List<DaySummary>): LiveAnchors {
-    val ordered = days.sortedBy { it.date }
-    val today = ordered.lastOrNull()
-    val prior = if (ordered.size <= 1) emptyList() else ordered.dropLast(1)
-    return LiveAnchors(
-        restingHeartRateBpm = today?.heart?.resting?.bpm?.value?.toDouble(),
-        priorResting = prior.mapNotNull { it.heart.resting.bpm.value?.toDouble() },
-    )
+fun liveAnchors(days: List<DaySummary>, on: LocalDate): LiveLoadAnchors {
+    val restingByDate = HashMap<LocalDate, Double>()
+    for (day in days) {
+        val bpm = day.heart.resting.bpm.value?.toDouble() ?: continue
+        restingByDate[day.date] = bpm
+    }
+    return liveLoadAnchorsFrom(restingByDate, on)
 }
 
 /**
@@ -44,91 +50,173 @@ fun estimateLiveLoad(
     heartRatesBpm: List<Int>,
     profile: Profile,
     on: LocalDate,
-    anchors: LiveAnchors,
-): LiveLoad {
-    if (heartRatesBpm.isEmpty()) {
-        return LiveLoad(
-            strain = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
-            calories = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
-            zoneMinutes = ZoneMinutes.ZERO,
+    anchors: LiveLoadAnchors,
+): LiveLoad = CircletLiveLoadEngine().load(heartRatesBpm, profile, on, anchors)
+
+private class CircletLiveLoadEngine : LiveLoadEngine {
+    private data class ZoneCache(
+        val profile: Profile,
+        val on: LocalDate,
+        val anchors: LiveLoadAnchors,
+        val set: HeartRateZoneSet?,
+    )
+
+    @Volatile
+    private var zoneCache: ZoneCache? = null
+
+    override fun load(
+        heartRatesBpm: List<Int>,
+        profile: Profile,
+        on: LocalDate,
+        anchors: LiveLoadAnchors,
+    ): LiveLoad {
+        if (heartRatesBpm.isEmpty()) return emptyLiveLoad()
+        val session = startSession(profile, on, anchors)
+        var last = emptyLiveLoad()
+        for (i in heartRatesBpm.indices) {
+            last = session.append(heartRatesBpm[i])
+        }
+        return last
+    }
+
+    override fun zoneOf(
+        bpm: Int,
+        profile: Profile,
+        on: LocalDate,
+        anchors: LiveLoadAnchors,
+    ): Int? {
+        if (!SignalBounds.plausibleBpm(bpm)) return null
+        return cachedZoneSet(profile, on, anchors)?.zoneNumber(bpm.toDouble())
+    }
+
+    override fun startSession(
+        profile: Profile,
+        on: LocalDate,
+        anchors: LiveLoadAnchors,
+    ): LiveLoadSession {
+        val resting = anchors.restingHeartRateBpm
+        val maxHr = resolveMaxHr(profile, on)
+        val validStrainAnchors = resting != null && resting.isFinite() && maxHr != null && maxHr.isFinite() && maxHr > resting
+        val zones = cachedZoneSet(profile, on, anchors)
+        val calorieModel = buildCalorieModel(profile, on, resting, maxHr)
+        return IncrementalLiveSession(
+            resting = resting,
+            maxHr = maxHr,
+            validStrainAnchors = validStrainAnchors,
+            zoneSet = zones,
+            calorieModel = calorieModel,
         )
     }
-    val minutes = sessionMinutes(heartRatesBpm)
-    val resting = anchors.restingHeartRateBpm
-    val maxHr = resolveMaxHr(profile, on)
-    val strain = strainScoreFromSeries(minutes, resting, maxHr).toCore()
-    return LiveLoad(
-        strain = strain,
-        calories = boutCalories(heartRatesBpm, profile, on, resting, maxHr),
-        zoneMinutes = zonesOf(heartRatesBpm, profile, on, anchors.priorResting, resting),
-    )
+
+    private fun cachedZoneSet(profile: Profile, on: LocalDate, anchors: LiveLoadAnchors): HeartRateZoneSet? {
+        val hit = zoneCache
+        if (hit != null && hit.profile == profile && hit.on == on && hit.anchors == anchors) return hit.set
+        val built = zoneSet(profile, on, anchors.priorResting, anchors.restingHeartRateBpm)
+        zoneCache = ZoneCache(profile, on, anchors, built)
+        return built
+    }
+
+    private fun buildCalorieModel(
+        profile: Profile,
+        on: LocalDate,
+        resting: Double?,
+        maxHr: Double?,
+    ): Calories.BoutRateModel? {
+        val age = profile.ageOn(on)?.toDouble() ?: return null
+        val weight = profile.weightKg ?: return null
+        val height = profile.heightCm ?: return null
+        return Calories.boutRateModel(CalorieProfile(weight, height, age, calorieSex(profile.sex)), maxHr, resting)
+    }
 }
 
-private fun sessionMinutes(heartRatesBpm: List<Int>): List<Double> {
-    val minutes = ArrayList<Double>((heartRatesBpm.size + 59) / 60)
-    var index = 0
-    while (index < heartRatesBpm.size) {
-        val end = minOf(index + 60, heartRatesBpm.size)
-        var sum = 0.0
-        var count = 0
-        for (cursor in index until end) {
-            val bpm = heartRatesBpm[cursor]
-            if (SignalBounds.plausibleBpm(bpm)) {
-                sum += bpm
-                count++
+/**
+ * Constant-time-per-beat accumulator matching [app.circlet.analytics.strain.strainScoreFromSeries],
+ * [app.circlet.analytics.strain.zoneSet], and [Calories.estimateBoutCalories].
+ */
+private class IncrementalLiveSession(
+    private val resting: Double?,
+    private val maxHr: Double?,
+    private val validStrainAnchors: Boolean,
+    private val zoneSet: HeartRateZoneSet?,
+    private val calorieModel: Calories.BoutRateModel?,
+) : LiveLoadSession {
+    private var beatCount = 0
+    private var bucketPos = 0
+    private var bucketSum = 0L
+    private var bucketMeasured = 0
+    private var completedLoad = 0.0
+    private var completedWornMinutes = 0
+
+    private val zoneSeconds = IntArray(ZoneMinutes.ZONE_COUNT)
+
+    private var totalKcal = 0.0
+    private var lastPlausibleIdx = -1
+    private var lastPlausibleRate = 0.0
+
+    override fun append(bpm: Int): LiveLoad {
+        val idx = beatCount++
+        val plausible = SignalBounds.plausibleBpm(bpm)
+        if (plausible) {
+            bucketSum += bpm
+            bucketMeasured++
+            if (zoneSet != null) {
+                val zone = zoneSet.zoneNumber(bpm.toDouble())
+                if (zone in zoneSeconds.indices) zoneSeconds[zone]++
+            }
+            if (calorieModel != null) {
+                val rate = calorieModel.kcalPerS(bpm.toDouble())
+                if (lastPlausibleIdx >= 0) {
+                    val gap = (idx - lastPlausibleIdx).toDouble()
+                    val dur = if (gap > 0.0) min(gap, Calories.DEFAULT_MERGE_GAP_CAP_S) else 1.0
+                    totalKcal += lastPlausibleRate * (dur - 1.0)
+                }
+                totalKcal += rate
+                lastPlausibleIdx = idx
+                lastPlausibleRate = rate
             }
         }
-        minutes.add(if (count == 0) 0.0 else sum / count)
-        index = end
+        bucketPos++
+        if (bucketPos == 60) {
+            if (validStrainAnchors && bucketMeasured > 0) {
+                completedLoad += minuteStrainLoad(bucketSum.toDouble() / bucketMeasured, resting!!, maxHr!!)
+                completedWornMinutes++
+            }
+            bucketPos = 0
+            bucketSum = 0L
+            bucketMeasured = 0
+        }
+        return current()
     }
-    return minutes
+
+    override fun current(): LiveLoad {
+        if (beatCount == 0) return emptyLiveLoad()
+        val strain = if (!validStrainAnchors) {
+            Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
+        } else {
+            val wornMinutes = completedWornMinutes + if (bucketMeasured > 0) 1 else 0
+            if (wornMinutes == 0) {
+                Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
+            } else {
+                val partialLoad = if (bucketMeasured > 0) {
+                    minuteStrainLoad(bucketSum.toDouble() / bucketMeasured, resting!!, maxHr!!)
+                } else {
+                    0.0
+                }
+                Metric.of(strainFromLoad(completedLoad + partialLoad), confidenceTier(0.6))
+            }
+        }
+        val calories = if (calorieModel == null || lastPlausibleIdx < 0) {
+            Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
+        } else {
+            Metric.of(totalKcal.roundToInt(), confidenceTier(0.55))
+        }
+        val zones = if (zoneSet == null) ZoneMinutes.ZERO else ZoneMinutes(zoneSeconds.map { it / 60 })
+        return LiveLoad(strain = strain, calories = calories, zoneMinutes = zones)
+    }
 }
 
-private fun zonesOf(
-    heartRatesBpm: List<Int>,
-    profile: Profile,
-    on: LocalDate,
-    priorResting: List<Double>,
-    resting: Double?,
-): ZoneMinutes {
-    val set = zoneSet(profile, on, priorResting, resting) ?: return ZoneMinutes.ZERO
-    val seconds = IntArray(ZoneMinutes.ZONE_COUNT)
-    for (bpm in heartRatesBpm) {
-        if (!SignalBounds.plausibleBpm(bpm)) continue
-        val zone = set.zoneNumber(bpm.toDouble())
-        if (zone in seconds.indices) seconds[zone]++
-    }
-    return ZoneMinutes(seconds.map { it / 60 })
-}
-
-private fun boutCalories(
-    heartRatesBpm: List<Int>,
-    profile: Profile,
-    on: LocalDate,
-    resting: Double?,
-    maxHr: Double?,
-): Metric<Int> {
-    val age = profile.ageOn(on)?.toDouble()
-    val weight = profile.weightKg
-    val height = profile.heightCm
-    if (age == null || weight == null || height == null || resting == null || maxHr == null) {
-        return Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
-    }
-    val times = ArrayList<Int>(heartRatesBpm.size)
-    val rates = ArrayList<Double>(heartRatesBpm.size)
-    heartRatesBpm.forEachIndexed { index, bpm ->
-        if (!SignalBounds.plausibleBpm(bpm)) return@forEachIndexed
-        times.add(index)
-        rates.add(bpm.toDouble())
-    }
-    if (rates.isEmpty()) return Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
-    val kcal = Calories.estimateBoutCalories(
-        times,
-        rates,
-        app.circlet.analytics.strain.CalorieProfile(weight, height, age, calorieSex(profile.sex)),
-        maxHr,
-        resting,
-    )
-    if (kcal.usedDefaultAnchors) return Metric.absent(AbsentReason.NOT_ENOUGH_DATA)
-    return Metric.of(kcal.kcal.roundToInt(), confidenceTier(0.55))
-}
+private fun emptyLiveLoad(): LiveLoad = LiveLoad(
+    strain = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    calories = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
+    zoneMinutes = ZoneMinutes.ZERO,
+)

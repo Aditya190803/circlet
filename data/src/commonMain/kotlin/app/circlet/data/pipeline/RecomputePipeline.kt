@@ -41,6 +41,7 @@ private const val OLDER_HISTORY_DAYS = 400
 internal class RecomputePipeline(
     private val store: Store,
     private val health: HealthRecordClient,
+    private val onDayStored: (LocalDate, Double?) -> Unit = { _, _ -> },
 ) {
     private val signals = Channel<Unit>(Channel.CONFLATED)
     private val gate = kotlinx.coroutines.sync.Mutex()
@@ -165,6 +166,7 @@ internal class RecomputePipeline(
             }
         }
         if (!stored) return Step.RETRY
+        onDayStored(date, computed.heart.resting.bpm.value?.toDouble())
         historyCache[iso] = computed
         while (historyCache.size > OLDER_HISTORY_DAYS + HISTORY_DAYS + 1) {
             historyCache.remove(historyCache.keys.first())

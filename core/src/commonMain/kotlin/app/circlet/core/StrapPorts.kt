@@ -102,6 +102,15 @@ fun interface ZoneBuzzPolicy {
 }
 
 /**
+ * Incremental live-workout estimator for one active session so each beat does constant work.
+ */
+interface LiveWorkoutAccumulator {
+    fun onBeat(elapsed: Duration, bpm: Int?): LiveLoad
+
+    fun current(elapsed: Duration): LiveLoad
+}
+
+/**
  * Strain, calories, and zone minutes for a workout that is still being recorded.
  * The default reports those as absent. Heart rate stays with the workout controller,
  * which counted the beats itself.
@@ -111,6 +120,16 @@ interface LiveStrainEstimator {
 
     /** Zone 1 to 5 for [bpm] under the saved profile, 0 below zone 1, or null when unknown. */
     fun zoneOf(bpm: Int): Int? = null
+
+    /** Opens an incremental estimator seeded with [initialBeats]; defaults to calling [load]. */
+    fun start(initialBeats: List<Int> = emptyList()): LiveWorkoutAccumulator = object : LiveWorkoutAccumulator {
+        private val beats = ArrayList<Int>(initialBeats)
+        override fun onBeat(elapsed: Duration, bpm: Int?): LiveLoad {
+            if (bpm != null) beats.add(bpm)
+            return load(elapsed, beats.toList())
+        }
+        override fun current(elapsed: Duration): LiveLoad = load(elapsed, beats.toList())
+    }
 
     companion object {
         val NONE: LiveStrainEstimator = object : LiveStrainEstimator {
