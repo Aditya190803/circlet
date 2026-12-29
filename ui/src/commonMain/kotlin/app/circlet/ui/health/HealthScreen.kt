@@ -41,6 +41,7 @@ import app.circlet.ui.design.Divider
 import app.circlet.ui.design.Glyph
 import app.circlet.ui.design.Icon
 import app.circlet.ui.design.ListRow
+import app.circlet.ui.design.MenuRows
 import app.circlet.ui.design.Palette
 import app.circlet.ui.design.RangeStatus
 import app.circlet.ui.design.RangeTag
@@ -56,7 +57,7 @@ import app.circlet.ui.state.DayUiState
 import app.circlet.ui.state.Loadable
 import app.circlet.ui.state.valueOrNull
 
-/** The Health tab: last night's vitals at a glance, stress, heart rate, and the longer views. */
+/** The Health tab: last night's vitals at a glance, heart rate and stress today, then the slower measures and the longer views. */
 @Composable
 fun HealthScreen(
     state: DayUiState,
@@ -84,7 +85,6 @@ fun HealthScreen(
         Column(Modifier.fillMaxSize()) {
             DayHeader("Health", state.date, state.today, onBack = null, onShift = onShift)
             ScreenColumn {
-                HealthspanCard(healthspan, onOpenHealthspan, onOpenProfile)
                 Card("Health monitor", onClick = onOpenMonitor, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val list = summary?.let(::vitals).orEmpty()
                     Row(Modifier.fillMaxWidth()) {
@@ -111,6 +111,15 @@ fun HealthScreen(
                         }
                     }
                 }
+                Card("Heart rate", onClick = onOpenHeart, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
+                    val strap = state.strap
+                    val now = strap.liveHeartRateBpm?.takeIf { it > 0 && strap.link == LinkState.CONNECTED && state.isToday }
+                    Row(Modifier.fillMaxWidth()) {
+                        HeartFigure("Now", now?.toString(), Modifier.weight(1f))
+                        HeartFigure("Resting", summary?.heart?.resting?.bpm?.value?.toString(), Modifier.weight(1f))
+                        HeartFigure("Max", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
+                    }
+                }
                 Card("Stress monitor", onClick = onOpenStress, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
                     val high = summary?.stress?.timeline?.let { bandMinutes(it).high }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -125,27 +134,15 @@ fun HealthScreen(
                         StressLine(summary?.stress?.timeline.orEmpty(), Modifier.weight(1f))
                     }
                 }
-                Card("Heart rate", onClick = onOpenHeart, trailing = { Icon(Glyph.ChevronRight, Palette.White, 13.dp) }) {
-                    val strap = state.strap
-                    val now = strap.liveHeartRateBpm?.takeIf { it > 0 && strap.link == LinkState.CONNECTED && state.isToday }
-                    Row(Modifier.fillMaxWidth()) {
-                        HeartFigure("Now", now?.toString(), Modifier.weight(1f))
-                        HeartFigure("Resting", summary?.heart?.resting?.bpm?.value?.toString(), Modifier.weight(1f))
-                        HeartFigure("Max", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
-                    }
-                }
+                HealthspanCard(healthspan, onOpenHealthspan, onOpenProfile)
                 Card {
-                    ListRow("Ask about your data", Glyph.Bulb, onClick = onOpenCoach)
-                    Divider()
-                    if (onOpenCycle != null) {
-                        ListRow("Cycle", Glyph.Calendar, onClick = onOpenCycle)
-                        Divider()
-                    }
-                    ListRow("Personal records", Glyph.Trophy, onClick = onOpenRecords)
-                    Divider()
-                    ListRow("Weekly performance", Glyph.Calendar, onClick = onOpenRecap)
-                    Divider()
-                    ListRow("Breathe", Glyph.Breathing, onClick = onOpenBreathe)
+                    MenuRows(
+                        onOpenCycle?.let { open -> { ListRow("Cycle", Glyph.Calendar, onClick = open) } },
+                        { ListRow("Ask about your data", Glyph.Bulb, onClick = onOpenCoach) },
+                        { ListRow("Weekly recap", Glyph.Document, onClick = onOpenRecap) },
+                        { ListRow("Breathe", Glyph.Breathing, onClick = onOpenBreathe) },
+                        { ListRow("Personal records", Glyph.Trophy, onClick = onOpenRecords) },
+                    )
                 }
                 Text(
                     "Health Monitor and Stress Monitor are not medical devices and cannot diagnose or manage medical conditions. Always consult your doctor for health concerns.",
@@ -202,13 +199,20 @@ private fun HeartFigure(name: String, value: String?, modifier: Modifier) {
     }
 }
 
-/** One day of heart rate: the curve, then resting, average and highest, and the way to each longer trend. */
+/** One day of heart rate: resting, average and highest, then the curve, and the way to each longer trend. */
 @Composable
 fun HeartDayScreen(state: DayUiState, onBack: () -> Unit, onShift: (Long) -> Unit, onOpenMetric: (MetricKind) -> Unit) {
     val summary = state.day.valueOrNull
     Column(Modifier.fillMaxSize().swipeDays(state.isToday, onShift)) {
         DayHeader("Heart rate", state.date, state.today, onBack, onShift)
         ScreenColumn {
+            Card("The day") {
+                Row(Modifier.fillMaxWidth()) {
+                    HeartFigure("Resting", summary?.heart?.resting?.bpm?.value?.toString(), Modifier.weight(1f))
+                    HeartFigure("Average", summary?.heart?.averageBpm?.value?.toString(), Modifier.weight(1f))
+                    HeartFigure("Highest", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
+                }
+            }
             Card {
                 androidx.compose.runtime.key(state.date) {
                     app.circlet.ui.design.HeartRateChart(
@@ -216,13 +220,6 @@ fun HeartDayScreen(state: DayUiState, onBack: () -> Unit, onShift: (Long) -> Uni
                         loading = state.day is Loadable.Loading,
                         spans = summary?.spans(app.circlet.ui.design.LocalTimeFormat.current.zone).orEmpty(),
                     )
-                }
-            }
-            Card("The day") {
-                Row(Modifier.fillMaxWidth()) {
-                    HeartFigure("Resting", summary?.heart?.resting?.bpm?.value?.toString(), Modifier.weight(1f))
-                    HeartFigure("Average", summary?.heart?.averageBpm?.value?.toString(), Modifier.weight(1f))
-                    HeartFigure("Highest", summary?.heart?.maxBpm?.value?.toString(), Modifier.weight(1f))
                 }
             }
             Card("Time in zones") { app.circlet.ui.design.ZoneBars(summary?.strain?.zoneMinutes?.takeIf { summary.strain.score.present }) }
@@ -248,6 +245,11 @@ fun HealthMonitorScreen(state: DayUiState, onBack: () -> Unit, onShift: (Long) -
 @Composable
 private fun MonitorBody(state: DayUiState, summary: DaySummary?, onOpenMetric: (MetricKind) -> Unit) {
     ScreenColumn {
+        summary?.let(::vitals).orEmpty().chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { vital -> VitalTile(vital, Modifier.weight(1f)) { onOpenMetric(vital.kind) } }
+            }
+        }
         Card("Heart rate") {
             val live = state.strap.liveHeartRateBpm?.takeIf { it > 0 && state.strap.link == LinkState.CONNECTED }
             if (state.isToday) Row(verticalAlignment = Alignment.Bottom) {
@@ -261,11 +263,6 @@ private fun MonitorBody(state: DayUiState, summary: DaySummary?, onOpenMetric: (
                 if (state.isToday) "Heart rate draws here as the strap syncs" else "No heart rate was recorded on this day",
                 spans = summary?.spans(app.circlet.ui.design.LocalTimeFormat.current.zone).orEmpty(),
             )
-        }
-        summary?.let(::vitals).orEmpty().chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { vital -> VitalTile(vital, Modifier.weight(1f)) { onOpenMetric(vital.kind) } }
-            }
         }
         Text(
             "Your typical range covers about 19 in 20 of your nights from the last four weeks. Circlet measures these while you sleep, so wear your strap to bed to keep them current. " +

@@ -62,6 +62,8 @@ fun DeviceSettingsScreen(
     Column(Modifier.fillMaxSize()) {
         DetailHeader("Device settings", onBack = onBack)
         ScreenColumn {
+            // A missing permission stops overnight syncing, so it is raised above the strap itself.
+            if (!access.ready) BackgroundSync(strap, checks, access)
             if (strap.link == LinkState.UNPAIRED) {
                 Card("Strap") {
                     Text(
@@ -74,25 +76,30 @@ fun DeviceSettingsScreen(
             } else {
                 StrapCard(strap, settings, busy, actions)
             }
-            MenuGroup("Background sync") {
-                if (access.ready) {
-                    ListRow("Working", subtitle = "Stays connected with the app closed and checks in every 15 minutes") {
-                        Icon(Glyph.Check, Palette.Teal, 20.dp)
-                    }
-                } else {
-                    Text(
-                        "Android may pause syncing while the app is closed. Allow these to keep overnight data flowing.",
-                        style = body(14.sp),
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    AccessRows(access)
-                }
-                if (strap.link != LinkState.UNPAIRED) {
-                    Divider()
-                    ListRow("Strap association", subtitle = "Wakes Circlet when the strap is near", value = if (checks.companionDeviceAssociated) "On" else "Off")
-                }
-            }
+            if (access.ready) BackgroundSync(strap, checks, access)
             if (strap.link != LinkState.UNPAIRED) ForgetStrap(strap, enabled = busy == null, onForget = actions.forget)
+        }
+    }
+}
+
+@Composable
+private fun BackgroundSync(strap: StrapState, checks: OnboardingChecks, access: Access) {
+    MenuGroup("Background sync") {
+        if (access.ready) {
+            ListRow("Working", subtitle = "Stays connected with the app closed and checks in every 15 minutes") {
+                Icon(Glyph.Check, Palette.Teal, 20.dp)
+            }
+        } else {
+            Text(
+                "Android may pause syncing while the app is closed. Allow these to keep overnight data flowing.",
+                style = body(14.sp),
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            AccessRows(access)
+        }
+        if (strap.link != LinkState.UNPAIRED) {
+            Divider()
+            ListRow("Strap association", subtitle = "Wakes Circlet when the strap is near", value = if (checks.companionDeviceAssociated) "On" else "Off")
         }
     }
 }
@@ -103,6 +110,10 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
     val connected = strap.link == LinkState.CONNECTED
     val idle = connected && busy == null
     Card("Strap") {
+        strap.error?.let {
+            Text(it.words(), style = body(13.sp, Palette.Warn))
+            Spacer(Modifier.height(8.dp))
+        }
         StatRow(
             "Name",
             strap.name ?: "Strap",
@@ -114,16 +125,12 @@ private fun StrapCard(strap: StrapState, settings: UserSettings, busy: StrapActi
             onClick = if (idle) ({ renaming = true }) else null,
         )
         Divider()
-        strap.generation?.let {
-            StatRow("Model", it.model)
-            Divider()
-        }
         StatRow("Battery", strap.batteryPercent?.roundToInt()?.toString(), if (strap.charging == true) "% · charging" else "%")
         Divider()
         StatRow("Last sync", strap.lastSync?.let { agoWords(it, Clock.System.now()) } ?: "Not yet")
-        strap.error?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it.words(), style = body(13.sp, Palette.Warn))
+        strap.generation?.let {
+            Divider()
+            StatRow("Model", it.model)
         }
         Spacer(Modifier.height(12.dp))
         val syncing = strap.sync.draining || busy == StrapAction.SYNC

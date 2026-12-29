@@ -60,7 +60,7 @@ import app.circlet.ui.state.Loadable
 import kotlin.math.abs
 import kotlinx.datetime.LocalDate
 
-/** The card at the top of the Health tab: Circlet Age, how far it sits from the calendar, and Pace of Aging. */
+/** The card on the Health tab: Circlet Age, how far it sits from the calendar, and Pace of Aging. */
 @Composable
 fun HealthspanCard(state: Loadable<Healthspan>, onOpen: () -> Unit, onOpenProfile: () -> Unit) {
     Card {

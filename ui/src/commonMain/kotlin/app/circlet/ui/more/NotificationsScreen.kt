@@ -41,6 +41,33 @@ fun NotificationsScreen(settings: UserSettings, onChange: (UserSettings) -> Unit
     Column(Modifier.fillMaxSize()) {
         DetailHeader("Notifications", onBack = onBack)
         ScreenColumn {
+            if (reminders) {
+                ReminderGroup("Your day", listOf(Reminder.MORNING, Reminder.BEDTIME, Reminder.WEEKLY_RECAP), settings, onChange)
+            }
+            if (paired) {
+                MenuGroup("Strap") {
+                    ToggleRow("Off wrist", settings.offWristAlerts, "After 5 minutes off your wrist") { onChange(settings.copy(offWristAlerts = it)) }
+                    Divider()
+                    ToggleRow("Low battery", settings.lowBatteryAlerts, "Once, when it drops to the level you pick") { onChange(settings.copy(lowBatteryAlerts = it)) }
+                    if (settings.lowBatteryAlerts) {
+                        Segmented(THRESHOLDS.map { "$it%" }, THRESHOLDS.indexOf(settings.lowBatteryThreshold)) { onChange(settings.copy(lowBatteryThreshold = THRESHOLDS[it])) }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+            MenuGroup("Journal") {
+                ToggleRow("Ask about yesterday", settings.askYesterday, "The first time you open Circlet each day, if it isn't logged") {
+                    onChange(settings.copy(askYesterday = it))
+                }
+                if (reminders) {
+                    Divider()
+                    ReminderToggle(Reminder.JOURNAL, settings, onChange)
+                }
+            }
+            if (reminders) {
+                ReminderGroup("Movement", listOf(Reminder.MOVE, Reminder.STEP_GOAL, Reminder.STRAIN_TARGET), settings, onChange)
+            }
+            if (paired) CallBuzzCard(settings, onChange)
             MenuGroup(null) {
                 ToggleRow("Quiet hours", start != null && end != null, "No alerts or reminders in this window") {
                     onChange(
@@ -54,31 +81,6 @@ fun NotificationsScreen(settings: UserSettings, onChange: (UserSettings) -> Unit
                     Divider()
                     QuietTime("Until", end) { onChange(settings.copy(quietEndMinute = it)) }
                 }
-            }
-            if (reminders) {
-                ReminderGroup("Your day", listOf(Reminder.MORNING, Reminder.BEDTIME, Reminder.WEEKLY_RECAP), settings, onChange)
-                ReminderGroup("Movement", listOf(Reminder.MOVE, Reminder.STEP_GOAL, Reminder.STRAIN_TARGET), settings, onChange)
-            }
-            MenuGroup("Journal") {
-                ToggleRow("Ask about yesterday", settings.askYesterday, "The first time you open Circlet each day, if it isn't logged") {
-                    onChange(settings.copy(askYesterday = it))
-                }
-                if (reminders) {
-                    Divider()
-                    ReminderToggle(Reminder.JOURNAL, settings, onChange)
-                }
-            }
-            if (paired) {
-                MenuGroup("Strap") {
-                    ToggleRow("Off wrist", settings.offWristAlerts, "After 5 minutes off your wrist") { onChange(settings.copy(offWristAlerts = it)) }
-                    Divider()
-                    ToggleRow("Low battery", settings.lowBatteryAlerts, "Once, when it drops to the level you pick") { onChange(settings.copy(lowBatteryAlerts = it)) }
-                    if (settings.lowBatteryAlerts) {
-                        Segmented(THRESHOLDS.map { "$it%" }, THRESHOLDS.indexOf(settings.lowBatteryThreshold)) { onChange(settings.copy(lowBatteryThreshold = THRESHOLDS[it])) }
-                        Spacer(Modifier.height(12.dp))
-                    }
-                }
-                CallBuzzCard(settings, onChange)
             }
         }
     }

@@ -33,6 +33,21 @@ fun monthGrid(month: YearMonth): List<LocalDate?> {
 /** The metrics the month calendar can colour its days by, the default first. */
 val CALENDAR_KINDS = listOf(MetricKind.RECOVERY, MetricKind.SLEEP_PERFORMANCE, MetricKind.STRAIN)
 
+/** Every metric in the order lists show them: the three scores, what drives them, the day's activity, then the finer readings. */
+val METRICS_BY_WEIGHT = listOf(
+    MetricKind.RECOVERY, MetricKind.SLEEP_PERFORMANCE, MetricKind.STRAIN,
+    MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.SLEEP_DURATION, MetricKind.SLEEP_DEBT,
+    MetricKind.STEPS, MetricKind.STRESS, MetricKind.CALORIES, MetricKind.VO2_MAX,
+    MetricKind.SLEEP_CONSISTENCY, MetricKind.SLEEP_EFFICIENCY, MetricKind.SLEEP_NEED,
+    MetricKind.RESPIRATORY_RATE, MetricKind.SKIN_TEMPERATURE,
+)
+
+private val RECORDS_BY_WEIGHT = listOf(
+    RecordKind.HIGHEST_RECOVERY, RecordKind.LONGEST_SLEEP, RecordKind.HIGHEST_STRAIN,
+    RecordKind.HIGHEST_HRV, RecordKind.LOWEST_RESTING_HEART_RATE, RecordKind.MOST_STEPS,
+    RecordKind.LONGEST_ACTIVITY, RecordKind.HIGHEST_HEART_RATE,
+)
+
 private const val STRAIN_TOP = 21.0
 private const val PERCENT_TOP = 100.0
 
@@ -174,7 +189,7 @@ data class RecordGroup(val kind: RecordKind, val records: List<PersonalRecord>)
 
 fun groupRecords(records: List<PersonalRecord>): List<RecordGroup> {
     val byKind = records.groupBy { it.kind }
-    return RecordKind.values().mapNotNull { kind -> byKind[kind]?.let { RecordGroup(kind, it) } }
+    return RECORDS_BY_WEIGHT.mapNotNull { kind -> byKind[kind]?.let { RecordGroup(kind, it) } }
 }
 
 private const val WEEK_LENGTH = 7

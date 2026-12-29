@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import app.circlet.core.routeKind
 import app.circlet.ui.LocalHost
 import app.circlet.ui.design.Toggle
+import app.circlet.ui.design.ToggleRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,7 +76,7 @@ fun LiveWorkoutScreen(onBack: () -> Unit, onFinished: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         DetailHeader("Live activity", onBack = onBack)
-        ScreenColumn {
+        ScreenColumn(Modifier.weight(1f)) {
             when (val current = state) {
                 LiveUi.Loading -> Card("Recording") {
                     Skeleton(Modifier.fillMaxWidth().height(40.dp))
@@ -89,18 +90,19 @@ fun LiveWorkoutScreen(onBack: () -> Unit, onFinished: (String) -> Unit) {
                 )
                 is LiveUi.Recording -> {
                     val elapsed = elapsedText(current.elapsed)
-                    Recording(current.live, elapsed, bounds, preferences.zoneBuzz, vm::setZoneBuzz) {
-                        if (current.live.sport == Sport.STRENGTH) StrengthCard(LIVE_SETS)
-                    }
+                    Recording(current.live, elapsed, bounds)
+                    if (current.live.sport == Sport.STRENGTH) StrengthCard(LIVE_SETS)
+                    SoFar(current.live)
                     if (recorder != null && current.live.sport.routeKind() != null) {
                         RouteCard(route, preferences.distance, onToggle = { on ->
                             if (!on || vm.hasLocationPermission()) vm.setRecordRoute(on) else askLocation()
                         })
                     }
-                    SecondaryButton(if (current.live.paused) "Resume" else "Pause") {
-                        if (current.live.paused) vm.resume() else vm.pause()
+                    Card("Time in zones") {
+                        ZoneBars(current.live.zoneMinutes)
+                        Spacer(Modifier.height(Space.sm))
+                        ToggleRow("Buzz when the zone changes", preferences.zoneBuzz, "On the strap", onChange = vm::setZoneBuzz)
                     }
-                    PrimaryButton("Finish") { confirmingFinish = true }
                     if (confirmingFinish) {
                         Sheet("Finish this activity?", onDismiss = { confirmingFinish = false }) {
                             Text("$elapsed recorded. It is saved with your activities.", style = body(14.sp, Palette.Dim))
@@ -114,6 +116,17 @@ fun LiveWorkoutScreen(onBack: () -> Unit, onFinished: (String) -> Unit) {
                         }
                     }
                 }
+            }
+        }
+        (state as? LiveUi.Recording)?.let { current ->
+            Row(
+                Modifier.fillMaxWidth().background(Palette.BgBottom).padding(horizontal = Space.screen, vertical = Space.sm),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SecondaryButton(if (current.live.paused) "Resume" else "Pause", modifier = Modifier.weight(1f)) {
+                    if (current.live.paused) vm.resume() else vm.pause()
+                }
+                PrimaryButton("Finish", modifier = Modifier.weight(1f)) { confirmingFinish = true }
             }
         }
     }
@@ -137,7 +150,7 @@ private fun RouteCard(route: LiveRoute, unit: DistanceUnit, onToggle: (Boolean) 
 }
 
 @Composable
-private fun Recording(live: LiveWorkout, elapsedText: String, bounds: List<Int>?, buzz: Boolean, onBuzz: (Boolean) -> Unit, logging: @Composable () -> Unit) {
+private fun Recording(live: LiveWorkout, elapsedText: String, bounds: List<Int>?) {
     val bpm = live.heartRateBpm
     val zone = if (bpm != null && bounds != null) zoneAt(bpm, bounds) else null
     val tint = zone?.let { Palette.Zones[it] } ?: Palette.Faint
@@ -167,12 +180,11 @@ private fun Recording(live: LiveWorkout, elapsedText: String, bounds: List<Int>?
                 Text("bpm", style = label(12.sp))
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Buzz the strap when the zone changes", style = body(13.sp), modifier = Modifier.weight(1f))
-            Toggle(buzz, "Buzz the strap when the zone changes", onChange = onBuzz)
-        }
     }
-    logging()
+}
+
+@Composable
+private fun SoFar(live: LiveWorkout) {
     Card("So far") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             // A zero strain or calorie count is not yet meaningful, so it is held back until above zero.
@@ -181,9 +193,6 @@ private fun Recording(live: LiveWorkout, elapsedText: String, bounds: List<Int>?
             Figure(value = live.averageHeartRateBpm?.toString(), caption = "Avg bpm")
             Figure(value = live.maxHeartRateBpm?.toString(), caption = "Max bpm")
         }
-    }
-    Card("Time in zones") {
-        ZoneBars(live.zoneMinutes)
     }
 }
 

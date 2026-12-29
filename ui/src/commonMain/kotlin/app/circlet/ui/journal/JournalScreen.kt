@@ -126,31 +126,6 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                 Skeleton()
                 Skeleton()
             } else {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(Shapes.card)
-                        .background(Palette.Veil)
-                        .padding(14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Glyph.Edit, Palette.White, 20.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Add a note", style = title(15.sp))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    TextEntry(
-                        value = noteDraft,
-                        description = "Note for this day",
-                        placeholder = "How did the day go?",
-                        maxLength = MAX_NOTE,
-                        onChange = vm::onNoteChange,
-                    )
-                    Text(
-                        if (noteDraft.trim() == current.savedNote) (if (current.savedNote.isEmpty()) "Saves as you type" else "Saved") else "Saving…",
-                        style = label(11.sp, Palette.Faint), modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
                 Text("BEHAVIOURS", style = caps(10.sp, Palette.Dim), modifier = Modifier.padding(top = 14.dp))
                 if (current.tagIds.isEmpty() && dayBefore.isNotEmpty()) {
                     SecondaryButton("Same as the day before", glyph = Glyph.Document, onClick = vm::copyDayBefore)
@@ -187,6 +162,31 @@ fun JournalScreen(date: LocalDate, onBack: () -> Unit, onOpenInsights: () -> Uni
                 }
                 Spacer(Modifier.height(6.dp))
                 SecondaryButton("Add behaviours", glyph = Glyph.Plus) { browsing = true }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(Shapes.card)
+                        .background(Palette.Veil)
+                        .padding(14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Glyph.Edit, Palette.White, 20.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Add a note", style = title(15.sp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    TextEntry(
+                        value = noteDraft,
+                        description = "Note for this day",
+                        placeholder = "How did the day go?",
+                        maxLength = MAX_NOTE,
+                        onChange = vm::onNoteChange,
+                    )
+                    Text(
+                        if (noteDraft.trim() == current.savedNote) (if (current.savedNote.isEmpty()) "Saves as you type" else "Saved") else "Saving…",
+                        style = label(11.sp, Palette.Faint), modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 SecondaryButton("Behaviour insights", glyph = Glyph.Bulb, onClick = onOpenInsights)
             }
         }

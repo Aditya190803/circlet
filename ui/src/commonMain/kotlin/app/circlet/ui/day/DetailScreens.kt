@@ -188,7 +188,6 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
             if (state.isToday) "Today vs. prior 30 days" else "${dateTitle(state.date, state.today)} vs. prior 30 days",
             style = label(11.5.sp, Palette.Dim), modifier = Modifier.padding(bottom = 6.dp),
         )
-        SleepDebtCard(state, day)
         if (sleep != null) {
             NightCard(sleep)
         } else {
@@ -199,26 +198,6 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                 RestoreSleepButton(state.date)
             }
         }
-        SleepTimingCard(state, day)
-        SleepStressCard(state, day)
-        Card("Sleep duration and target") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Figure(
-                    sleep?.timeAsleep?.hoursMinutes(), "Asleep",
-                    absent = day.sleep.absentReason, modifier = Modifier.weight(1f),
-                )
-                Figure(
-                    day.sleepNeed.duration.value?.hoursMinutes(), "Tonight’s target", Palette.Sleep,
-                    absent = day.sleepNeed.duration.absentReason, alignEnd = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.inWholeMinutes?.toDouble(), Palette.Sleep) {
-                hoursMinutes(it.toInt())
-            }
-        }
-        SleepTargetCard(day.sleepNeed, state.isToday)
-        if (state.isToday) SecondaryButton("Plan tonight", glyph = Glyph.Moon, onClick = onOpenPlanner)
         if (sleep != null) {
             Card("Sleep statistics") {
                 Row(Modifier.fillMaxWidth()) {
@@ -247,9 +226,32 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
                     )
                 }
             }
-            HeartSettleCard(sleep, day.heart.resting.lowestAt)
+        }
+        Card("Sleep duration and target") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                Figure(
+                    sleep?.timeAsleep?.hoursMinutes(), "Asleep",
+                    absent = day.sleep.absentReason, modifier = Modifier.weight(1f),
+                )
+                Figure(
+                    day.sleepNeed.duration.value?.hoursMinutes(), "Tonight’s target", Palette.Sleep,
+                    absent = day.sleepNeed.duration.absentReason, alignEnd = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            RangeBlock(day.references.forKind(MetricKind.SLEEP_DURATION), sleep?.timeAsleep?.inWholeMinutes?.toDouble(), Palette.Sleep) {
+                hoursMinutes(it.toInt())
+            }
         }
         NapsCard(day, state.date)
+        SectionTitle(if (state.isToday) "Tonight" else "Sleep Need")
+        SleepTargetCard(day.sleepNeed, state.isToday)
+        if (state.isToday) SecondaryButton("Plan tonight", glyph = Glyph.Moon, onClick = onOpenPlanner)
+        SleepDebtCard(state, day)
+        if (sleep != null) SectionTitle("More About the Night")
+        SleepTimingCard(state, day)
+        SleepStressCard(state, day)
+        if (sleep != null) HeartSettleCard(sleep, day.heart.resting.lowestAt)
         SectionTitle("Weekly Trends")
         Card("Sleep performance") {
             val week = state.week
@@ -360,14 +362,6 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
             Divider()
             MetricRow("Sleep performance", day.sleepPerformance.percent, "%") { it.toString() }
         }
-        Card("HRV in detail") {
-            MetricRow("SDNN", day.heart.hrv.sdnnMs, "ms") { it.decimal(0) }
-            Divider()
-            StatRow(
-                "LF / HF", day.heart.hrv.frequency?.lfHfRatio?.decimal(2),
-                absent = if (day.heart.hrv.frequency == null) day.heart.hrv.rmssdMs.absentReason ?: AbsentReason.NOT_ENOUGH_DATA else null,
-            )
-        }
         SkinTemperatureCard(day.skinTemperature)
         SectionTitle("Weekly Trends")
         Card("Recovery") {
@@ -387,6 +381,14 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                 week.map { Palette.Neutral }, week.map { it.heart.hrv.rmssdMs.value?.decimal(0) ?: "" },
                 dates = week.map { it.date },
                 onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
+            )
+        }
+        Card("HRV in detail") {
+            MetricRow("SDNN", day.heart.hrv.sdnnMs, "ms") { it.decimal(0) }
+            Divider()
+            StatRow(
+                "LF / HF", day.heart.hrv.frequency?.lfHfRatio?.decimal(2),
+                absent = if (day.heart.hrv.frequency == null) day.heart.hrv.rmssdMs.absentReason ?: AbsentReason.NOT_ENOUGH_DATA else null,
             )
         }
     }
@@ -539,7 +541,6 @@ fun StrainScreen(
             WellMetric(Glyph.Flame, "Calories", day.calories.value?.toDouble(), base { it.calories.value?.toDouble() }, null, last = true) { it.toInt().grouped() }
             TrendLegend(if (state.isToday) "Today" else dateTitle(state.date, state.today))
         }
-        throughDay()
         Card(if (state.isToday) "Today's target" else "Target") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Figure(strain?.decimal(), "Day strain", absent = day.strain.score.absentReason, modifier = Modifier.weight(1f))
@@ -559,22 +560,6 @@ fun StrainScreen(
                 )
             }
         }
-        Card("Strain statistics") {
-            MetricRow("Average heart rate", day.heart.averageBpm, "bpm") { it.toString() }
-            Divider()
-            MetricRow("Max heart rate", day.heart.maxBpm, "bpm") { it.toString() }
-            Divider()
-            MetricRow("Calories", day.calories, "kcal") { it.grouped() }
-            Divider()
-            MetricRow("Steps", day.steps.count, note = "Counted by this phone") { it.grouped() }
-        }
-        Card("Fitness") {
-            MetricRow("VO2 max", day.vo2Max.mlPerKgMin, "ml/kg/min") { it.decimal() }
-            RangeBlock(day.references.forKind(MetricKind.VO2_MAX), day.vo2Max.mlPerKgMin.value, Palette.Strain) { it.decimal() }
-        }
-        Card("Heart rate zones") {
-            ZoneBars(day.strain.zoneMinutes.takeIf { strain != null })
-        }
         SectionTitle(if (state.isToday) "Today's Activities" else "Activities")
         Column {
             if (day.activities.isEmpty()) GhostRow(Glyph.Bolt, "Activity", "Logged after ten minutes of raised heart rate")
@@ -591,6 +576,20 @@ fun StrainScreen(
                     onClick = { onOpenActivity(activity.id) },
                 )
             }
+        }
+        SectionTitle(if (state.isToday) "How Today Built Up" else "How the Day Built Up")
+        Card("Heart rate zones") {
+            ZoneBars(day.strain.zoneMinutes.takeIf { strain != null })
+        }
+        throughDay()
+        Card("Strain statistics") {
+            MetricRow("Average heart rate", day.heart.averageBpm, "bpm") { it.toString() }
+            Divider()
+            MetricRow("Max heart rate", day.heart.maxBpm, "bpm") { it.toString() }
+            Divider()
+            MetricRow("Calories", day.calories, "kcal") { it.grouped() }
+            Divider()
+            MetricRow("Steps", day.steps.count, note = "Counted by this phone") { it.grouped() }
         }
         SectionTitle("Weekly Trends")
         Card("Strain") {
@@ -611,6 +610,10 @@ fun StrainScreen(
                 dates = week.map { it.date },
                 onOpen = { onShift(state.date.daysUntil(week[it].date).toLong()) },
             )
+        }
+        Card("Fitness") {
+            MetricRow("VO2 max", day.vo2Max.mlPerKgMin, "ml/kg/min") { it.decimal() }
+            RangeBlock(day.references.forKind(MetricKind.VO2_MAX), day.vo2Max.mlPerKgMin.value, Palette.Strain) { it.decimal() }
         }
     }
 }

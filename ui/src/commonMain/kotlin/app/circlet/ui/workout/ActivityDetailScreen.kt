@@ -179,13 +179,13 @@ fun ActivityDetailScreen(activityId: String, date: LocalDate, onBack: () -> Unit
                     format = format,
                     bounds = bounds,
                     usual = usual,
-                )
-            }
-            if (ready?.sport == Sport.STRENGTH) StrengthCard(activityId)
-            val track = route
-            if (ready != null && track != null) {
-                RouteCard(ready, track, preferences.distance) {
-                    exportGpx("circlet-${ready.sport.name.lowercase()}-${ready.start.toLocalDateTime(format.zone).date}.gpx")
+                ) {
+                    route?.let { track ->
+                        RouteCard(current.value, track, preferences.distance) {
+                            exportGpx("circlet-${current.value.sport.name.lowercase()}-${current.value.start.toLocalDateTime(format.zone).date}.gpx")
+                        }
+                    }
+                    if (current.value.sport == Sport.STRENGTH) StrengthCard(activityId)
                 }
             }
             if (ready != null) {
@@ -301,7 +301,10 @@ private fun RouteCard(activity: Activity, points: List<RoutePoint>, unit: Distan
 }
 
 @Composable
-private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: TimeFormat, bounds: List<Int>?, usual: ActivityUsual?) {
+private fun ActivityBody(
+    activity: Activity, heartRate: List<Int?>, format: TimeFormat, bounds: List<Int>?, usual: ActivityUsual?,
+    done: @Composable () -> Unit,
+) {
     var zone by remember(activity.id) { mutableStateOf<Int?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(activity.sport.glyph(), Palette.White, 28.dp)
@@ -318,17 +321,24 @@ private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: Time
                 .padding(horizontal = 9.dp, vertical = 4.dp),
         )
     }
-    Column {
+    Row(Modifier.fillMaxWidth()) {
         val strain = activity.strain.value
-        if (strain == null) AbsentDash(Modifier.padding(vertical = 12.dp)) else Text(strain.decimal(), style = number(26.sp, Palette.Strain))
-        Text("ACTIVITY STRAIN", style = caps(10.sp, Palette.Dim))
-        if (strain != null && usual?.strain != null) {
-            Text(
-                "Usually ${usual.strain.decimal()} over your last ${usual.count}",
-                style = label(12.sp, Palette.Faint), modifier = Modifier.padding(top = 4.dp),
-            )
+        Column(Modifier.weight(1f)) {
+            if (strain == null) AbsentDash(Modifier.padding(vertical = 12.dp)) else Text(strain.decimal(), style = number(34.sp, Palette.Strain))
+            Text("ACTIVITY STRAIN", style = caps(10.sp, Palette.Dim))
+            if (strain != null && usual?.strain != null) {
+                Text(
+                    "Usually ${usual.strain.decimal()} over your last ${usual.count}",
+                    style = label(12.sp, Palette.Faint), modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text((activity.end - activity.start).hoursMinutes(), style = number(34.sp))
+            Text("DURATION", style = caps(10.sp, Palette.Dim))
         }
     }
+    done()
     if (heartRate.count { it != null } >= 2) {
         Column {
             WorkoutHeartChart(heartRate, bounds, activity.start, format, zone = zone)
@@ -338,12 +348,6 @@ private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: Time
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("TIME IN ZONES", style = caps(11.sp), modifier = Modifier.weight(1f))
-        Text("DURATION ", style = caps(10.sp, Palette.Dim))
-        Text((activity.end - activity.start).hoursMinutes(), style = number(15.sp))
-    }
-    ZoneRows(activity, bounds, zone, usual?.zoneShares.orEmpty()) { zone = if (zone == it) null else it }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Text("KEY STATISTICS", style = caps(11.sp), modifier = Modifier.weight(1f))
     }
@@ -359,6 +363,10 @@ private fun ActivityBody(activity: Activity, heartRate: List<Int?>, format: Time
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("TIME IN ZONES", style = caps(11.sp), modifier = Modifier.weight(1f))
+    }
+    ZoneRows(activity, bounds, zone, usual?.zoneShares.orEmpty()) { zone = if (zone == it) null else it }
 }
 
 private class Stat(val glyph: Glyph, val name: String, val value: String?, val unit: String, val usual: String? = null)

@@ -115,7 +115,7 @@ class TrendsViewModel(private val metrics: MetricsRepository, time: TimeSource) 
 
     private fun overviewRows(days: List<DaySummary>): List<KindRow> {
         val ordered = days.filter { it.date >= overviewFrom }.sortedBy { it.date }
-        return MetricKind.values().map { kind ->
+        return METRICS_BY_WEIGHT.map { kind ->
             val values = ordered.map { trendReading(kind, it, days) }
             KindRow(
                 kind = kind,

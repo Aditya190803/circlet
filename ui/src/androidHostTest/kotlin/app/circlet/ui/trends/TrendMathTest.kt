@@ -1,6 +1,8 @@
 package app.circlet.ui.trends
 
 import app.circlet.core.MetricKind
+import app.circlet.core.PersonalRecord
+import app.circlet.core.RecordKind
 import app.circlet.core.TrendRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -187,5 +189,20 @@ class TrendMathTest {
         val tally = monthTally(mapOf(today to null))
         assertEquals(0, tally.scored)
         assertNull(tally.average)
+    }
+
+    @Test
+    fun everyMetricIsListedOnceWithTheThreeScoresFirst() {
+        assertEquals(MetricKind.entries.toSet(), METRICS_BY_WEIGHT.toSet())
+        assertEquals(MetricKind.entries.size, METRICS_BY_WEIGHT.size)
+        assertEquals(CALENDAR_KINDS, METRICS_BY_WEIGHT.take(3))
+    }
+
+    @Test
+    fun everyKindOfRecordIsKeptWithRecoveryFirst() {
+        val records = RecordKind.entries.map { PersonalRecord(it, 1.0, today, null) }
+        val groups = groupRecords(records)
+        assertEquals(RecordKind.entries.toSet(), groups.map { it.kind }.toSet())
+        assertEquals(RecordKind.HIGHEST_RECOVERY, groups.first().kind)
     }
 }

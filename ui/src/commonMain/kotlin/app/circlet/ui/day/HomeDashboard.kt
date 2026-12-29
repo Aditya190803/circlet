@@ -11,6 +11,7 @@ import app.circlet.ui.design.IconButton
 import app.circlet.ui.design.Divider
 import app.circlet.core.reading
 import app.circlet.core.UserSettings
+import app.circlet.ui.trends.METRICS_BY_WEIGHT
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -73,8 +74,8 @@ import app.circlet.ui.state.DayUiState
 
 /** What the dashboard shows until the user chooses. */
 val DEFAULT_DASHBOARD = listOf(
-    MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.RESPIRATORY_RATE, MetricKind.SLEEP_DURATION,
-    MetricKind.STEPS, MetricKind.CALORIES, MetricKind.VO2_MAX,
+    MetricKind.HRV, MetricKind.RESTING_HEART_RATE, MetricKind.SLEEP_DURATION, MetricKind.STEPS,
+    MetricKind.CALORIES, MetricKind.RESPIRATORY_RATE, MetricKind.VO2_MAX,
 )
 
 private fun MetricKind.glyph(): Glyph = when (this) {
@@ -171,7 +172,7 @@ fun DashboardSheet(chosen: List<MetricKind>, onDismiss: () -> Unit, onChange: (L
                 }
             }
             Divider()
-            for (kind in MetricKind.entries - shown.toSet()) {
+            for (kind in METRICS_BY_WEIGHT - shown.toSet()) {
                 Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(kind.label(), style = label(14.sp, Palette.Faint), modifier = Modifier.weight(1f))
                     Toggle(false, "Show ${kind.label()}") { change(shown + kind) }

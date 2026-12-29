@@ -93,7 +93,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.plus
 
-/** The month calendar, the per-metric overview, and the entry rows to the recap and records. */
+/** The month calendar, the reports that sum it up, the per-metric overview, then streaks and records. */
 @Composable
 fun TrendsScreen(
     onBack: (() -> Unit)?,
@@ -134,15 +134,6 @@ fun TrendsScreen(
                 MonthSummary(state.calendarKind, calendar.value)
             }
         }
-        when (val rows = state.rows) {
-            Loadable.Loading -> Card(title = "Last 30 days") {
-                Skeleton(Modifier.fillMaxWidth().height(160.dp))
-            }
-            is Loadable.Failed -> ErrorState(rows.message)
-            is Loadable.Ready -> Card(title = "Last 30 days") {
-                KindList(rows.value, onOpenMetric)
-            }
-        }
         Card(title = "Reports") {
             ListRow(
                 title = "Weekly recap",
@@ -156,6 +147,17 @@ fun TrendsScreen(
                 subtitle = "A month against the one before",
                 onClick = onOpenMonth,
             )
+        }
+        when (val rows = state.rows) {
+            Loadable.Loading -> Card(title = "Last 30 days") {
+                Skeleton(Modifier.fillMaxWidth().height(160.dp))
+            }
+            is Loadable.Failed -> ErrorState(rows.message)
+            is Loadable.Ready -> Card(title = "Last 30 days") {
+                KindList(rows.value, onOpenMetric)
+            }
+        }
+        Card(title = "Streaks and records") {
             ListRow(
                 title = "Streaks and milestones",
                 glyph = Glyph.Star,
@@ -164,7 +166,7 @@ fun TrendsScreen(
             )
             ListRow(
                 title = "Personal records",
-                glyph = Glyph.Target,
+                glyph = Glyph.Trophy,
                 subtitle = "Your best day for each measure",
                 onClick = onOpenRecords,
             )
@@ -174,7 +176,7 @@ fun TrendsScreen(
 
 private val RANGE_NAMES = listOf("Week", "Month", "3M", "6M", "1Y")
 
-/** One metric through a day where it moves within one, opening on [date], or over a longer stretch: chart, summary, change, and the day list. */
+/** One metric through a day where it moves within one, opening on [date], or over a longer stretch: chart, usual range, summary, and the day list. */
 @Composable
 fun MetricTrendScreen(kind: MetricKind, date: LocalDate, onBack: () -> Unit) {
     val vm = containerViewModel { c, _ -> MetricTrendViewModel(c.metrics, c.time) }
@@ -202,13 +204,12 @@ fun MetricTrendScreen(kind: MetricKind, date: LocalDate, onBack: () -> Unit) {
             if (showDay) {
                 HalfHourDay(kind, dayVm)
             } else {
-                if (kind in JUDGED_KINDS) rangeDay?.let { YourRangeCard(kind, it, rangeVm.today) }
+                val yourRange: @Composable () -> Unit = { rangeDay?.let { YourRangeCard(kind, it, rangeVm.today) } }
                 when (val content = state.content) {
                     Loadable.Loading -> Skeleton(Modifier.fillMaxWidth().height(220.dp))
                     is Loadable.Failed -> ErrorState(content.message)
-                    is Loadable.Ready -> TrendBody(kind, content.value, state.canShowNext, vm::shift, openDay)
+                    is Loadable.Ready -> TrendBody(kind, content.value, state.canShowNext, vm::shift, openDay, yourRange)
                 }
-                if (kind !in JUDGED_KINDS) rangeDay?.let { YourRangeCard(kind, it, rangeVm.today) }
             }
         }
     }
@@ -265,7 +266,7 @@ fun WeeklyRecapScreen(onBack: () -> Unit) {
     LaunchedEffect(vm) { vm.messages.collect { messenger.show(it) } }
     val state by vm.state.collectAsStateWithLifecycle()
     ScreenColumn {
-        DetailHeader("Weekly recap", subtitle = weekLabel(state.weekStart), onBack = onBack)
+        DetailHeader("Weekly recap", onBack = onBack)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(Glyph.ChevronLeft, "Previous week", onClick = { vm.shiftWeek(-1) })
             Text(
@@ -489,6 +490,7 @@ private fun TrendBody(
     canShowNext: Boolean,
     onShift: (Int) -> Unit,
     onOpenDay: ((LocalDate) -> Unit)?,
+    yourRange: @Composable () -> Unit,
 ) {
     val bars = trend.bars()
     val isWeek = trend.range == TrendRange.WEEK
@@ -529,6 +531,7 @@ private fun TrendBody(
             onOpen = if (daily && onOpenDay != null) ({ onOpenDay(bars[it].from) }) else null,
         )
     }
+    yourRange()
     val unit = kind.unit().takeIf { it.isNotEmpty() && it != "%" && !kind.isDuration() }
     Card(title = if (unit == null) "Summary" else "Summary · $unit") {
         Row(Modifier.fillMaxWidth()) {
@@ -631,11 +634,7 @@ private fun RecapBody(recap: WeeklyRecap) {
             absent = recap.sleepDebt.absentReason,
         )
     }
-    Card(title = "Days") {
-        StatRow(
-            name = "Days with readings",
-            value = recap.days.count { day -> MetricKind.values().any { day.metricValue(it).present } }.toString(),
-        )
+    Card(title = "Recovery by day") {
         if (recap.days.isNotEmpty()) {
             WeekBars(
                 values = recap.days.map { it.recovery.score.value?.toFloat() },
@@ -646,6 +645,10 @@ private fun RecapBody(recap: WeeklyRecap) {
                 dates = recap.days.map { it.date },
             )
         }
+        StatRow(
+            name = "Days with readings",
+            value = recap.days.count { day -> MetricKind.values().any { day.metricValue(it).present } }.toString(),
+        )
     }
 }
 

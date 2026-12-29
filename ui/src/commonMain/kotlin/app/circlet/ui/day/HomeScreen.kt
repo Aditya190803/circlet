@@ -193,14 +193,15 @@ fun HomeScreen(
                     "CIRCLET", style = wordmark(),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
+                if (live != null) LiveWorkoutCard(live, onOpenLive)
                 Dials(summary, loading, covered, openScore)
                 if (covered.isNotEmpty()) Text("Tap a covered score to see it", style = label(11.sp, Palette.Faint), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                MonitorTiles(state, summary, loading, onOpenMonitor, onOpenStress)
-                if (live != null) LiveWorkoutCard(live, onOpenLive)
                 when (val day = state.day) {
                     is Loadable.Failed -> ErrorState(day.message, onRetry)
                     else -> state.notice?.takeUnless { it is Notice.CatchingUp }?.let { DayNotice(it) { onNotice(it) } }
                 }
+                if (summary != null && covered.isEmpty()) DailyOutlook(state, summary, onOpen, onOpenCoach)
+                MonitorTiles(state, summary, loading, onOpenMonitor, onOpenStress)
                 if (state.isToday) travel()
                 SectionTitle(
                     "My Day",
@@ -215,23 +216,23 @@ fun HomeScreen(
                         ) { Icon(Glyph.Plus, Palette.BgBottom, 19.dp) }
                     },
                 )
-                if (summary != null && covered.isEmpty()) DailyOutlook(state, summary, onOpen, onOpenCoach)
                 ActivitiesCard(
                     summary, loading, state.isToday, onOpen, onOpenActivity, onOpenAllActivities,
                     onStartWorkout = onStartWorkout.takeIf { state.isToday && live == null },
                 )
+                HeartCard(state, summary, loading)
                 if (state.isToday) TonightCard(summary, onOpenPlanner, onOpenAlarms)
-                moments()
-                if (state.isToday) plan()
                 JournalCard(onOpenJournal, onOpenInsights)
+                moments()
                 SectionTitle(
                     "My Dashboard",
                     trailing = { IconButton(Glyph.Settings, "Choose what the dashboard shows", Palette.Dim) { arranging = true } },
                 )
                 Dashboard(state, summary, loading, onOpenMetric, settings)
-                WeekZonesCard(state)
-                HeartCard(state, summary, loading)
+                if (state.isToday || state.week.size >= 2) SectionTitle(if (state.isToday) "This Week" else "The Week")
+                if (state.isToday) plan()
                 if (HomeScore.STRAIN !in covered && HomeScore.RECOVERY !in covered) StrainRecoveryCard(state)
+                WeekZonesCard(state)
             }
         }
     }
@@ -482,7 +483,7 @@ internal fun outlookLine(day: DaySummary): String? {
     }
 }
 
-/** The gradient pill under My Day. It opens to say what today's numbers mean together. */
+/** The gradient pill under the dials. It opens to say what today's numbers mean together. */
 @Composable
 private fun DailyOutlook(state: DayUiState, summary: DaySummary, onOpen: (DayScreen) -> Unit, onOpenCoach: () -> Unit) {
     var open by remember { mutableStateOf(false) }

@@ -38,7 +38,7 @@ import app.circlet.ui.design.DatePattern
 import app.circlet.ui.design.configurationLocale
 import kotlinx.datetime.LocalDate
 
-/** Day stress: the score, minutes per band, the timeline, and the last seven days. */
+/** Day stress: the score, when it rose, minutes per band, a way to bring it down, and the last seven days. */
 @Composable
 fun StressScreen(date: LocalDate, onBreathe: (BreatheMode) -> Unit = {}, onBack: () -> Unit) {
     val vm = containerViewModel { container, _ ->
@@ -81,10 +81,13 @@ fun StressScreen(date: LocalDate, onBreathe: (BreatheMode) -> Unit = {}, onBack:
                         )
                     }
 
-                    Card(title = "Breathing sessions") {
-                        ListRow("Increase relaxation", Glyph.Moon, "Slow breaths, longer out than in", onClick = { onBreathe(BreatheMode.RELAX) })
-                        Divider()
-                        ListRow("Increase alertness", Glyph.Bolt, "Quicker breaths, longer in than out", onClick = { onBreathe(BreatheMode.ENERGISE) })
+                    Card(title = "Timeline") {
+                        StressTimeline(
+                            points = s.timeline,
+                            dayStart = s.dayStart,
+                            spans = s.spans,
+                            emptyText = if (value == null) absentReason(score).words() else "No samples recorded for this day.",
+                        )
                     }
 
                     Card(title = "Time in band") {
@@ -117,13 +120,10 @@ fun StressScreen(date: LocalDate, onBreathe: (BreatheMode) -> Unit = {}, onBack:
                         }
                     }
 
-                    Card(title = "Timeline") {
-                        StressTimeline(
-                            points = s.timeline,
-                            dayStart = s.dayStart,
-                            spans = s.spans,
-                            emptyText = if (value == null) absentReason(score).words() else "No samples recorded for this day.",
-                        )
+                    Card(title = "Breathing sessions") {
+                        ListRow("Increase relaxation", Glyph.Moon, "Slow breaths, longer out than in", onClick = { onBreathe(BreatheMode.RELAX) })
+                        Divider()
+                        ListRow("Increase alertness", Glyph.Bolt, "Quicker breaths, longer in than out", onClick = { onBreathe(BreatheMode.ENERGISE) })
                     }
 
                     Card(title = "This week") {
