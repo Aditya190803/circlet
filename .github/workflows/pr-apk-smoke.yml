@@ -7,15 +7,39 @@ on:
 permissions:
   contents: write
 jobs:
-  smoke:
+  apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [clean, demo]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: feat/check-in-and-activity-weeks
+          path: app-src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the side-by-side install
+        working-directory: app-src
+        run: |
+          ./gradlew :app:assembleDev --no-daemon
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/dev/app-dev.apk
+          git rev-parse HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circlet-dev-apk
+          path: app-src/app/build/outputs/apk/dev/app-dev.apk
+
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: circlet-dev-apk
+          path: docs/pr-21/apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -30,13 +54,13 @@ jobs:
           disable-animations: true
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash .github/smoke/run.sh ${{ matrix.how }}
+          script: bash .github/smoke/run.sh clean
       - name: Commit
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/pr-21/smoke
+          git add -f docs/pr-21/smoke docs/pr-21/apk
           git commit -m "APK smoke pictures"
           git pull --rebase origin pr-14-screenshots
           git push

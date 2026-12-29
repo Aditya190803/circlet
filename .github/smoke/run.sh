@@ -40,9 +40,10 @@ tap "Not now" | tee -a $O/log.txt; sleep 5; shot 3-after-not-now
 sleep 15; shot 4-twenty-seconds-later
 adb shell kill -3 $(adb shell pidof $P | tr -d '\r'); sleep 4
 adb shell 'cat /data/anr/*' | grep -vE "^  (native|at android|at com.android)" | grep -E '^"|^  (at|-) ' | head -400 > $O/threads.txt
-for i in 1 2 3; do tap "Allow" "While using the app" "Not today" "Not now" "Skip" "Continue" | tee -a $O/log.txt; sleep 4; shot 5-step-$i; done
+for i in 1 2 3 4 5 6 7 8 9; do tap "Allow" "While using the app" "Get started" "Not today" "Not now" "Skip for now" "Skip" "Set up later" "Later" "Continue" "Next" "Done" "Finish" | tee -a $O/log.txt; sleep 4; shot 5-step-$i; done
 tap "Trends" | tee -a $O/log.txt; sleep 4; shot 6-trends
 adb logcat -d -v time > /tmp/all.txt
 grep -E "FATAL|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
 grep -iE "circlet|HealthConnect|healthfitness|AppBootstrap|RealBackend|System.err" /tmp/all.txt | cut -c1-300 | head -400 > $O/app-log.txt
+cp /tmp/u.xml $O/last.xml
 exit 0

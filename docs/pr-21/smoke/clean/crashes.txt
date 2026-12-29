@@ -1,1 +1,0 @@
-12-29 02:38:35.609 E/ActivityManager(  520): ANR in com.google.android.apps.nexuslauncher (com.google.android.apps.nexuslauncher/.NexusLauncherActivity)
