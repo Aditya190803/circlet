@@ -12,6 +12,7 @@ import app.circlet.core.Healthspan
 import app.circlet.core.InsightEngine
 import app.circlet.core.JournalEntry
 import app.circlet.core.JournalTag
+import app.circlet.core.LIVE_RESTING_HISTORY_DAYS
 import app.circlet.core.LIVE_RESTING_MAX_AGE_DAYS
 import app.circlet.core.LiveLoad
 import app.circlet.core.LiveLoadAnchors
@@ -34,6 +35,7 @@ import app.circlet.core.emptyDay
 import app.circlet.data.codec.DayCodec
 import app.circlet.data.db.DaySummaryEntity
 import app.circlet.data.db.openMemoryDatabase
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -179,6 +181,47 @@ class LiveLoadStoreTest {
             acc.onBeat(2.minutes, 150)
             assertEquals(2, recorder.sessionCreations)
             assertEquals(190, recorder.lastProfile!!.maxHeartRateBpm)
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun daysOlderThanHistoryWindowAreNeitherLoadedAtStartNorCachedOnRecompute() = runBlocking {
+        val tooOld = today.minus(LIVE_RESTING_HISTORY_DAYS + 1, DateTimeUnit.DAY)
+        val atBoundary = today.minus(LIVE_RESTING_HISTORY_DAYS, DateTimeUnit.DAY)
+        val (data, recorder) = open(
+            seeded = listOf(
+                storedDay(tooOld, 48),
+                storedDay(atBoundary, 54),
+                storedDay(today, 60),
+            ),
+            dayEngine = StubDayEngine(restingForToday = 50),
+        )
+        try {
+            // On today: atBoundary (54) is loaded in priorResting, today (60) is the anchor.
+            data.ports.liveLoad.load(5.minutes, List(300) { 150 })
+            assertEquals(60.0, recorder.lastAnchors!!.restingHeartRateBpm!!, 0.0)
+            assertEquals(listOf(54.0), recorder.lastAnchors!!.priorResting)
+
+            // Recompute an older day outside the window: recordResting must not add it to the map.
+            val wayOld = today.minus(LIVE_RESTING_HISTORY_DAYS + 5, DateTimeUnit.DAY)
+            data.ports.samples.commit(
+                listOf(Sample(wayOld.atTime(6, 0).toInstant(zone).epochSeconds, 50, emptyList(), null, null, null)),
+                emptyList(),
+            )
+            data.recomputeNow()
+
+            // Rewind clock by 1 day so tooOld sits inside [today-1 - 60 .. today-1]:
+            // if tooOld had been loaded at startup it would now appear in priorResting, so its absence proves it was skipped.
+            time.advance((-1).days)
+            data.ports.liveLoad.load(5.minutes, List(300) { 150 })
+            assertEquals(listOf(54.0), recorder.lastAnchors!!.priorResting)
+
+            // Rewind further so wayOld sits inside the 60-day window: still absent from memory.
+            time.advance((-4).days)
+            data.ports.liveLoad.load(5.minutes, List(300) { 150 })
+            assertEquals(listOf(54.0), recorder.lastAnchors!!.priorResting)
         } finally {
             data.close()
         }

@@ -21,6 +21,7 @@ import app.circlet.core.DoubleTapAction
 import app.circlet.core.HealthConnectStatus
 import app.circlet.core.InsightEngine
 import app.circlet.core.JournalTag
+import app.circlet.core.LIVE_RESTING_HISTORY_DAYS
 import app.circlet.core.LiveLoadEngine
 import app.circlet.core.LiveWorkout
 import app.circlet.core.MassUnit
@@ -46,10 +47,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 
 internal class Store(
@@ -120,26 +124,34 @@ internal class Memory(private val store: Store) {
 
     suspend fun reload() = store.lock.withLock { readIntoMemory() }
 
-    /** Updates one day's cached resting heart rate in memory after it is computed. */
+    /** Updates one day's cached resting heart rate in memory after it is computed, bounded to the history window. */
     fun recordResting(date: LocalDate, bpm: Double?) {
-        val current = restingRates.value
-        val next = if (bpm != null && bpm.isFinite() && bpm > 0.0) {
-            if (current[date] == bpm) return
-            current + (date to bpm)
-        } else {
-            if (date !in current) return
-            current - date
+        val today = store.time.now().toLocalDateTime(store.time.zone()).date
+        val cutoff = today.minus(LIVE_RESTING_HISTORY_DAYS, DateTimeUnit.DAY)
+        if (date < cutoff || date > today) return
+        restingRates.update { current ->
+            val trimmed = if (current.keys.any { it < cutoff }) {
+                current.filterKeys { it >= cutoff }
+            } else {
+                current
+            }
+            if (bpm != null && bpm.isFinite() && bpm > 0.0) {
+                if (trimmed[date] == bpm) trimmed else trimmed + (date to bpm)
+            } else {
+                if (date !in trimmed) trimmed else trimmed - date
+            }
         }
-        restingRates.value = next
     }
 
     /** Refreshes cached resting heart rates from storage after a bulk import. */
     suspend fun reloadResting() {
-        restingRates.value = store.io { readRestingRates(store.database) }
+        val today = store.time.now().toLocalDateTime(store.time.zone()).date
+        restingRates.value = store.io { readRestingRates(store.database, today) }
     }
 
     /** Caller holds [Store.lock]. A restore uses this so it does not take the lock twice. */
     suspend fun readIntoMemory() {
+        val today = store.time.now().toLocalDateTime(store.time.zone()).date
         val loaded = store.io {
             val db = store.database
             applyRetention(db, store.time.now())
@@ -155,7 +167,7 @@ internal class Memory(private val store: Store) {
                 backup = readBackup(db),
                 healthEnabled = db.kv().get(Keys.HEALTH_ENABLED) == "true",
                 live = db.liveWorkout().get()?.let { LiveCodec.decode(it.payload) },
-                restingRates = readRestingRates(db),
+                restingRates = readRestingRates(db, today),
             )
         }
         profile.value = loaded.profile
@@ -220,9 +232,10 @@ private data class Loaded(
     val restingRates: Map<LocalDate, Double>,
 )
 
-private suspend fun readRestingRates(db: CircletDatabase): Map<LocalDate, Double> {
+private suspend fun readRestingRates(db: CircletDatabase, today: LocalDate): Map<LocalDate, Double> {
+    val from = today.minus(LIVE_RESTING_HISTORY_DAYS, DateTimeUnit.DAY)
     val out = LinkedHashMap<LocalDate, Double>()
-    for (row in db.days().all()) {
+    for (row in db.days().range(from.toString(), today.toString())) {
         val date = runCatching { LocalDate.parse(row.date) }.getOrNull() ?: continue
         val bpm = runCatching { DayCodec.decode(row.payload).heart.resting.bpm.value?.toDouble() }.getOrNull() ?: continue
         if (bpm.isFinite() && bpm > 0.0) out[date] = bpm
