@@ -145,11 +145,6 @@ class WorkoutLogicTest {
     }
 
     @Test
-    fun timeRangeJoinsStartAndEnd() {
-        assertEquals("09:00 - 09:45", timeRange(at(0), at(45), h24))
-    }
-
-    @Test
     fun blankSportQueryKeepsEverySport() {
         assertEquals(Sport.entries.toList(), filterSports("   "))
     }

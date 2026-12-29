@@ -74,8 +74,7 @@ class JournalViewModel(private val journal: JournalRepository, private val recor
             launch { dayBefore.value = journal.observeEntry(date.minus(1, DateTimeUnit.DAY)).first()?.tagIds.orEmpty() }
             launch {
                 records.observe(RecordShelf.JOURNAL_AMOUNT).collect { all ->
-                    amounts.value = all.filterKeys { it.startsWith("$date/") }
-                        .mapNotNull { (key, value) -> value.toIntOrNull()?.let { key.substringAfter('/') to it } }.toMap()
+                    amounts.value = amountsOn(date, all)
                 }
             }
             journal.observeEntry(date).collect { entry: JournalEntry? ->

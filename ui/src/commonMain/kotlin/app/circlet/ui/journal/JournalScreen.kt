@@ -210,11 +210,9 @@ private fun LifecycleStopEffect(onStop: () -> Unit) {
     LifecycleStartEffect(Unit) { onStopOrDispose { onStop() } }
 }
 
-private const val MOST = 20
-
 /** How many: a minus, the count, a plus. */
 @Composable
-private fun Stepper(name: String, amount: Int, onChange: (Int) -> Unit) {
+internal fun Stepper(name: String, amount: Int, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(Glyph.Minus, "One less $name", if (amount > 1) Palette.White else Palette.Ghost, enabled = amount > 1) { onChange(amount - 1) }
         Text("$amount", style = number(17.sp), textAlign = TextAlign.Center, modifier = Modifier.width(24.dp))
@@ -223,7 +221,7 @@ private fun Stepper(name: String, amount: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun TagManager(
+internal fun TagManager(
     tags: List<JournalTag>,
     onAdd: (String) -> Unit,
     onRemove: (JournalTag) -> Unit,

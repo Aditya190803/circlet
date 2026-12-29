@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -106,15 +107,16 @@ fun SecondaryButton(
     enabled: Boolean = true,
     glyph: Glyph? = null,
     modifier: Modifier = Modifier,
+    shape: Shape = Shapes.control,
     onClick: () -> Unit,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(Shapes.control)
+            .clip(shape)
             .background(Palette.Button)
-            .border(1.dp, Palette.CardRim, Shapes.control)
+            .border(1.dp, Palette.CardRim, shape)
             .pressable(enabled = enabled, pressedScale = 0.97f, role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,

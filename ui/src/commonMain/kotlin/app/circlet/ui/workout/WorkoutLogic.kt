@@ -63,9 +63,6 @@ internal fun clockText(instant: Instant, format: TimeFormat): String {
     return DatePattern(pattern, usLocale).format(instant, format.zone)
 }
 
-internal fun timeRange(start: Instant, end: Instant, format: TimeFormat): String =
-    "${clockText(start, format)} - ${clockText(end, format)}"
-
 /** Why an edited start and end cannot be saved. */
 internal enum class TimeProblem { END_NOT_AFTER_START, END_IN_FUTURE, SPAN_OVER_A_DAY }
 

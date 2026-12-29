@@ -771,7 +771,7 @@ private fun Shell(container: AppContainer, messenger: Messenger, host: CircletHo
                 onWorkout = openWorkout,
             )
         }
-        MorningJournal(visible = tab == Tab.HOME && request == null) { nav.navigate(Routes.journal(it)) }
+        MorningJournal(visible = tab == Tab.HOME && request == null)
         AnimatedVisibility(
             visible = messenger.text != null,
             enter = fadeIn(tween(180)) + slideInVertically(springSnappy()) { it / 2 },

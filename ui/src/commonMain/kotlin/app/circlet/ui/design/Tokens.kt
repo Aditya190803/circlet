@@ -91,6 +91,8 @@ object Palette {
     val Faint by tone(Color(0xFF959799), Color(0xFF646B70))
     val Ghost by tone(Color(0x40FFFFFF), Color(0x33000000))
     val Strain by tone(Color(0xFF0093E7), Color(0xFF0077C2))
+    /** [Strain] deepened until a white number on it passes 4.5:1. */
+    val StrainTile = Color(0xFF0077C2)
     val StrainTarget by tone(Color(0xFF5A6166), Color(0xFFB7BFC4))
     val Sleep by tone(Color(0xFF7BA1BB), Color(0xFF4C7A98))
     val RecoveryHigh by tone(Color(0xFF19EC06), Color(0xFF0E8F3C))
