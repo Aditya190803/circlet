@@ -1,0 +1,171 @@
+12-29 18:08:33.148 W/SnapshotHandler( 1660): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:33.920 W/SnapshotHandler( 1660): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:34.585 W/ziparchive( 2839): Unable to open '/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/base.dm': No such file or directory
+12-29 18:08:34.585 W/ziparchive( 2839): Unable to open '/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/base.dm': No such file or directory
+12-29 18:08:34.616 I/artd    ( 2839): Running dex2oat: /apex/com.android.art/bin/art_exec --drop-capabilities --set-task-profile=Dex2OatBootComplete --set-priority=background --keep-fds=7:8:9:10:11:12 -- /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~7rgXlf-GQK0zS1qtmlHPMg
+12-29 18:08:34.616 I/artd    ( 2839): Opened FDs: 7:/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/base.apk 8:/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/oat/x86_64/base.odex.tg5adI.tmp 9:/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circle
+12-29 18:08:34.704 W/dex2oat64( 2854): /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/base.apk --oat-fd=8 --oat-location=/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/oat/x86_
+12-29 18:08:34.707 I/dex2oat64( 2854): /apex/com.android.art/bin/dex2oat64 --output-vdex-fd=9 --class-loader-context-fds=11:12 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]} --classpath-dir=/data/app/~~7r
+12-29 18:08:36.333 I/ArtService(  523): Dexopt result: [packageName = app.circlet.dev] DexContainerFileDexoptResult{dexContainerFile=/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/base.apk, primaryAbi=true, abi=x86_64, actualCompilerFilter=verify, status=PERFORMED, dex
+12-29 18:08:36.406 V/BackupManagerService(  523): [UserID:0] restoreAtInstall pkg=app.circlet.dev token=1 restoreSet=0
+12-29 18:08:37.012 E/BackupHelper(  860): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:37.434 I/SafetyLabelChangedBroadcastReceiver(  860): received broadcast packageName: app.circlet.dev, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-29 18:08:37.697 I/SdkSandboxManager(  523): No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10192, mPackageName='app.circlet.dev, mAppProcessToken='null'}
+12-29 18:08:37.743 V/SplashScreenExceptionList(  523): SplashScreen checking exception for package app.circlet.dev (target sdk:35) -> false
+12-29 18:08:37.744 I/ActivityTaskManager(  523): START u0 {flg=0x10000000 cmp=app.circlet.dev/app.circlet.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-29 18:08:37.750 V/WindowManagerShell(  846): Transition requested: android.os.BinderProxy@e0c7aa TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.circlet.dev/app.circlet.MainActivity } baseActivity=
+12-29 18:08:38.022 I/app.circlet.dev( 3192): Using CollectorTypeCC GC.
+12-29 18:08:38.023 W/app.circlet.dev( 3192): Unexpected CPU variant for x86: x86_64.
+12-29 18:08:38.023 W/app.circlet.dev( 3192): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-29 18:08:38.023 E/app.circlet.dev( 3192): Not starting debugger since process cannot load the jdwp agent.
+12-29 18:08:38.026 I/ActivityManager(  523): Start proc 3192:app.circlet.dev/u0a192 for next-top-activity {app.circlet.dev/app.circlet.MainActivity}
+12-29 18:08:38.122 D/nativeloader( 3192): Configuring clns-6 for other apk /data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~7rgXlf-GQK0zS1qtmlHPMg==/app.circlet.dev-q81RK6I6JOzFjqMd7I83Bw==/lib/x8
+12-29 18:08:38.152 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:38.152 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:38.152 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:38.160 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:38.160 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:38.160 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:38.176 D/CoreBackPreview(  523): Window{687de63 u0 Splash Screen app.circlet.dev}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e9812dd, mPriority=0, mIsAnimationCallback=false}
+12-29 18:08:38.360 V/GraphicsEnvironment( 3192): ANGLE GameManagerService for app.circlet.dev: false
+12-29 18:08:38.360 V/GraphicsEnvironment( 3192): app.circlet.dev is not listed in per-application setting
+12-29 18:08:38.462 V/WindowManager(  523): Sent Transition #8 createdAt=12-29 18:08:37.738 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.circlet.dev/app.circlet.MainActivity } baseActivi
+12-29 18:08:38.462 V/WindowManager(  523):     info={id=8 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{40e1196 Task{cdd7273 #8 type=standard A=10192:app.circlet.dev}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0xfa2cf58 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{Remo
+12-29 18:08:39.434 D/CarrierSvcBindHelper( 1058): onPackageAdded: app.circlet.dev
+12-29 18:08:39.455 D/SystemServerTimingAsync(  523): ssm.onUnlockedUser-0_com.android.server.healthconnect.HealthConnectManagerService
+12-29 18:08:39.455 D/HealthConnectManagerService(  523): switchToSetupForUser: UserHandle{0}
+12-29 18:08:39.455 D/HealthConnectBackupRestore(  523): Performing user switch operations.
+12-29 18:08:39.455 V/SystemServerTimingAsync(  523): ssm.onUnlockedUser-0_com.android.server.healthconnect.HealthConnectManagerService took to complete: 1ms
+12-29 18:08:39.456 I/HealthConnectBackupRestore(  523): Attempt to schedule download timeout job with state: 0
+12-29 18:08:39.456 I/HealthConnectBackupRestore(  523): Attempt to schedule staging timeout job with state: 0
+12-29 18:08:39.456 I/HealthConnectBackupRestore(  523): Attempt to schedule merging timeout job with state: 0
+12-29 18:08:39.595 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:39.595 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:39.595 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:39.675 D/ImsResolver( 1058): maybeAddedImsService, packageName: app.circlet.dev
+12-29 18:08:39.817 W/app.circlet.dev( 3192): Long monitor contention with owner DefaultDispatcher-worker-2 (3247) at void app.circlet.RealBackend.ensure(android.content.Context)(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:79) waiters=0 in void app.circlet.RealBackend.e
+12-29 18:08:39.850 D/CoreBackPreview(  523): Window{bc75fdf u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@5ab572c, mPriority=0, mIsAnimationCallback=false}
+12-29 18:08:39.850 D/CarrierSvcBindHelper( 1058): onPackageModified: app.circlet.dev
+12-29 18:08:40.280 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:40.280 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:40.280 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:40.337 D/ImsResolver( 1058): maybeAddedImsService, packageName: app.circlet.dev
+12-29 18:08:40.654 W/app.circlet.dev( 3192): Long monitor contention with owner DefaultDispatcher-worker-2 (3247) at app.circlet.AppContainer w91.M(oh, android.content.Context)(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:33) waiters=0 in app.circlet.AppContainer w91.M(
+12-29 18:08:40.691 D/WM-SystemJobScheduler( 3192): Scheduling work ID b41c4660-91bf-4aca-80f7-0c81cbf400b7 (app.circlet.data.cloud.CloudUploadWorker), Job ID 0
+12-29 18:08:40.747 E/JobScheduler.JobStatus(  523): App app.circlet.dev became active but still in NEVER bucket
+12-29 18:08:40.786 I/ActivityTaskManager(  523): Displayed app.circlet.dev/app.circlet.MainActivity for user 0: +3s44ms
+12-29 18:08:40.840 D/CoreBackPreview(  523): Window{687de63 u0 Splash Screen app.circlet.dev EXITING}: Setting back callback null
+12-29 18:08:40.840 W/InputManager-JNI(  523): Input channel object '687de63 Splash Screen app.circlet.dev (client)' was disposed without first being removed with the input manager!
+12-29 18:08:40.975 I/ImeTracker(  523): app.circlet.dev:bf118ce3: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:08:40.975 D/ConnectivityService(  523): requestNetwork for uid/pid:10192/3192 activeRequest: null callbackRequest: 86 [NetworkRequest [ REQUEST id=87, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.circlet.dev UnderlyingNetwo
+12-29 18:08:40.984 I/ImeTracker(  523): app.circlet.dev:bf118ce3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:08:41.109 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:08:41.190 D/WM-WorkerWrapper( 3192): Starting work for app.circlet.data.cloud.CloudUploadWorker
+12-29 18:08:41.199 I/WM-WorkerWrapper( 3192): Worker result SUCCESS for Work [ id=b41c4660-91bf-4aca-80f7-0c81cbf400b7, class=app.circlet.data.cloud.CloudUploadWorker, tags={ app.circlet.data.cloud.CloudUploadWorker } ]
+12-29 18:08:41.560 W/JobScheduler(  523): Job didn't exist in JobStore: f2f1caa {androidx.work.systemjobscheduler} #u0a192/0 @androidx.work.systemjobscheduler@app.circlet.dev/androidx.work.impl.background.systemjob.SystemJobService
+12-29 18:08:41.568 D/WM-SystemJobScheduler( 3192): Scheduling work ID b41c4660-91bf-4aca-80f7-0c81cbf400b7 (app.circlet.data.cloud.CloudUploadWorker), Job ID 1
+12-29 18:08:41.569 E/JobScheduler.JobStatus(  523): App app.circlet.dev became active but still in NEVER bucket
+12-29 18:08:41.780 D/WifiNetworkFactory(  523): got request NetworkRequest [ REQUEST id=87, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.circlet.dev UnderlyingNetworks: Null] ]
+12-29 18:08:42.028 D/UntrustedWifiNetworkFactory(  523): got request NetworkRequest [ REQUEST id=87, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.circlet.dev UnderlyingNetworks: Null] ]
+12-29 18:08:42.028 D/OemPaidWifiNetworkFactory(  523): got request NetworkRequest [ REQUEST id=87, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.circlet.dev UnderlyingNetworks: Null] ]
+12-29 18:08:42.028 D/MultiInternetWifiNetworkFactory(  523): got request NetworkRequest [ REQUEST id=87, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.circlet.dev UnderlyingNetworks: Null] ]
+12-29 18:08:42.716 I/Launcher.IconCache( 1098): Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{app.circlet.dev/app.circlet.MainActivity}
+12-29 18:08:44.901 D/SystemServerTimingAsync(  523): ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.healthconnect.HealthConnectManagerService
+12-29 18:08:44.901 V/SystemServerTimingAsync(  523): ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.healthconnect.HealthConnectManagerService took to complete: 0ms
+12-29 18:08:44.912 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:44.914 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:44.915 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:45.063 D/CarrierSvcBindHelper( 1058): onPackageModified: app.circlet.dev
+12-29 18:08:45.130 D/ImsResolver( 1058): maybeAddedImsService, packageName: app.circlet.dev
+12-29 18:08:45.302 D/ProfileInstaller( 3192): Installing profile for app.circlet.dev
+12-29 18:08:46.622 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:46.622 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:46.622 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:46.631 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.TodayWidgetProvider} won't be persisted.
+12-29 18:08:46.631 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.BatteryWidgetProvider} won't be persisted.
+12-29 18:08:46.631 D/AppWidgetServiceImpl(  523): Provider info from ComponentInfo{app.circlet.dev/app.circlet.widget.StepsWidgetProvider} won't be persisted.
+12-29 18:08:46.716 I/AiAiEcho( 1629): AppFetcherImplV2 updateApps package:[app.circlet.dev], userId:[0], reason:[package is added.].
+12-29 18:08:49.318 I/AiAiEcho( 1629): AppFetcherImpl onPackageChanged app.circlet.dev.
+12-29 18:08:49.318 I/AiAiEcho( 1629): AppIndexer Package:[app.circlet.dev] UserProfile:[0] Enabled:[true].
+12-29 18:08:49.318 I/AiAiEcho( 1629): AppFetcherImplV2 updateApps package:[app.circlet.dev], userId:[0], reason:[package is updated.].
+12-29 18:08:50.131 W/SnapshotHandler( 1747): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:50.430 W/SnapshotHandler( 1747): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:50.598 W/FileUtils(  523): android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+12-29 18:08:52.383 I/ActivityManager(  523): Start proc 4356:com.google.android.healthconnect.controller/u0a183 for content provider {com.google.android.healthconnect.controller/com.android.healthconnect.controller.searchindexables.HealthConnectSearchIndexablesProvider}
+12-29 18:08:53.474 D/nativeloader( 4356): Configuring clns-shared-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/lib/x86_64:/system/lib64:/system_ex
+12-29 18:08:53.485 D/nativeloader( 4356): Configuring clns-shared-7 for other apk /apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/apex/com.android.healthfitness/priv-app/HealthCo
+12-29 18:08:53.567 V/GraphicsEnvironment( 4356): ANGLE GameManagerService for com.google.android.healthconnect.controller: false
+12-29 18:08:53.567 V/GraphicsEnvironment( 4356): com.google.android.healthconnect.controller is not listed in per-application setting
+12-29 18:08:54.055 I/FontLog ( 1408): Package app.circlet.dev has no metadata [CONTEXT service_id=132 ]
+12-29 18:08:54.154 I/BlockstoreStorage( 1489): Clearing Blockstore Data for package app.circlet.dev [CONTEXT service_id=258 ]
+12-29 18:08:55.515 W/SQLiteLog( 4161): (28) double-quoted string literal: "com.android.healthconnect.controller"
+12-29 18:08:56.671 I/SemanticLocation( 1408): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:56.693 I/AiAiEcho( 1629): AppFetcherImpl onPackageChanged app.circlet.dev.
+12-29 18:08:56.694 I/AiAiEcho( 1629): AppIndexer Package:[app.circlet.dev] UserProfile:[0] Enabled:[true].
+12-29 18:08:56.694 I/AiAiEcho( 1629): AppFetcherImplV2 updateApps package:[app.circlet.dev], userId:[0], reason:[package is updated.].
+12-29 18:08:56.751 I/SemanticLocation( 1408): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:57.148 I/SemanticLocation( 1408): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:59.495 E/RecoverySnapshotStorage(  523): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:59.868 E/RecoverySnapshotStorage(  523): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:08:59.875 E/keystore2(  160):     3: Error::Rc(r#SYSTEM_ERROR)
+12-29 18:09:01.637 E/RecoverySnapshotStorage(  523): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:09:01.640 E/keystore2(  160):     3: Error::Rc(r#SYSTEM_ERROR)
+12-29 18:09:05.133 E/RecoverySnapshotStorage(  523): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:09:05.142 E/keystore2(  160):     3: Error::Rc(r#SYSTEM_ERROR)
+12-29 18:09:06.398 I/SemanticLocation( 1408): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:09:06.405 I/SemanticLocation( 1408): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:09:09.761 D/ActivityManager(  523): freezing 4356 com.google.android.healthconnect.controller
+12-29 18:09:13.652 I/app.circlet.dev( 3192): Thread[2,tid=3195,WaitingInMainSignalCatcherLoop,Thread*=0x78f634a6a380,peer=0x136801c8,"Signal Catcher"]: reacting to signal 3
+12-29 18:09:13.652 I/app.circlet.dev( 3192): 
+12-29 18:09:13.705 I/app.circlet.dev( 3192): Wrote stack traces to tombstoned
+12-29 18:09:25.662 D/CoreBackPreview(  523): Window{3d1f436 u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3bbff10, mPriority=0, mIsAnimationCallback=false}
+12-29 18:09:27.270 I/ImeTracker(  523): app.circlet.dev:c2fee605: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:09:27.270 I/ImeTracker(  523): app.circlet.dev:c2fee605: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:09:27.275 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:09:31.517 D/CoreBackPreview(  523): Window{3d1f436 u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback null
+12-29 18:09:31.524 W/InputManager-JNI(  523): Input channel object '3d1f436 app.circlet.dev/app.circlet.MainActivity (client)' was disposed without first being removed with the input manager!
+12-29 18:09:31.639 I/ImeTracker(  523): app.circlet.dev:38849b0d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:09:31.639 I/ImeTracker(  523): app.circlet.dev:38849b0d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:09:31.641 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:09:36.876 D/CoreBackPreview(  523): Window{48c96ef u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ed6d2a6, mPriority=0, mIsAnimationCallback=false}
+12-29 18:09:37.769 I/ImeTracker(  523): app.circlet.dev:c52ce7fb: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:09:37.769 I/ImeTracker(  523): app.circlet.dev:c52ce7fb: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:09:37.777 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:09:42.818 D/CoreBackPreview(  523): Window{48c96ef u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback null
+12-29 18:09:42.820 W/InputManager-JNI(  523): Input channel object '48c96ef app.circlet.dev/app.circlet.MainActivity (client)' was disposed without first being removed with the input manager!
+12-29 18:09:43.129 I/ImeTracker(  523): app.circlet.dev:796a4529: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:09:43.132 I/ImeTracker(  523): app.circlet.dev:796a4529: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:09:43.135 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:09:44.576 I/SemanticLocation( 5459): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:09:44.878 I/SemanticLocation( 5459): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:09:47.974 D/CoreBackPreview(  523): Window{698970b u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@652c33d, mPriority=0, mIsAnimationCallback=false}
+12-29 18:09:49.083 I/ImeTracker(  523): app.circlet.dev:72d81c22: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:09:49.083 I/ImeTracker(  523): app.circlet.dev:72d81c22: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:09:49.086 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:09:54.507 D/CoreBackPreview(  523): Window{698970b u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback null
+12-29 18:09:54.514 W/InputManager-JNI(  523): Input channel object '698970b app.circlet.dev/app.circlet.MainActivity (client)' was disposed without first being removed with the input manager!
+12-29 18:09:54.858 I/ImeTracker(  523): app.circlet.dev:dd371a16: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:09:54.859 I/ImeTracker(  523): app.circlet.dev:dd371a16: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:09:54.989 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:10:00.107 D/CoreBackPreview(  523): Window{3139ef2 u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@930f3ec, mPriority=0, mIsAnimationCallback=false}
+12-29 18:10:01.073 I/ImeTracker(  523): app.circlet.dev:b3e237b1: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:10:01.073 I/ImeTracker(  523): app.circlet.dev:b3e237b1: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:10:01.131 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:10:02.362 E/RecoverySnapshotStorage(  523): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:10:02.384 E/keystore2(  160):     3: Error::Rc(r#SYSTEM_ERROR)
+12-29 18:10:03.505 I/SemanticLocation( 5459): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:10:03.698 I/SemanticLocation( 5459): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:10:05.822 D/CoreBackPreview(  523): Window{3139ef2 u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback null
+12-29 18:10:05.825 W/InputManager-JNI(  523): Input channel object '3139ef2 app.circlet.dev/app.circlet.MainActivity (client)' was disposed without first being removed with the input manager!
+12-29 18:10:05.931 I/ImeTracker(  523): app.circlet.dev:9d18656f: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:10:05.931 I/ImeTracker(  523): app.circlet.dev:9d18656f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:10:05.933 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:10:16.294 I/app.circlet.dev( 3192): Background concurrent copying GC freed 65002(2710KB) AllocSpace objects, 1(24KB) LOS objects, 49% free, 4862KB/9725KB, paused 24us,8us total 165.088ms
+12-29 18:10:46.223 I/SemanticLocation( 5459): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:10:46.244 I/SemanticLocation( 5459): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-29 18:11:01.466 I/app.circlet.dev( 3192): Background concurrent copying GC freed 92400(3555KB) AllocSpace objects, 2(88KB) LOS objects, 49% free, 6793KB/13MB, paused 41us,10us total 127.739ms
+12-29 18:11:18.886 D/CoreBackPreview(  523): Window{220893f u0 app.circlet.dev/app.circlet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@18d03d1, mPriority=0, mIsAnimationCallback=false}
+12-29 18:11:19.901 I/ImeTracker(  523): app.circlet.dev:d878b3cb: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-29 18:11:19.902 I/ImeTracker(  523): app.circlet.dev:d878b3cb: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 18:11:19.906 I/GoogleInputMethodService( 1479): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=nul
+12-29 18:11:23.430 I/AccessibilityNodeInfoDumper( 6585): Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@1d781; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(153, 2309 - 259, 2343); boundsInWindow: Rect(153, 2309 - 259, 2343); packageName: app.circlet.dev; classN

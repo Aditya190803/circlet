@@ -1,87 +1,74 @@
 "main" prio=5 tid=1 Native
   at java.lang.reflect.Method.invoke(Native method)
-"FinalizerWatchdogDaemon" daemon prio=5 tid=8 Waiting
+"FinalizerWatchdogDaemon" daemon prio=5 tid=5 Waiting
   at java.lang.Object.wait(Native method)
-  - waiting on <0x0a5c3c9f> (a java.lang.Daemons$FinalizerWatchdogDaemon)
+  - waiting on <0x0d2cbb0b> (a java.lang.Daemons$FinalizerWatchdogDaemon)
   at java.lang.Object.wait(Object.java:386)
   at java.lang.Object.wait(Object.java:524)
   at java.lang.Daemons$FinalizerWatchdogDaemon.sleepUntilNeeded(Daemons.java:428)
-  - locked <0x0a5c3c9f> (a java.lang.Daemons$FinalizerWatchdogDaemon)
+  - locked <0x0d2cbb0b> (a java.lang.Daemons$FinalizerWatchdogDaemon)
   at java.lang.Daemons$FinalizerWatchdogDaemon.runInternal(Daemons.java:408)
   at java.lang.Daemons$Daemon.run(Daemons.java:145)
   at java.lang.Thread.run(Thread.java:1012)
-"FinalizerDaemon" daemon prio=5 tid=9 Waiting
+"ReferenceQueueDaemon" daemon prio=5 tid=9 Waiting
   at java.lang.Object.wait(Native method)
-  - waiting on <0x05b871ec> (a java.lang.Object)
+  - waiting on <0x028b2de8> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
+  - locked <0x028b2de8> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"FinalizerDaemon" daemon prio=5 tid=10 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x06af6c01> (a java.lang.Object)
   at java.lang.Object.wait(Object.java:386)
   at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:210)
-  - locked <0x05b871ec> (a java.lang.Object)
+  - locked <0x06af6c01> (a java.lang.Object)
   at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:231)
   at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:309)
   at java.lang.Daemons$Daemon.run(Daemons.java:145)
   at java.lang.Thread.run(Thread.java:1012)
-"ReferenceQueueDaemon" daemon prio=5 tid=10 Waiting
-  at java.lang.Object.wait(Native method)
-  - waiting on <0x0ac699b5> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
-  at java.lang.Object.wait(Object.java:386)
-  at java.lang.Object.wait(Object.java:524)
-  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
-  - locked <0x0ac699b5> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
-  at java.lang.Daemons$Daemon.run(Daemons.java:145)
-  at java.lang.Thread.run(Thread.java:1012)
-"Signal Catcher" daemon prio=10 tid=4 Runnable
-"Jit thread pool worker thread 0" daemon prio=5 tid=5 Native
-"perfetto_hprof_listener" prio=10 tid=6 Native (still starting up)
-"binder:3517_1" prio=5 tid=7 Native
-"HeapTaskDaemon" daemon prio=5 tid=11 WaitingForTaskProcessor
+"Signal Catcher" daemon prio=10 tid=2 Runnable
+"binder:3192_4" prio=5 tid=3 Native
+"perfetto_hprof_listener" prio=10 tid=4 Native (still starting up)
+"binder:3192_1" prio=5 tid=6 Native
+"Jit thread pool worker thread 0" daemon prio=5 tid=7 Native
+"HeapTaskDaemon" daemon prio=5 tid=8 WaitingForTaskProcessor
   at dalvik.system.VMRuntime.runHeapTasks(Native method)
   at java.lang.Daemons$HeapTaskDaemon.runInternal(Daemons.java:687)
   at java.lang.Daemons$Daemon.run(Daemons.java:145)
   at java.lang.Thread.run(Thread.java:1012)
-"binder:3517_2" prio=5 tid=12 Native
-"binder:3517_3" prio=5 tid=13 Native
-"DefaultDispatcher-worker-1" daemon prio=5 tid=14 TimedWaiting
-  at jdk.internal.misc.Unsafe.park(Native method)
-  - waiting on an unknown object
-  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
-  at w50.run(r8-map-id-82483fac84858eabb7bb056147be9c1d5186dce065a362614d6a05abb954539a:244)
+"binder:3192_2" prio=5 tid=11 Native
+"Profile Saver" daemon prio=5 tid=12 Native
+"binder:3192_3" prio=5 tid=14 Native
 "DefaultDispatcher-worker-2" daemon prio=5 tid=15 TimedWaiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
-  at w50.run(r8-map-id-82483fac84858eabb7bb056147be9c1d5186dce065a362614d6a05abb954539a:244)
-"Profile Saver" daemon prio=5 tid=16 Native
-"hwuiTask1" daemon prio=6 tid=17 Native
-"RenderThread" daemon prio=7 tid=18 Native
-"DefaultDispatcher-worker-3" daemon prio=5 tid=19 TimedWaiting
+  at w50.run(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:244)
+"DefaultDispatcher-worker-1" daemon prio=5 tid=16 TimedWaiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
-  at w50.run(r8-map-id-82483fac84858eabb7bb056147be9c1d5186dce065a362614d6a05abb954539a:244)
-"DefaultDispatcher-worker-4" daemon prio=5 tid=20 TimedWaiting
+  at w50.run(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:244)
+"DefaultDispatcher-worker-3" daemon prio=5 tid=18 TimedWaiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
-  at w50.run(r8-map-id-82483fac84858eabb7bb056147be9c1d5186dce065a362614d6a05abb954539a:244)
-"arch_disk_io_0" daemon prio=5 tid=21 Waiting
-  at jdk.internal.misc.Unsafe.park(Native method)
-  - waiting on an unknown object
-  at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
-  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
-  at java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3466)
-  at java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3437)
-  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
-  at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
-  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
-  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
-  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
-  at java.lang.Thread.run(Thread.java:1012)
-"DefaultDispatcher-worker-5" daemon prio=5 tid=22 TimedWaiting
+  at w50.run(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:244)
+"DefaultDispatcher-worker-4" daemon prio=5 tid=19 TimedWaiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
-  at w50.run(r8-map-id-82483fac84858eabb7bb056147be9c1d5186dce065a362614d6a05abb954539a:244)
-"arch_disk_io_1" daemon prio=5 tid=23 Waiting
+  at w50.run(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:244)
+"RenderThread" daemon prio=7 tid=20 Native
+"DefaultDispatcher-worker-5" daemon prio=5 tid=21 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
+  at w50.run(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:244)
+"arch_disk_io_0" daemon prio=5 tid=22 Waiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
@@ -94,7 +81,10 @@
   at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
   at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
   at java.lang.Thread.run(Thread.java:1012)
-"arch_disk_io_3" daemon prio=5 tid=24 Waiting
+"SurfaceSyncGroupTimer" prio=5 tid=23 Native
+"hwuiTask1" daemon prio=6 tid=24 Native
+"hwuiTask0" daemon prio=6 tid=25 Native
+"arch_disk_io_1" daemon prio=5 tid=26 Waiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
@@ -107,7 +97,7 @@
   at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
   at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
   at java.lang.Thread.run(Thread.java:1012)
-"arch_disk_io_2" daemon prio=5 tid=25 Waiting
+"arch_disk_io_3" daemon prio=5 tid=27 Waiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
@@ -120,16 +110,26 @@
   at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
   at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
   at java.lang.Thread.run(Thread.java:1012)
-"SurfaceSyncGroupTimer" prio=5 tid=26 Native
-"kotlinx.coroutines.DefaultExecutor" daemon prio=5 tid=27 TimedWaiting
+"arch_disk_io_2" daemon prio=5 tid=28 Waiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3466)
+  at java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3437)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+  at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"kotlinx.coroutines.DefaultExecutor" daemon prio=5 tid=29 TimedWaiting
   at jdk.internal.misc.Unsafe.park(Native method)
   - waiting on an unknown object
   at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
-  at sc0.run(r8-map-id-82483fac84858eabb7bb056147be9c1d5186dce065a362614d6a05abb954539a:129)
+  at sc0.run(r8-map-id-fc5232f99eb4ed0980e89efe286a85cbf0bdc6b702d437e7ae0f9b600a4dab86:129)
   at java.lang.Thread.run(Thread.java:1012)
-"hwuiTask0" daemon prio=6 tid=28 Native
-"ConnectivityThread" daemon prio=5 tid=29 Native
-"android.bg" daemon prio=5 tid=31 Native
+"android.bg" daemon prio=5 tid=30 Native
+"ConnectivityThread" daemon prio=5 tid=31 Native
 "queued-work-looper" prio=5 tid=32 Native
-"binder:3517_4" prio=5 tid=33 Native
-"binder:3517_4" prio=5 (not attached)
+"binder:3192_2" prio=5 (not attached)

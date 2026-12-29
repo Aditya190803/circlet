@@ -6,30 +6,43 @@ Starting: Intent { cmp=app.circlet.dev/app.circlet.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: app.circlet.dev/app.circlet.MainActivity
-TotalTime: 2539
-WaitTime: 2547
+TotalTime: 3044
+WaitTime: 3074
 Complete
-1-first-open pid=3517
+1-first-open pid=3192
 tapped Not now
-3-after-not-now pid=3517
-4-twenty-seconds-later pid=3517
+3-after-not-now pid=3192
+4-twenty-seconds-later pid=3192
 tapped Get started
 tapped Date of birth
-5-date-of-birth pid=3517
+5-date-of-birth pid=3192
 tapped Save
 tapped Height
-5-height pid=3517
+5-height pid=3192
 tapped Save
 tapped Weight
-5-weight pid=3517
+5-weight pid=3192
 tapped Save
 tapped Sex
-5-sex pid=3517
+5-sex pid=3192
 tapped Male
 none of ['Save'] ['A little about you', 'These set your heart rate zones and calorie estimates. They stay on this phone, are backed up if you connect Firebase, and you can change them later.', 'DATE OF BIRTH', '30 years old', '1 Jan 1996', 'SEX', 'Male', 'HEIGHT', '170 cm', 'WEIGHT', '70 kg', 'CONTINUE']
 tapped Continue
-6-access pid=3517
+6-access pid=3192
 tapped Set up without a strap
 none of ['Skip for now'] ['TODAY', 'CIRCLET', 'SLEEP', 'RECOVERY', 'STRAIN', 'NO STRAP PAIRED', 'Pair your strap and Circlet starts reading your heart rate straight away.', 'PAIR STRAP', 'Your daily outlook', 'HEALTH MONITOR', 'NO DATA', 'Wear it overnight', 'STRESS MONITOR', '–', 'NO DATA', 'Updates as you wear it', 'My Day', "TODAY'S ACTIVITIES", 'NOTHING YET', 'Sleep and activities appear here as the strap records them']
-7-ready pid=3517
+7-ready pid=3192
 none of ['Open Circlet'] ['TODAY', 'CIRCLET', 'SLEEP', 'RECOVERY', 'STRAIN', 'NO STRAP PAIRED', 'Pair your strap and Circlet starts reading your heart rate straight away.', 'PAIR STRAP', 'Your daily outlook', 'HEALTH MONITOR', 'NO DATA', 'Wear it overnight', 'STRESS MONITOR', '–', 'NO DATA', 'Updates as you wear it', 'My Day', "TODAY'S ACTIVITIES", 'NOTHING YET', 'Sleep and activities appear here as the strap records them']
+none of ['Allow', 'Don\\u2019t allow', 'Not today'] ['TODAY', 'CIRCLET', 'SLEEP', 'RECOVERY', 'STRAIN', 'NO STRAP PAIRED', 'Pair your strap and Circlet starts reading your heart rate straight away.', 'PAIR STRAP', 'Your daily outlook', 'HEALTH MONITOR', 'NO DATA', 'Wear it overnight', 'STRESS MONITOR', '–', 'NO DATA', 'Updates as you wear it', 'My Day', "TODAY'S ACTIVITIES", 'NOTHING YET', 'Sleep and activities appear here as the strap records them']
+8-home pid=3192
+tapped Trends
+9-trends pid=3192
+tapped More
+10-more pid=3192
+none of ['Backup and data', 'Data'] ['No strap paired', 'Pair one to start recording.', 'PAIR A STRAP', 'EVERY DAY', 'JOURNAL', 'ACTIVITIES', 'ALARMS', 'None set', 'SLEEP PLANNER', 'EXPLORE', 'MY PLAN', 'ASK ABOUT YOUR DATA', 'BREATHE', 'SETTINGS', 'PROFILE', '30 years · 170 cm · 70 kg', 'DISPLAY AND UNITS', 'Dark', 'Home', 'Health']
+11-data pid=3192
+tapped Home
+tapped All activities
+12-activities pid=3192
+tapped Add past
+13-add-past pid=3192
