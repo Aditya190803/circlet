@@ -20,6 +20,7 @@ var AppContainer.Companion.demo: FakeScenario
         Bound.demo = value
     }
 
+/** Blocks until storage is open. Call it on Dispatchers.IO: the opening itself needs a free Dispatchers.Default thread, and a two-core phone has only two. */
 fun AppContainer.Companion.get(context: Context): AppContainer =
     Bound.instance ?: synchronized(Bound) { Bound.instance ?: bind(context.applicationContext).also { Bound.instance = it } }
 

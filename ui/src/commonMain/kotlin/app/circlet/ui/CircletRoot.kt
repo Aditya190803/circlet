@@ -308,7 +308,7 @@ fun CircletRoot(host: CircletHost) {
     if (container == null) {
         CircletTheme(TimeFormat(TimeZone.currentSystemDefault(), system24)) {
             Box(Modifier.fillMaxSize().background(Palette.Background).padding(24.dp), contentAlignment = Alignment.Center) {
-                if (opened == null) Text("Loading your cloud history…", color = Palette.Dim)
+                if (opened == null) Text("Opening your history…", color = Palette.Dim)
                 else app.circlet.ui.design.ErrorState("Your data could not be opened. Check your cloud connection and try again. Unsent changes have not been cleared.") { attempt++ }
             }
         }

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.toLocalDateTime
 
 private const val MIN_GAP_MS = 60_000L
@@ -68,7 +69,7 @@ object WidgetUpdater {
     }
 
     private suspend fun watch(app: Context) {
-        val container = AppContainer.get(app)
+        val container = withContext(Dispatchers.IO) { AppContainer.get(app) }
         val zone = { container.time.zone() }
         val date = flow {
             while (true) {

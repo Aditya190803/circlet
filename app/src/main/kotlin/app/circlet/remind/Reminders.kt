@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.minus
@@ -75,7 +76,7 @@ object Reminders {
     }
 
     private suspend fun look(app: Context) {
-        val container = AppContainer.get(app)
+        val container = withContext(Dispatchers.IO) { AppContainer.get(app) }
         val settings = container.settings.settings.value
         val manager = app.getSystemService(NotificationManager::class.java)
         if (settings.reminders.isEmpty() || !container.onboarding.completed.value || !manager.areNotificationsEnabled()) return
