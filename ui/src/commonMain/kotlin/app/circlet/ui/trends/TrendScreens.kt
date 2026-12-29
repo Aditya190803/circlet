@@ -206,7 +206,10 @@ fun MetricTrendScreen(kind: MetricKind, date: LocalDate, onBack: () -> Unit) {
                 val yourRange: @Composable () -> Unit = { rangeDay?.let { YourRangeCard(kind, it, rangeVm.today) } }
                 when (val content = state.content) {
                     Loadable.Loading -> Skeleton(Modifier.fillMaxWidth().height(220.dp))
-                    is Loadable.Failed -> ErrorState(content.message)
+                    is Loadable.Failed -> {
+                        ErrorState(content.message)
+                        yourRange()
+                    }
                     is Loadable.Ready -> TrendBody(kind, content.value, state.canShowNext, vm::shift, openDay, yourRange)
                 }
             }

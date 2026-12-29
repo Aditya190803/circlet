@@ -154,7 +154,8 @@ class MorningJournalViewModel(
                     val failed = happened.filter { answers.amountOf(it) > 1 }
                         .map { records.put(RecordShelf.JOURNAL_AMOUNT, "$date/$it", answers.amountOf(it).toString()) }
                         .firstNotNullOfOrNull { it as? Outcome.Err }
-                    settle()
+                    // The page stays open with its answers, so saving again writes the counts that are missing.
+                    if (failed == null) settle()
                     messageChannel.send(failed?.error?.words() ?: "Yesterday is logged.")
                 }
                 is Outcome.Err -> messageChannel.send(result.error.words())

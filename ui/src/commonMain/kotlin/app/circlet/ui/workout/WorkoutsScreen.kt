@@ -136,6 +136,7 @@ fun WorkoutsScreen(onBack: () -> Unit, onOpenActivity: (String, LocalDate) -> Un
         if (sports.size > 1) {
             SportTabs(sports, sport) {
                 picked = it?.name
+                vm.dropPicks()
                 scope.launch { list.scrollToItem(0) }
             }
         }

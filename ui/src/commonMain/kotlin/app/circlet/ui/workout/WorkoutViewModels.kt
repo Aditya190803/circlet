@@ -77,6 +77,11 @@ class WorkoutsViewModel(
         selected.value = emptySet()
     }
 
+    /** Another sport's list hides what was picked, and nothing out of sight may be merged. Selecting goes on. */
+    fun dropPicks() {
+        selected.update { picked -> picked?.let { emptySet() } }
+    }
+
     /** Letting go of the last one ends the selection. */
     fun toggle(id: String) {
         selected.update { picked ->

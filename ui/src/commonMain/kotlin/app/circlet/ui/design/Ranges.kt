@@ -108,6 +108,16 @@ fun List<MetricReference>.forKind(kind: MetricKind): MetricReference? = firstOrN
 /** A skin temperature deviation as a signed number with no unit. The caller adds "SD". */
 fun Double.signedDeviation(digits: Int = 1): String = (if (this < 0) "−" else "+") + abs(this).decimal(digits)
 
+/** The user's own band as it is shown. It is an average plus and minus a spread, so on a fixed scale it could run past the top. */
+internal fun MetricReference.shownBand(): ReferenceRange? {
+    val top = when (kind) {
+        MetricKind.RECOVERY, MetricKind.SLEEP_PERFORMANCE, MetricKind.SLEEP_EFFICIENCY, MetricKind.SLEEP_CONSISTENCY, MetricKind.STRESS -> 100.0
+        MetricKind.STRAIN -> 21.0
+        else -> Double.MAX_VALUE
+    }
+    return personal?.let { it.copy(high = it.high.coerceAtMost(top)) }
+}
+
 private val LaneHeight = 26.dp
 
 /**
@@ -118,12 +128,13 @@ private val LaneHeight = 26.dp
  */
 @Composable
 fun RangeLanes(value: Double?, ref: MetricReference, modifier: Modifier = Modifier, accent: Color = Palette.Teal, format: (Double) -> String) {
-    val personal = ref.personal
+    val personal = ref.shownBand()
     val ideal = ref.ideal
     val axis = rangeAxis(value, personal, ideal)
     fun ends(band: ReferenceRange) = format(band.low) + (if (band.low < 0) " to " else "–") + format(band.high)
+    val missing = if (ref.personalDays < LEARNING_DAYS) "Learning, ${ref.personalDays} of $LEARNING_DAYS days" else "Too steady to give a range"
     val spoken = listOfNotNull(
-        personal?.let { "Your range ${format(it.low)} to ${format(it.high)}" },
+        "Your range " + (personal?.let { "${format(it.low)} to ${format(it.high)}" } ?: missing),
         ideal?.let { "Ideal ${format(it.low)} to ${format(it.high)}" },
     ).joinToString(". ")
     Column(modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clearAndSetSemantics { contentDescription = spoken }) {
@@ -132,10 +143,7 @@ fun RangeLanes(value: Double?, ref: MetricReference, modifier: Modifier = Modifi
         } else {
             Row(Modifier.fillMaxWidth().height(LaneHeight), verticalAlignment = Alignment.CenterVertically) {
                 Text("Your range", style = label(12.sp, Palette.Dim), maxLines = 1, modifier = Modifier.weight(1f))
-                Text(
-                    if (ref.personalDays < LEARNING_DAYS) "Learning, ${ref.personalDays} of $LEARNING_DAYS days" else "Too steady to give a range",
-                    style = label(12.sp, Palette.Faint), maxLines = 1,
-                )
+                Text(missing, style = label(12.sp, Palette.Faint), maxLines = 1)
             }
         }
         if (ideal != null) Lane("Ideal", ideal, ends(ideal), axis, value, Palette.Mark)

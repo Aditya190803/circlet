@@ -231,8 +231,8 @@ fun HomeScreen(
                 Dashboard(state, summary, loading, onOpenMetric, settings)
                 if (state.isToday || state.week.size >= 2) SectionTitle(if (state.isToday) "This Week" else "The Week")
                 if (state.isToday) plan()
-                if (HomeScore.STRAIN !in covered && HomeScore.RECOVERY !in covered) StrainRecoveryCard(state)
                 WeekZonesCard(state)
+                if (HomeScore.STRAIN !in covered && HomeScore.RECOVERY !in covered) StrainRecoveryCard(state)
             }
         }
     }
@@ -601,7 +601,6 @@ private fun ActivitiesCard(
     Card(if (isToday) "Today's activities" else "Activities") {
         if (loading) {
             repeat(2) { Skeleton(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(56.dp)) }
-            return@Card
         }
         val sleep = summary?.sleep?.value
         if (sleep != null) {
@@ -616,7 +615,7 @@ private fun ActivitiesCard(
                 format.time(activity.start) + "\n" + format.time(activity.end), glyph = activity.sport.glyph(),
             ) { onOpenActivity(activity.id) }
         }
-        if (sleep == null && summary?.naps.isNullOrEmpty() && summary?.activities.isNullOrEmpty()) {
+        if (!loading && sleep == null && summary?.naps.isNullOrEmpty() && summary?.activities.isNullOrEmpty()) {
             GhostRow(Glyph.Bolt, "Nothing yet", "Sleep and activities appear here as the strap records them")
         }
         Spacer(Modifier.height(10.dp))
@@ -754,7 +753,7 @@ private fun HeartCard(state: DayUiState, summary: DaySummary?, loading: Boolean)
 private fun StrainRecoveryCard(state: DayUiState) {
     val week = state.week
     if (week.size < 2) return
-    Card("Strain & recovery") {
+    Card("Strain & recovery, 7 days") {
         StrainRecoveryChart(
             week.map { it.strain.score.value },
             week.map { it.recovery.score.value },

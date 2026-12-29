@@ -111,16 +111,6 @@ class ReferencesTest {
     }
 
     @Test
-    fun aBandStopsAtTheTopOfItsScale() {
-        val scores = listOf(70, 80, 85, 90, 95, 98, 99, 99)
-        // Median 92.5 and one spread of 9.6 would reach 102.
-        val prior = history(8) { i -> dayWith(date.minus(i, DateTimeUnit.DAY), recovery = scores[i - 1], strain = scores[i - 1] * 0.21) }
-        val refs = references(adultMale, date, prior)
-        assertEquals(100.0, refs.single { it.kind == MetricKind.RECOVERY }.personal!!.high, 1e-9)
-        assertEquals(21.0, refs.single { it.kind == MetricKind.STRAIN }.personal!!.high, 1e-9)
-    }
-
-    @Test
     fun daysOutsideTheWindowAndOnTheTargetDateAreIgnored() {
         val values = (0 until 8).map { 40.0 + it }
         val prior = history(8) { i -> dayWith(date.minus(i, DateTimeUnit.DAY), hrv = values[i - 1]) } +
