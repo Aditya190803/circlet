@@ -8,11 +8,15 @@ import kotlinx.datetime.minus
 
 /**
  * The sleep [day]'s night was asked for: the target set the evening before, or the baseline need without one.
+ * Days stored before targets were broken down hold only the target, which is then the best there is.
  * [DaySummary.sleepNeed] is the need of the night still to come, so it never judges the one behind it.
  */
-fun nightNeed(day: DaySummary, earlier: List<DaySummary>): Duration? =
-    earlier.lastOrNull { it.date == day.date.minus(1, DateTimeUnit.DAY) }?.sleepNeed?.takeIf { it.breakdown != null }?.duration?.value
+fun nightNeed(day: DaySummary, earlier: List<DaySummary>): Duration? {
+    val evening = earlier.lastOrNull { it.date == day.date.minus(1, DateTimeUnit.DAY) }?.sleepNeed
+    return evening?.takeIf { it.breakdown != null }?.duration?.value
         ?: day.sleepNeed.breakdown?.baseline?.value
+        ?: evening?.duration?.value
+}
 
 /** Time asleep as a share of [nightNeed], from 0 to 100. Sleep performance also weighs efficiency and consistency, so the two differ. */
 fun hoursOfNeed(day: DaySummary, earlier: List<DaySummary>): Int? {

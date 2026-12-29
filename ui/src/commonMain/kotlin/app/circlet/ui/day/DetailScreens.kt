@@ -180,7 +180,7 @@ fun SleepScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, onSh
             Contributor(Glyph.Clock, "Sleep efficiency", sleep?.efficiency?.value?.let { "$it%" }, level(sleep?.efficiency?.value?.toDouble(), 90.0, 80.0), last = true)
             LevelLegend()
         }
-        SectionTitle(if (state.isToday) "Last night's sleep" else "The night before ${dateTitle(state.date, state.today)}")
+        SectionTitle(if (state.isToday) "Last Night's Sleep" else "The Night Before ${dateTitle(state.date, state.today)}")
         if (sleep != null) {
             NightCard(sleep)
         } else {
@@ -284,6 +284,7 @@ fun RecoveryScreen(state: DayUiState, onBack: () -> Unit, onRetry: () -> Unit, o
                     "Circlet is still learning your baseline. Recovery is scored from your heart rate variability, resting heart rate and sleep once it has a few nights to compare against."
                 score == null ->
                     "${(recovery.score.absentReason ?: AbsentReason.NOT_ENOUGH_DATA).words()}. Recovery is scored each morning from your heart rate variability, resting heart rate and sleep."
+                !state.isToday -> "You were ${if (score >= 67) "well recovered" else if (score >= 34) "adequately recovered" else "run down"} that day."
                 score >= 67 -> "You are well recovered. Your body is ready to take on strain today."
                 score >= 34 -> "You are adequately recovered and can handle a moderate amount of strain."
                 else -> "Your body is run down. Prioritise rest and keep strain light today."
@@ -490,6 +491,7 @@ fun StrainScreen(
                 strain >= 18 -> "All out. Your body took on a very heavy cardiovascular load."
                 strain >= 14 -> "High strain. This level of load builds fitness."
                 strain >= 10 -> "Moderate strain. Enough to maintain your fitness."
+                state.isToday -> "Light strain so far."
                 else -> "Light strain. A restorative day for your body."
             },
             marker = target.value?.div(21.0)?.toFloat(),

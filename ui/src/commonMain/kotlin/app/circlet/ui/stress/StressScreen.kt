@@ -22,6 +22,7 @@ import app.circlet.core.AbsentReason
 import app.circlet.core.Metric
 import app.circlet.ui.day.DetailHeader
 import app.circlet.ui.day.ScreenColumn
+import app.circlet.ui.day.stressWord
 import app.circlet.ui.day.dayLabels
 import app.circlet.ui.design.Card
 import app.circlet.ui.design.Glyph
@@ -76,7 +77,7 @@ fun StressScreen(date: LocalDate, onBreathe: (BreatheMode) -> Unit = {}, onBack:
                             message = if (value == null) {
                                 absentReason(score).words()
                             } else {
-                                "Higher means more stress on your body today."
+                                "${stressWord(value)}, on a scale from 0 to 3."
                             },
                         )
                     }

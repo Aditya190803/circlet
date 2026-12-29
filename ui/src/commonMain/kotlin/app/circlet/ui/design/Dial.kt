@@ -239,7 +239,7 @@ fun MetricDial(
     }
 }
 
-/** The large dial at the top of a detail screen, with one sentence under it when there is no value. */
+/** The large dial at the top of a detail screen, with one sentence under it: what the value means, or why there is none. */
 @Composable
 fun HeroDial(
     caption: String,
@@ -281,7 +281,7 @@ fun HeroDial(
         if (loading) {
             Spacer(Modifier.height(18.dp))
             Skeleton(Modifier.size(width = 240.dp, height = 14.dp))
-        } else if (value == null) {
+        } else {
             Spacer(Modifier.height(18.dp))
             Text(message, style = body(13.sp), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
         }

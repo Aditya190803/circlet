@@ -50,6 +50,14 @@ class NightNeedTest {
     }
 
     @Test
+    fun aDayStoredWithoutABreakdownStillHasItsTarget() {
+        val night = day(today, asleep = 6.hours, target = 10.hours).let { it.copy(sleepNeed = it.sleepNeed.copy(breakdown = null)) }
+        val evening = day(yesterday, 7.hours, target = 8.hours).let { it.copy(sleepNeed = it.sleepNeed.copy(breakdown = null)) }
+        assertEquals(75, hoursOfNeed(night, listOf(evening)))
+        assertNull(hoursOfNeed(night, emptyList()))
+    }
+
+    @Test
     fun moreThanNeededReadsAsAllOfItAndNoSleepAsNothing() {
         assertEquals(100, hoursOfNeed(day(today, asleep = 9.hours, target = 8.hours), emptyList()))
         assertNull(hoursOfNeed(day(today, asleep = null, target = 8.hours), emptyList()))
