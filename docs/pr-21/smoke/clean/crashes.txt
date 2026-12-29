@@ -1,0 +1,1 @@
+12-29 02:51:39.173 E/ActivityManager(  528): ANR in com.google.android.gms.persistent

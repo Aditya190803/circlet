@@ -1,0 +1,394 @@
+"main" prio=5 tid=1 Native
+  at aoea.apply(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at aoeb.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at aoeb.startService(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+  at hjv.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+  at hjv.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):16)
+  at hjv.onReceive(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at zdc.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+  at hex.onReceive(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at java.lang.reflect.Method.invoke(Native method)
+"ReferenceQueueDaemon" daemon prio=5 tid=8 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x06dae5c2> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
+  - locked <0x06dae5c2> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"FinalizerDaemon" daemon prio=5 tid=9 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x03411fd3> (a java.lang.Object)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:210)
+  - locked <0x03411fd3> (a java.lang.Object)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:231)
+  at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:309)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"FinalizerWatchdogDaemon" daemon prio=5 tid=10 Sleeping
+  at java.lang.Thread.sleep(Native method)
+  - sleeping on <0x0a9f0710> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:450)
+  - locked <0x0a9f0710> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:355)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.sleepForNanos(Daemons.java:481)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.waitForProgress(Daemons.java:544)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.runInternal(Daemons.java:412)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_8" prio=5 tid=26 Native
+  at avjv.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+  - locked <0x01759c0e> (a java.lang.Class<avjv>)
+  at acfe.W(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+  at avtq.ge(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+  at abok.onTransact(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+  at aumo.onTransact(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at aoey.onTransact(:com.google.android.gms@231818047@23.18.18 (190800-535401451):22)
+"lowpool[2]" prio=5 tid=33 Native
+  - locked <0x0573e62f> (a android.util.ArrayMap)
+  at cmkx.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+  at cvdn.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at cvdk.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at cvdp.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+  at cvep.m(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+  at cvep.g(:com.google.android.gms@231818047@23.18.18 (190800-535401451):11)
+  - locked <0x09d5843c> (a cvel)
+  at aahu.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+  at aahu.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at aaiw.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):155)
+  at avsy.eo(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at avtf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
+  at dfhf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+  at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+  at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):8)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_5" prio=5 tid=2 Native
+"Signal Catcher" daemon prio=10 tid=3 Runnable
+"perfetto_hprof_listener" prio=10 tid=4 Native (still starting up)
+"binder:1426_6" prio=5 tid=5 Native
+"Jit thread pool worker thread 0" daemon prio=5 tid=6 Native
+"HeapTaskDaemon" daemon prio=5 tid=7 WaitingForTaskProcessor
+  at dalvik.system.VMRuntime.runHeapTasks(Native method)
+  at java.lang.Daemons$HeapTaskDaemon.runInternal(Daemons.java:687)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_1" prio=5 tid=11 Native
+"binder:1426_2" prio=5 tid=12 Native
+"binder:1426_3" prio=5 tid=13 Native
+"Profile Saver" daemon prio=5 tid=14 Native
+"queued-work-looper" prio=5 tid=15 Native
+"pool-6-thread-1" prio=5 tid=16 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(AbstractQueuedSynchronizer.java:1672)
+  at java.util.concurrent.LinkedBlockingQueue.poll(LinkedBlockingQueue.java:460)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_4" prio=5 tid=17 Native
+"GoogleApiHandler" prio=5 tid=18 Native
+"GlobalDispatchingHandlerThread" prio=5 tid=19 Native
+"highpool[0]" prio=5 tid=20 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"highpool[1]" prio=5 tid=21 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"highpool[2]" prio=5 tid=22 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"highpool[3]" prio=5 tid=23 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"GlobalScheduler" prio=5 tid=24 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(AbstractQueuedSynchronizer.java:1672)
+  at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(ScheduledThreadPoolExecutor.java:1188)
+  at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(ScheduledThreadPoolExecutor.java:905)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_7" prio=5 tid=25 Native
+"binder:1426_9" prio=5 tid=27 Native
+"binder:1426_A" prio=5 tid=28 Native
+"binder:1426_B" prio=5 tid=29 Native
+"lowpool[0]" prio=5 tid=30 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"ModuleProviderHelperBg" prio=5 tid=31 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(AbstractQueuedSynchronizer.java:1672)
+  at java.util.concurrent.LinkedBlockingQueue.poll(LinkedBlockingQueue.java:460)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_C" prio=5 tid=32 Native
+  at ackt.j(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+  at acjf.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at acfe.K(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+  at avtq.ge(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+  at abok.onTransact(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+  at aoey.onTransact(:com.google.android.gms@231818047@23.18.18 (190800-535401451):22)
+  at aumo.onTransact(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+"lowpool[1]" prio=5 tid=34 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"lowpool[3]" prio=5 tid=35 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:1426_D" prio=5 tid=36 Native
+  at com.google.android.gms.phenotype.provider.ConfigurationChimeraProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):8)
+  at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+  at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+  at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+  at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+  at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+  at hfr.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+"lowpool[4]" prio=5 tid=37 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"FlpThread" prio=5 tid=38 Native
+"lowpool[5]" prio=5 tid=39 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"WifiManagerThread" prio=5 tid=40 Native
+"binder:1426_E" prio=5 tid=41 Native
+"highpool[4]" prio=5 tid=42 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at java.util.concurrent.SynchronousQueue$TransferStack.transfer(SynchronousQueue.java:401)
+  at java.util.concurrent.SynchronousQueue.poll(SynchronousQueue.java:903)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+  at java.lang.Thread.run(Thread.java:1012)
+"GeofencerStateMachine" prio=5 tid=43 Native
+"android.bg" prio=5 tid=44 Native
+"ice] processing" prio=5 (not attached)
+"binder:1426_A" prio=5 (not attached)
+"peration loader" prio=5 (not attached)
+"DG" prio=5 (not attached)
+"main" prio=5 tid=1 Native
+  at java.lang.reflect.Method.invoke(Native method)
+"FinalizerWatchdogDaemon" daemon prio=5 tid=8 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x050b36e9> (a java.lang.Daemons$FinalizerWatchdogDaemon)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.sleepUntilNeeded(Daemons.java:428)
+  - locked <0x050b36e9> (a java.lang.Daemons$FinalizerWatchdogDaemon)
+  at java.lang.Daemons$FinalizerWatchdogDaemon.runInternal(Daemons.java:408)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"FinalizerDaemon" daemon prio=5 tid=10 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x01b78f6e> (a java.lang.Object)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:210)
+  - locked <0x01b78f6e> (a java.lang.Object)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:231)
+  at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:309)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"ReferenceQueueDaemon" daemon prio=5 tid=11 Waiting
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x05efc60f> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
+  - locked <0x05efc60f> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:3034_4" prio=5 tid=2 Native
+"Signal Catcher" daemon prio=10 tid=4 Runnable
+"perfetto_hprof_listener" prio=10 tid=5 Native (still starting up)
+"Jit thread pool worker thread 0" daemon prio=5 tid=6 Native
+"HeapTaskDaemon" daemon prio=5 tid=7 WaitingForTaskProcessor
+  at dalvik.system.VMRuntime.runHeapTasks(Native method)
+  at java.lang.Daemons$HeapTaskDaemon.runInternal(Daemons.java:687)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+"binder:3034_1" prio=5 tid=9 Native
+"binder:3034_2" prio=5 tid=12 Native
+"binder:3034_3" prio=5 tid=13 Native
+"Profile Saver" daemon prio=5 tid=14 Native
+"DefaultDispatcher-worker-1" daemon prio=5 tid=15 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
+  at v50.run(r8-map-id-edc3d58fb307b5895742af94f4ed2efd7c96f5d45452d664dc9d11cef7bc63da:244)
+"DefaultDispatcher-worker-2" daemon prio=5 tid=16 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
+  at v50.run(r8-map-id-edc3d58fb307b5895742af94f4ed2efd7c96f5d45452d664dc9d11cef7bc63da:244)
+"kotlinx.coroutines.DefaultExecutor" daemon prio=5 tid=17 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
+  at qc0.run(r8-map-id-edc3d58fb307b5895742af94f4ed2efd7c96f5d45452d664dc9d11cef7bc63da:129)
+  at java.lang.Thread.run(Thread.java:1012)
+"DefaultDispatcher-worker-3" daemon prio=5 tid=18 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
+  at v50.run(r8-map-id-edc3d58fb307b5895742af94f4ed2efd7c96f5d45452d664dc9d11cef7bc63da:244)
+"DefaultDispatcher-worker-4" daemon prio=5 tid=19 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
+  at v50.run(r8-map-id-edc3d58fb307b5895742af94f4ed2efd7c96f5d45452d664dc9d11cef7bc63da:244)
+"DefaultDispatcher-worker-5" daemon prio=5 tid=20 TimedWaiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:376)
+  at v50.run(r8-map-id-edc3d58fb307b5895742af94f4ed2efd7c96f5d45452d664dc9d11cef7bc63da:244)
+"arch_disk_io_0" daemon prio=5 tid=21 Waiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3466)
+  at java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3437)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+  at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"arch_disk_io_1" daemon prio=5 tid=22 Waiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3466)
+  at java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3437)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+  at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"arch_disk_io_3" daemon prio=5 tid=23 Waiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3466)
+  at java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3437)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+  at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"arch_disk_io_2" daemon prio=5 tid=24 Waiting
+  at jdk.internal.misc.Unsafe.park(Native method)
+  - waiting on an unknown object
+  at java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3466)
+  at java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3437)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+  at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1071)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1131)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+  at java.lang.Thread.run(Thread.java:1012)
+"RenderThread" daemon prio=7 tid=25 Native
+"android.bg" daemon prio=5 tid=26 Native
+"ConnectivityThread" daemon prio=5 tid=27 Native
+"SurfaceSyncGroupTimer" prio=5 tid=28 Native
+"hwuiTask1" daemon prio=6 tid=29 Native
+"hwuiTask0" daemon prio=6 tid=30 Native
+"queued-work-looper" prio=5 tid=32 Native
+"binder:3034_1" prio=5 (not attached)
