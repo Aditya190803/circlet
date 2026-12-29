@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Opens the stored APK as a new user would, then on demo data, and keeps the crash log.
 P=app.circlet.dev
-O=docs/pr-21/smoke
+HOW=$1
+O=docs/pr-21/smoke/$HOW
 mkdir -p $O
 adb root; adb wait-for-device; sleep 2
 adb shell settings put global hide_error_dialogs 1
@@ -11,6 +12,7 @@ adb shell dumpsys package $P | grep -E "versionName|versionCode" | tee -a $O/log
 shot() { adb exec-out screencap -p > $O/$1.png; echo "$1 pid=$(adb shell pidof $P)" | tee -a $O/log.txt; }
 adb shell am start -W -n $P/app.circlet.MainActivity | tee -a $O/log.txt
 sleep 8; shot 1-first-open
+if [ "$HOW" = demo ]; then
 adb shell am force-stop $P
 D=/data/data/$P/shared_prefs
 printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <boolean name="prefer_fake" value="true" />\n</map>\n' > /tmp/circlet_debug.xml
@@ -21,6 +23,7 @@ adb shell chown -R $U:$U $D
 adb shell restorecon -R $D
 adb shell am start -W -n $P/app.circlet.MainActivity | tee -a $O/log.txt
 sleep 10; shot 2-demo
+fi
 tap() { # taps the first of the given words that is on screen
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
   python3 - "$@" <<'P'
@@ -35,8 +38,11 @@ P
 }
 tap "Not now" | tee -a $O/log.txt; sleep 5; shot 3-after-not-now
 sleep 15; shot 4-twenty-seconds-later
+adb shell kill -3 $(adb shell pidof $P | tr -d '\r'); sleep 4
+adb shell 'cat /data/anr/*' | grep -vE "^  (native|at android|at com.android)" | grep -E '^"|^  (at|-) ' | head -400 > $O/threads.txt
 for i in 1 2 3; do tap "Allow" "While using the app" "Not today" "Not now" "Skip" "Continue" | tee -a $O/log.txt; sleep 4; shot 5-step-$i; done
 tap "Trends" | tee -a $O/log.txt; sleep 4; shot 6-trends
 adb logcat -d -v time > /tmp/all.txt
-grep -E "FATAL|AndroidRuntime|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
+grep -E "FATAL|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
+grep -iE "circlet|HealthConnect|healthfitness|AppBootstrap|RealBackend|System.err" /tmp/all.txt | cut -c1-300 | head -400 > $O/app-log.txt
 exit 0
