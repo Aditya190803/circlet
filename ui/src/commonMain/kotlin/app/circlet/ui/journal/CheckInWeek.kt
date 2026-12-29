@@ -92,7 +92,7 @@ internal fun AnswerHeader(week: List<LoggedDay>) {
     }
 }
 
-/** The earlier days of one behaviour: filled for a yes, a small mark for a no, an outline for a day with nothing logged. */
+/** The earlier days of one behaviour: filled for a yes, an outline for a no, a speck for a day with nothing logged. */
 @Composable
 internal fun WeekDots(tagId: String, week: List<LoggedDay>) {
     Row(Modifier.semantics { contentDescription = weekWords(tagId, week) }, verticalAlignment = Alignment.CenterVertically) {
@@ -100,9 +100,9 @@ internal fun WeekDots(tagId: String, week: List<LoggedDay>) {
             Box(Modifier.width(DayStep).height(DayStep), contentAlignment = Alignment.Center) {
                 val tags = day.tagIds
                 when {
-                    tags == null -> Box(Modifier.size(9.dp).border(1.dp, Palette.Ghost, Shapes.pill))
+                    tags == null -> Box(Modifier.size(3.dp).clip(Shapes.pill).background(Palette.Ghost))
                     tagId in tags -> Box(Modifier.size(9.dp).clip(Shapes.pill).background(Palette.Teal))
-                    else -> Box(Modifier.size(4.dp).clip(Shapes.pill).background(Palette.Mark))
+                    else -> Box(Modifier.size(9.dp).border(1.dp, Palette.Mark, Shapes.pill))
                 }
             }
         }
