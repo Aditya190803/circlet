@@ -18,15 +18,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: before
+          - name: before-tour
             ref: master
             theme: dark
-          - name: after
+            part: tour
+          - name: before-rows
+            ref: master
+            theme: dark
+            part: rows
+          - name: after-tour
             ref: feat/check-in-and-activity-weeks
             theme: dark
-          - name: after-light
+            part: tour
+          - name: after-rows
             ref: feat/check-in-and-activity-weeks
-            theme: light
+            theme: dark
+            part: rows
+          - name: after-pages
+            ref: feat/check-in-and-activity-weeks
+            theme: dark
+            part: pages
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +72,7 @@ jobs:
             adb root
             adb shell setprop persist.sys.timezone Asia/Kolkata
             adb install -r app-src/app/build/outputs/apk/debug/app-debug.apk
-            ONLY_CHECK_IN=1 python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
+            ONLY_CHECK_IN=1 PART=${{ matrix.part }} python3 tools/.github/screens/drive.py shots/${{ matrix.name }}
       - name: Clips to GIF
         if: always()
         run: |
@@ -74,6 +85,29 @@ jobs:
         with:
           name: shots-${{ matrix.name }}
           path: shots
+
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/check-in-and-activity-weeks
+          path: app-src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the side-by-side install
+        working-directory: app-src
+        run: |
+          ./gradlew :app:assembleDev --no-daemon
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/dev/app-dev.apk
+          git rev-parse HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circlet-dev-apk
+          path: app-src/app/build/outputs/apk/dev/app-dev.apk
 
   commit:
     needs: screens

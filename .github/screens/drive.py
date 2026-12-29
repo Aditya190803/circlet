@@ -434,10 +434,103 @@ def activities():
     shot("a6-merged")
 
 
+def pages(name, count):
+    shot("%s-1" % name)
+    for i in range(2, count + 1):
+        swipe_up(0.52)
+        shot("%s-%d" % (name, i))
+
+
+def tab(name):
+    go = find(name)
+    tap(go)
+    scroll_top()
+
+
+def tour():
+    launch()
+    close = find("Not today", "NOT TODAY")
+    if close:
+        tap(close)
+    pages("home", 6)
+    scroll_top()
+    for name in ("SLEEP", "RECOVERY", "STRAIN"):
+        tap(find(name))
+        pages(name.lower(), 6)
+        go_back()
+    tab("Health")
+    pages("health", 3)
+    scroll_top()
+    tap(scroll_to("HEALTH MONITOR", top=0.08))
+    pages("monitor", 2)
+    go_back()
+    tap(scroll_to("HEART RATE", top=0.08))
+    shot("heart-1")
+    go_back()
+    tap(scroll_to("STRESS MONITOR", top=0.08))
+    pages("stress", 3)
+    go_back()
+    tab("Trends")
+    pages("trends", 4)
+    scroll_top()
+    tap(scroll_to("HRV", "Heart rate variability", "HEART RATE VARIABILITY", top=0.08))
+    pages("hrv", 3)
+
+
+def rows():
+    launch()
+    close = find("Not today", "NOT TODAY")
+    if close:
+        tap(close)
+    tab("More")
+    pages("more", 3)
+    for name, slug, count in (
+        ("JOURNAL", "journal", 2), ("SLEEP PLANNER", "planner", 2), ("BREATHE", "breathe", 1),
+        ("NOTIFICATIONS", "notifications", 2), ("BACKUP AND DATA", "data", 2),
+    ):
+        scroll_top()
+        tap(scroll_to(name, name.capitalize(), top=0.08, bottom=0.8))
+        pages(slug, count)
+        go_back()
+    scroll_top()
+    tap(find("synced", exact=False))
+    pages("device", 2)
+    go_back()
+
+
+def workout():
+    launch()
+    close = find("Not today", "NOT TODAY")
+    if close:
+        tap(close)
+    tap(scroll_to("RUNNING", "Running", top=0.1, bottom=0.8))
+    pages("activity", 3)
+    go_back()
+    scroll_top()
+    tap(scroll_to("START ACTIVITY", top=0.1, bottom=0.8))
+    shot("start-1")
+    tap(find("Running") or find("RUNNING"))
+    time.sleep(3)
+    for _ in range(3):
+        ask = find("While using the app", "Allow", "Not now", "Don\u2019t allow")
+        if not ask:
+            break
+        tap(ask)
+    pages("live", 2)
+    log("live", [t for t, _ in nodes() if t != "|"][:40])
+
+
 use_demo_backend()
 if os.environ.get("ONLY_CHECK_IN") == "1":
-    step("check_in", check_in)
-    step("activities", activities)
+    part = os.environ.get("PART", "pages")
+    if part == "pages":
+        step("check_in", check_in)
+        step("activities", activities)
+    if part == "tour":
+        step("tour", tour)
+    if part == "rows":
+        step("rows", rows)
+        step("workout", workout)
     sys.exit(0)
 if os.environ.get("ONLY_MOTION") == "1":
     step("motion", motion)
