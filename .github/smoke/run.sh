@@ -46,9 +46,9 @@ for row in "Date of birth" "Height" "Weight"; do t "$row"; shot 5-$(echo $row | 
 t "Sex"; shot 5-sex; t "Male" "Prefer not to say"; t "Save"
 t "Continue"; shot 6-access
 t "Set up without a strap" "Continue"; t "Skip for now"; shot 7-ready; t "Open Circlet"; sleep 4; t "Allow" "Don\u2019t allow" "Not today"; shot 8-home
-t "All activities"; shot 9-activities
-adb shell input keyevent 4; sleep 2
-t "Trends"; shot 10-trends; t "More"; shot 11-more; t "Backup and data" "Data"; shot 12-data
+t "Trends"; shot 9-trends; t "More"; shot 10-more; t "Backup and data" "Data"; shot 11-data
+adb shell input keyevent 4; sleep 2; t "Home"; adb shell input swipe 540 1700 540 1000 600; sleep 2; t "All activities"; shot 12-activities
+t "Add past"; shot 13-add-past
 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
 adb logcat -d -v time > /tmp/all.txt
 grep -E "FATAL|ANR in" /tmp/all.txt | head -80 > $O/crashes.txt
