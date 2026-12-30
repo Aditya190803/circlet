@@ -9,9 +9,13 @@ import app.circlet.core.DaySummary
 import app.circlet.core.DoubleTapAction
 import app.circlet.core.DoubleTapPolicy
 import app.circlet.core.LiveLoad
+import app.circlet.core.LiveLoadAnchors
+import app.circlet.core.LiveLoadSession
 import app.circlet.core.LiveStrainEstimator
+import app.circlet.core.LiveWorkoutAccumulator
 import app.circlet.core.ZoneBuzzPolicy
 import app.circlet.core.Metric
+import app.circlet.core.Profile
 import app.circlet.core.RawRecord
 import app.circlet.core.Sample
 import app.circlet.core.StrapGeneration
@@ -26,6 +30,9 @@ import app.circlet.core.StrapPrefs
 import app.circlet.core.LiveSession
 import app.circlet.core.WorkoutStore
 import app.circlet.core.ZoneMinutes
+import app.circlet.core.liveLoadAnchorsFrom
+import kotlin.concurrent.Volatile
+import kotlinx.datetime.LocalDate
 import app.circlet.data.codec.ActivityCodec
 import app.circlet.data.codec.DayCodec
 import app.circlet.data.codec.LiveCodec
@@ -291,45 +298,74 @@ internal class StoredSleepStage(private val store: Store) : SleepStageEstimate {
 }
 
 /**
- * Zone minutes treat each heart-rate sample as one second.
- * The strap module passes the beats it has seen during the live session, about one per second.
+ * Live workout load backed by the injected [app.circlet.core.LiveLoadEngine] and in-memory
+ * profile and resting heart-rate caches. Never touches Room on a beat.
  */
-internal class ProfileLiveLoad(
+internal class EngineLiveLoad(
     private val store: Store,
     private val memory: Memory,
 ) : LiveStrainEstimator {
+    private class AnchorCache(
+        val rates: Map<LocalDate, Double>,
+        val date: LocalDate,
+        val anchors: LiveLoadAnchors,
+    )
+
+    @Volatile
+    private var anchorCache: AnchorCache? = null
+
+    private fun anchorsOn(date: LocalDate): LiveLoadAnchors {
+        val rates = memory.restingRates.value
+        val hit = anchorCache
+        if (hit != null && hit.rates === rates && hit.date == date) return hit.anchors
+        val built = liveLoadAnchorsFrom(rates, date)
+        anchorCache = AnchorCache(rates, date, built)
+        return built
+    }
+
     override fun zoneOf(bpm: Int): Int? {
         if (!SignalBounds.plausibleBpm(bpm)) return null
-        return zoneIndex(bpm, memory.profile.value, store.time.now().toLocalDateTime(store.time.zone()).date)
+        val date = store.time.now().toLocalDateTime(store.time.zone()).date
+        return store.liveLoadEngine.zoneOf(bpm, memory.profile.value, date, anchorsOn(date))
     }
 
     override fun load(elapsed: Duration, heartRatesBpm: List<Int>): LiveLoad {
-        val profile = memory.profile.value
         val date = store.time.now().toLocalDateTime(store.time.zone()).date
-        val seconds = IntArray(ZoneMinutes.ZONE_COUNT)
-        for (bpm in heartRatesBpm) {
-            if (!SignalBounds.plausibleBpm(bpm)) continue
-            val index = zoneIndex(bpm, profile, date)
-            if (index in seconds.indices) seconds[index]++
+        return store.liveLoadEngine.load(heartRatesBpm, memory.profile.value, date, anchorsOn(date))
+    }
+
+    override fun start(initialBeats: List<Int>): LiveWorkoutAccumulator = object : LiveWorkoutAccumulator {
+        private val beats = ArrayList<Int>(initialBeats)
+        private var sessionProfile: Profile? = null
+        private var sessionDate: LocalDate? = null
+        private var sessionAnchors: LiveLoadAnchors? = null
+        private var session: LiveLoadSession? = null
+
+        private fun ensureSession(): LiveLoadSession {
+            val profile = memory.profile.value
+            val date = store.time.now().toLocalDateTime(store.time.zone()).date
+            val anchors = anchorsOn(date)
+            val existing = session
+            if (existing != null && profile == sessionProfile && date == sessionDate && anchors == sessionAnchors) {
+                return existing
+            }
+            val created = store.liveLoadEngine.startSession(profile, date, anchors)
+            for (i in beats.indices) created.append(beats[i])
+            sessionProfile = profile
+            sessionDate = date
+            sessionAnchors = anchors
+            session = created
+            return created
         }
-        val zones = ZoneMinutes(seconds.map { it / 60 })
-        if (heartRatesBpm.isEmpty()) {
-            return LiveLoad(
-                strain = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
-                calories = Metric.absent(AbsentReason.NOT_ENOUGH_DATA),
-                zoneMinutes = zones,
-            )
+
+        override fun onBeat(elapsed: Duration, bpm: Int?): LiveLoad {
+            val active = ensureSession()
+            if (bpm == null) return active.current()
+            beats.add(bpm)
+            return active.append(bpm)
         }
-        val calories = if (profile.weightKg == null) {
-            Metric.absent<Int>(AbsentReason.NOT_ENOUGH_DATA)
-        } else {
-            Metric.of(liveCalories(zones, profile.weightKg), Confidence.LOW)
-        }
-        return LiveLoad(
-            strain = Metric.of(liveStrain(zones), Confidence.LOW),
-            calories = calories,
-            zoneMinutes = zones,
-        )
+
+        override fun current(elapsed: Duration): LiveLoad = ensureSession().current()
     }
 }
 

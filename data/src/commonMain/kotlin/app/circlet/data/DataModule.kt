@@ -9,6 +9,7 @@ import app.circlet.core.DataPortability
 import app.circlet.core.DayEngine
 import app.circlet.core.InsightEngine
 import app.circlet.core.JournalRepository
+import app.circlet.core.LiveLoadEngine
 import app.circlet.core.MetricsRepository
 import app.circlet.core.NoCloudSync
 import app.circlet.core.OnboardingState
@@ -33,7 +34,7 @@ import app.circlet.data.repo.Memory
 import app.circlet.data.repo.MetricsRepositoryImpl
 import app.circlet.data.repo.OnboardingStateImpl
 import app.circlet.data.repo.PlatformDataHooks
-import app.circlet.data.repo.ProfileLiveLoad
+import app.circlet.data.repo.EngineLiveLoad
 import app.circlet.data.repo.ProfileRepositoryImpl
 import app.circlet.data.repo.SampleSinkImpl
 import app.circlet.data.repo.SettingsDoubleTap
@@ -91,6 +92,7 @@ internal fun openDataModule(
     dayEngine: DayEngine,
     insightEngine: InsightEngine,
     time: TimeSource,
+    liveLoadEngine: LiveLoadEngine = LiveLoadEngine.NONE,
     scope: CoroutineScope? = null,
     io: CoroutineDispatcher = Dispatchers.IO,
     debounceMs: Long = DEFAULT_DEBOUNCE_MS,
@@ -110,6 +112,7 @@ internal fun openDataModule(
         time = time,
         dayEngine = dayEngine,
         insightEngine = insightEngine,
+        liveLoadEngine = liveLoadEngine,
         scope = effective,
         io = io,
         debounceMs = debounceMs,
@@ -125,7 +128,7 @@ internal fun openDataModule(
         store.generation.value = store.generation.value + 1
         configurationReady.complete(Unit)
     }
-    val pipeline = RecomputePipeline(store, healthExportClient ?: health)
+    val pipeline = RecomputePipeline(store, healthExportClient ?: health, onDayStored = memory::recordResting)
     val metrics = MetricsRepositoryImpl(store, pipeline)
     val portability = DataPortabilityImpl(store, memory, health, platform.portability, pipeline)
     val data = CircletData(
@@ -149,7 +152,7 @@ internal fun openDataModule(
             workouts = WorkoutStoreImpl(store, pipeline),
             sleepStage = StoredSleepStage(store),
             doubleTap = SettingsDoubleTap(memory),
-            liveLoad = ProfileLiveLoad(store, memory),
+            liveLoad = EngineLiveLoad(store, memory),
             settings = { memory.settings.value },
             zoneBuzz = SettingsZoneBuzz(memory),
             awaitConfiguration = { configurationReady.await() },

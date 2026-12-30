@@ -3,6 +3,7 @@ package app.circlet.data
 import android.content.Context
 import app.circlet.core.DayEngine
 import app.circlet.core.InsightEngine
+import app.circlet.core.LiveLoadEngine
 import app.circlet.core.TimeSource
 import app.circlet.data.cloud.FirebaseCloud
 import app.circlet.data.cloud.FirebaseCloudSession
@@ -26,6 +27,7 @@ object DataModule {
         dayEngine: DayEngine,
         insightEngine: InsightEngine,
         time: TimeSource,
+        liveLoadEngine: LiveLoadEngine = LiveLoadEngine.NONE,
     ): CircletData = open(
         context = context,
         dayEngine = dayEngine,
@@ -38,6 +40,7 @@ object DataModule {
         startPipeline = true,
         sampleQuietMs = SAMPLE_QUIET_MS,
         cloudSession = FirebaseCloud.session(context),
+        liveLoadEngine = liveLoadEngine,
     )
 
     internal fun open(
@@ -53,6 +56,7 @@ object DataModule {
         healthExportClient: HealthRecordClient? = null,
         sampleQuietMs: Long = debounceMs,
         cloudSession: FirebaseCloudSession? = null,
+        liveLoadEngine: LiveLoadEngine = LiveLoadEngine.NONE,
     ): CircletData {
         val appContext = context.applicationContext
         val db = database ?: openDatabase(appContext)
@@ -63,6 +67,7 @@ object DataModule {
             dayEngine = dayEngine,
             insightEngine = insightEngine,
             time = time,
+            liveLoadEngine = liveLoadEngine,
             scope = scope,
             io = io,
             debounceMs = debounceMs,

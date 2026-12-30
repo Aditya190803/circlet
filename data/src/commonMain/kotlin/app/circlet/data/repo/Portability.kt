@@ -166,6 +166,7 @@ internal class DataPortabilityImpl(
                     }
                 }
             }
+            memory.reloadResting()
             store.generation.value = store.generation.value + 1
             // Later days lean on the imported history for their baselines, so they are scored again.
             pipeline.nudge()

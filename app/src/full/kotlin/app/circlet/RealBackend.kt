@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.Log
 import app.circlet.analytics.engine.CircletDayEngine
 import app.circlet.analytics.engine.circletInsightEngine
+import app.circlet.analytics.engine.circletLiveLoadEngine
 import app.circlet.analytics.strain.defaultZoneBounds
 import app.circlet.core.SystemTimeSource
 import app.circlet.core.ZoneDefaults
@@ -124,7 +125,13 @@ object RealBackend {
         data?.let { return }
         synchronized(gate) {
             if (data != null) return
-            val opened = DataModule.open(context, CircletDayEngine(), circletInsightEngine(), SystemTimeSource)
+            val opened = DataModule.open(
+                context,
+                CircletDayEngine(),
+                circletInsightEngine(),
+                SystemTimeSource,
+                circletLiveLoadEngine(),
+            )
             strap = StrapModule.open(context, opened.ports, SystemTimeSource)
             data = opened
             recordPhoneSteps(context, opened)

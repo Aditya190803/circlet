@@ -63,11 +63,14 @@ internal fun strainByHalfHour(day: DaySummary, profile: Profile): List<Double?>?
     val score = day.strain.score.value ?: return null
     val minutes = day.minuteBpm() ?: return null
     val resting = day.heart.resting.bpm.value?.toDouble() ?: return null
-    val curve = strainCurveFromSeries(
-        minutes,
-        resting,
-        resolveMaxHr(profile, day.date),
-    ) ?: return null
+    val maxHr = resolveMaxHr(profile, day.date)
+    var curve = strainCurveFromSeries(minutes, resting, maxHr) ?: return null
+    if (curve.last() <= 0.0 && score > 0.0) {
+        // heartRateByMinute rounds to integer bpm, so active minutes just above the cutoff can
+        // round below it. Retry with +0.5 bpm (maximum downward rounding error) when that zeroes the curve.
+        val nudged = minutes.map { if (it > 0.0) it + 0.5 else 0.0 }
+        curve = strainCurveFromSeries(nudged, resting, maxHr) ?: return null
+    }
     val end = curve.last()
     if (end <= 0.0 && score > 0.0) return null
     val scale = if (end > 0.0) score / end else 1.0

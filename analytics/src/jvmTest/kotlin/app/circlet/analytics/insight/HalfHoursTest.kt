@@ -85,6 +85,30 @@ class HalfHoursTest {
     }
 
     @Test
+    fun strainChartSurvivesActiveMinutesRoundedJustBelowTheCutoff() {
+        // Resting 55, maxHr 196 -> cutoff = 55 + 0.3903 * 141 = 110.0323 bpm.
+        // Minutes averaging 110.2 bpm round to 110 in heartRateByMinute, below the cutoff.
+        val borderlineProfile = profile.copy(maxHeartRateBpm = 196)
+        val day = day {
+            copy(
+                heart = heart.copy(resting = RestingHeartRate(Metric.of(55, Confidence.HIGH))),
+                heartRateByMinute = List(1440) { m -> if (m >= 720) null else if (m in 600 until 660) 110 else 65 },
+                strain = strain.copy(score = Metric.of(3.2, Confidence.MEDIUM)),
+            )
+        }
+        val slots = CircletInsight().halfHours(MetricKind.STRAIN, day, emptyList(), borderlineProfile, emptyList(), zone)
+        assertEquals(0.0, slots[19]!!, 1e-9)
+        assertTrue("slot20=${slots[20]} slot21=${slots[21]}", slots[20]!! > 0.0 && slots[21]!! > slots[20]!!)
+        assertEquals(3.2, slots[23]!!, 1e-9)
+        assertNull(slots[24])
+
+        // Truly resting minutes stay absent even with the +0.5 bpm fallback if score > 0.
+        val allQuiet = day.copy(heartRateByMinute = List(1440) { m -> if (m >= 720) null else 65 })
+        val quietSlots = CircletInsight().halfHours(MetricKind.STRAIN, allQuiet, emptyList(), borderlineProfile, emptyList(), zone)
+        assertTrue(quietSlots.all { it == null })
+    }
+
+    @Test
     fun stressIsAveragedInsideTheHalfHour() {
         val points = listOf(60 to 20.0, 85 to 40.0, 90 to 90.0).map { (m, score) -> StressPoint(midnight + m.minutes, score) }
         val slots = split(MetricKind.STRESS, day { copy(stress = stress.copy(timeline = points)) })
